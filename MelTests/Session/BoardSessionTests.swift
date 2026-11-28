@@ -584,6 +584,8 @@ final class BoardSessionTests {
         for _ in 0..<100 where answers.withLock({ $0.isEmpty }) { try await Task.sleep(for: .milliseconds(20)) }
         #expect(answers.withLock { $0 } == [false, true])
         #expect(session.asks.isEmpty)
+        // Saved in the background.
+        for _ in 0..<100 where await ProjectStore.readAllowed(project: repo).isEmpty { try await Task.sleep(for: .milliseconds(20)) }
         #expect(await ProjectStore.readAllowed(project: repo) == ["Bash(pnpm install *)"])
         await session.stop()
         await running.value

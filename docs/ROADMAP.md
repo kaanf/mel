@@ -174,7 +174,7 @@ Drawn 2026-11-28 (FLOW.md › "V2 · Tell Mel panel and questions", "V2 · Spec 
 
 **Open follow-ups:**
 
-- Refactor plan [REFACTOR.md](REFACTOR.md): R1–R4 and R8 done; next R5, R6, R7, then R10.
+- Refactor plan [REFACTOR.md](REFACTOR.md): R1–R5 and R8 done; next R6, R7, then R10.
 - A file / folder merge conflict: after an undone resolve run, git's `~HEAD` copies stay untracked and block Merge into main.
 - DECISIONS.md changes written while building aren't committed.
 - Board / Ready lag on a large spec: the parse-once fix (2026-11-27) was never profiled in the app.

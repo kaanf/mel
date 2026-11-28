@@ -15,7 +15,7 @@ Her adım için geçerli:
 | R2 · `spec` kendini kaydetsin | Yapıldı |
 | R3 · `Git` ve `GitHubCLI` arka planda | Yapıldı |
 | R4 · Kalan dosya işleri store'larda | Yapıldı |
-| R5 · "Mel şu an ne yapıyor" için tek değer | Kabul edildi |
+| R5 · "Mel şu an ne yapıyor" için tek değer | Yapıldı |
 | R6 · `run(…)`'ı üçe bölmek | Kabul edildi |
 | R7 · Hatalar yerine göre | Kabul edildi |
 | R8 · Task durumu yalnızca `MelSpec`'ten değişsin | Yapıldı |

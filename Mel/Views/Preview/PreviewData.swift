@@ -288,7 +288,7 @@ enum PreviewData {
         var spec = PreviewData.spec(.board, docs(.approved, .approved, .writing), questions: boardCards.map { var q = $0; q.answer = q.answer ?? .option(0, note: nil); return q })
         spec.tokens = [.questions: 2_100, .product: 4_800, .requirements: 7_400]
         return SpecSession.preview(spec, documents: boardDocuments.filter { $0.key == .product || $0.key == .requirements },
-                                   liveText: "# Experience\n\n## Flow 1 · Book a class\n\nCovers: 1.1\n\n1. Schedule (1.1)\n", isRunning: true, decisions: boardDecisions)
+                                   liveText: "# Experience\n\n## Flow 1 · Book a class\n\nCovers: 1.1\n\n1. Schedule (1.1)\n", work: .drafting(.experience), decisions: boardDecisions)
     }()
 
     /// The intake: one question at a time.
@@ -330,8 +330,8 @@ enum PreviewData {
     static let tellComposeSession = SpecSession.preview(boardChangedSession.spec, documents: boardDocuments, decisions: boardDecisions,
                                                         tellDraft: "Let teachers cancel a class from the app. Members get a push notification and their credit back.")
     /// V2-25: Mel placing it; the reply has named two files so far.
-    static let tellWorkingSession = SpecSession.preview(boardChangedSession.spec, documents: boardDocuments, isRunning: true, decisions: boardDecisions,
-                                                        telling: "Let teachers cancel a class from the app. Members get a push notification and their credit back.", tellFound: [.requirements, .architecture])
+    static let tellWorkingSession = SpecSession.preview(boardChangedSession.spec, documents: boardDocuments,
+                                                        work: .changing(request: "Let teachers cancel a class from the app. Members get a push notification and their credit back.", task: nil), decisions: boardDecisions, tellFound: [.requirements, .architecture])
     /// V2-26: three changes in two files, already applied; the second undone.
     static let tellReviewSession: SpecSession = {
         var change = SpecSession.ChangeResult(line: "Changed 2 places in REQUIREMENTS.md, 1 in ARCHITECTURE.md", tokens: 1_800, passages: [:])
@@ -444,7 +444,7 @@ enum PreviewData {
         return SpecSession.preview(spec, documents: boardDocuments)
     }()
     /// V2-12: Mel is changing the files for a request from task 3.
-    static let buildTellingSession = SpecSession.preview(buildingSession.spec, documents: boardDocuments, isRunning: true, tellingTask: 3)
+    static let buildTellingSession = SpecSession.preview(buildingSession.spec, documents: boardDocuments, work: .changing(request: nil, task: 3))
     /// V2-13: the change touched tasks 1–3 and added task 6 to step 2.
     static let buildChangedSession: SpecSession = {
         var spec = buildingSession.spec
@@ -488,7 +488,7 @@ enum PreviewData {
         spec.runs?[1]?.tokens = 21_400
         spec.runs?[2]?.tokens = 18_000
         let steps = ["read specs/yoga-studio-booking/EXPERIENCE.md", "search Schedule", "write schedule/ScheduleScreen.kt", "write schedule/ScheduleViewModel.kt", "edit androidApp/AppNavigation.kt", "write Schedule/ScheduleView.swift", "run ./gradlew :androidApp:connectedCheck"]
-        return SpecSession.preview(spec, documents: boardDocuments, activity: steps.map { ActivityLine(at: .now, text: $0) }, isRunning: true, runningTask: 2)
+        return SpecSession.preview(spec, documents: boardDocuments, activity: steps.map { ActivityLine(at: .now, text: $0) }, work: .building(task: 2))
     }()
     /// V2-19: task 1's report open (BuildView opens it in the preview).
     static let buildReportSession: SpecSession = {
@@ -531,7 +531,7 @@ enum PreviewData {
     static let buildAskSession: SpecSession = {
         var spec = buildReportSession.spec
         spec.runs?[2] = TaskRun(state: .running)
-        return SpecSession.preview(spec, documents: boardDocuments, isRunning: true, runningTask: 2,
+        return SpecSession.preview(spec, documents: boardDocuments, work: .building(task: 2),
                                    asks: [PermissionAsk(id: "toolu_1", tool: "Bash", detail: "pnpm install", rule: "Bash(pnpm install)")])
     }()
     /// V2-20: Run on task 2 refused over uncommitted changes.

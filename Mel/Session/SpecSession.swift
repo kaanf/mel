@@ -24,15 +24,45 @@ import MelSystem
     private var summaries: [DocKind: DocSummary] = [:]
     private(set) var liveText: String
     private(set) var activity: [ActivityLine]
-    private(set) var isRunning: Bool
     private(set) var lastError: String?
     private(set) var conflict: DocKind?
     /// Board: the last change's result line, until dismissed or undone.
     private(set) var lastChange: ChangeResult?
+    /// What Mel is doing now; one thing at a time. An agent run or a merge starts only from `.idle`.
+    enum Work: Hashable {
+        case idle
+        case intake
+        case drafting(DocKind)
+        /// Tell Mel (its request, and on Build the task it came from), or the cards' answers, Remove,
+        /// Restore and Update (no request).
+        case changing(request: String?, task: Int?)
+        /// "Rewrite FILE" (V2-27 → working).
+        case rewriting(DocKind)
+        case checkingPlan
+        /// V2-17: the task Mel is running with Claude Code.
+        case building(task: Int)
+        /// Claude Code is resolving the merge conflict.
+        case resolving
+        /// A pull request merge or Merge into main.
+        case merging
+    }
+    private(set) var work: Work = .idle
+    /// A Claude Code run is going for this spec.
+    var isRunning: Bool { work != .idle && work != .merging }
+    var runningTask: Int? { if case .building(let task) = work { task } else { nil } }
     /// Build: the task a running Tell Mel request came from; its check waits for the change (V2-12).
-    private(set) var tellingTask: Int?
-    /// V2-17: the task Mel is running with Claude Code; one at a time.
-    private(set) var runningTask: Int?
+    var tellingTask: Int? { if case .changing(_, let task) = work { task } else { nil } }
+    /// The request Mel is placing.
+    var telling: String? {
+        switch work {
+        case .changing(let request, _): request
+        case .rewriting: spec.unplacedChange?.request
+        default: nil
+        }
+    }
+    var rewriting: DocKind? { if case .rewriting(let kind) = work { kind } else { nil } }
+    var isResolving: Bool { work == .resolving }
+    var isMerging: Bool { work == .merging }
     /// V2-20: Run refused because these files have changes that aren't committed.
     private(set) var blockedRun: BlockedRun?
     struct BlockedRun: Hashable { var task: Int; var files: [String] }
@@ -53,14 +83,11 @@ import MelSystem
     private(set) var pushError: String?
     /// GH-4: the pull request on GitHub now (checks, merged), read when Build shows it.
     private(set) var pullStatus: PullRequestStatus?
-    private(set) var isMerging = false
     /// Run the rest is going: the open tasks one after another (V2-17).
     private(set) var runsRest = false
     /// V2-23: merging the spec branch into its base would conflict on these files; nothing was merged.
     private(set) var mergeConflict: MergeConflict?
     struct MergeConflict: Hashable { var files: [String]; var tokens: Int }
-    /// Claude Code is resolving the merge conflict.
-    private(set) var isResolving = false
     /// V2-23: what Claude Code did resolving the conflict; Merge into main follows.
     private(set) var resolveReport: BuildReport?
 
@@ -76,17 +103,13 @@ import MelSystem
 
     @ObservationIgnored private var runner: (any AgentRunning)?
     @ObservationIgnored private var running: Task<RunEnd, Never>?
-    @ObservationIgnored private var draftKind: DocKind?
     @ObservationIgnored private var reply = ""
     /// Tell Mel (V2-24 to V2-27): the words in the box and its attachments, kept while the panel is closed.
     var tellDraft = ""
     var tellFiles: [URL] = []
-    /// The request Mel is placing, and the files its reply has named so far (V2-25's live steps).
-    private(set) var telling: String?
+    /// The files the reply of the request Mel is placing has named so far (V2-25's live steps).
     private(set) var tellFound: [DocKind] = []
     @ObservationIgnored private var tellReply = ""
-    /// "Rewrite FILE" is running (V2-27 → working).
-    private(set) var rewriting: DocKind?
     @ObservationIgnored private var wroteAt = ContinuousClock.now
     @ObservationIgnored private var shownAt = ContinuousClock.now
     /// The files the prompt being built sends; the conversation has seen them once its run is done.
@@ -105,7 +128,6 @@ import MelSystem
         self.documents = documents
         self.liveText = ""
         self.activity = []
-        self.isRunning = false
         self.app = app
         self.store = store
         self.saved = documents
@@ -121,14 +143,13 @@ import MelSystem
         }
     }
 
-    private init(spec: Spec, documents: [DocKind: String], liveText: String, activity: [ActivityLine], isRunning: Bool, lastError: String?, conflict: DocKind?, snapshots: [DocKind: String], decisions: [Decision]) {
+    private init(spec: Spec, documents: [DocKind: String], liveText: String, activity: [ActivityLine], lastError: String?, conflict: DocKind?, snapshots: [DocKind: String], decisions: [Decision]) {
         self.snapshots = snapshots
         self.decisions = decisions
         self.spec = spec
         self.documents = documents
         self.liveText = liveText
         self.activity = activity
-        self.isRunning = isRunning
         self.lastError = lastError
         self.conflict = conflict
         self.store = nil
@@ -174,7 +195,9 @@ import MelSystem
     func start() async {
         guard spec.stage == .discovery, !spec.questions.contains(where: { $0.round == .intake }) else { return }
         lastError = nil
-        let end = await run(await intakePrompt(), step: .questions, resume: nil, persist: false, quick: .low)
+        guard work == .idle else { return }
+        let prompt = await intakePrompt()
+        let end = await doing(.intake) { await run(prompt, step: .questions, resume: nil, persist: false, quick: .low) }
         guard spec.stage == .discovery else { return }
         switch end {
         case .done(let reply):
@@ -237,12 +260,17 @@ import MelSystem
     /// A text delta while drafting: the preview updates at most 5 times a second (each update parses and
     /// lays out the open file again), the file every 500 ms.
     private func received(_ text: String) {
-        guard let kind = draftKind else {
-            // A change's reply is JSON edits: the files it names, as it names them.
-            guard telling != nil else { return }
+        let kind: DocKind
+        switch work {
+        case .drafting(let drafting), .rewriting(let drafting):
+            kind = drafting
+        case .changing(.some, _):
+            // A Tell Mel reply is JSON edits: the files it names, as it names them.
             tellReply += text
             let named = DocKind.allCases.filter { tellReply.contains("\"\($0.rawValue)\"") || tellReply.contains($0.fileName) }
             if named != tellFound { tellFound = named }
+            return
+        default:
             return
         }
         reply += text
@@ -279,7 +307,6 @@ import MelSystem
                                    build: build?.access, model: model, effort: effort, ask: asking)
         app.runningSpecID = spec.id
         self.runner = runner
-        isRunning = true
         let task = Task { () -> RunEnd in
             var end = RunEnd.stopped(.crashed("Claude Code ended without a result."))
             do {
@@ -321,7 +348,6 @@ import MelSystem
             for ask in asks { answer(ask: ask.id, allow: nil) }
             // Cleared here, before any waiter resumes, so a run started next isn't undone.
             self.runner = nil
-            isRunning = false
             if app.runningSpecID == spec.id { app.runningSpecID = nil }
             return end
         }
@@ -443,7 +469,10 @@ import MelSystem
     }
 
     private func fileChanged(_ kind: DocKind, _ text: String) {
-        guard kind != draftKind else { return }
+        switch work {
+        case .drafting(kind), .rewriting(kind): return   // Mel is writing it
+        default: break
+        }
         switch FileWatcher.resolve(fileText: text, editorText: documents[kind] ?? "", savedText: saved[kind] ?? "") {
         case .reload(let text):
             documents[kind] = text
@@ -513,14 +542,21 @@ import MelSystem
         await runBoard()
     }
 
+    /// `job` as `work` while `body` runs; idle again after.
+    private func doing<T>(_ job: Work, _ body: () async -> T) async -> T {
+        work = job
+        defer { work = .idle }
+        return await body()
+    }
+
     private func runBoard() async {
         var ran = false
-        while !isRunning, let step = spec.nextStep {
+        while work == .idle, let step = spec.nextStep {
             let went: Bool
             switch step {
-            case .draft(let kind): went = await draftOnBoard(kind)
-            case .change: went = await applyAnswers()
-            case .check: went = await check()
+            case .draft(let kind): went = await doing(.drafting(kind)) { await draftOnBoard(kind) }
+            case .change: went = await doing(.changing(request: nil, task: nil)) { await applyAnswers() }
+            case .check: went = await doing(.checkingPlan) { await check() }
             }
             guard went else { return }
             ran = true
@@ -536,12 +572,10 @@ import MelSystem
 
     /// Streams `kind` into its file and returns how the run ended; `reply` holds the text.
     private func stream(_ kind: DocKind, prompt: String, step: TokenStep, from partial: String = "") async -> RunEnd {
-        draftKind = kind
         reply = partial
         liveText = partial
         activity = []
         let end = await converse(prompt, step: step)
-        draftKind = nil
         liveText = ""
         return end
     }
@@ -720,20 +754,19 @@ import MelSystem
     @discardableResult
     func tell(_ text: String, files: [URL] = [], task: SpecTask? = nil, only: DocKind? = nil) async -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard spec.stage != .discovery, !isRunning, !text.isEmpty, !spec.written.isEmpty, spec.halted == nil, spec.unplacedChange == nil else { return false }
+        guard spec.stage != .discovery, work == .idle, !text.isEmpty, !spec.written.isEmpty, spec.halted == nil, spec.unplacedChange == nil else { return false }
         let request = task.map { "Found while building task \($0.number) (\($0.title)): " + text } ?? text
         lastError = nil
-        tellingTask = task?.number
-        telling = text
         tellFound = []
         tellReply = ""
-        defer { tellingTask = nil; telling = nil }
-        var attachments: [Attachment] = []
-        if let store {
-            for file in files { if let attachment = try? await store.attach(copying: file) { attachments.append(attachment) } }
-            spec.attachments += attachments
+        let end = await doing(.changing(request: text, task: task?.number)) {
+            var attachments: [Attachment] = []
+            if let store {
+                for file in files { if let attachment = try? await store.attach(copying: file) { attachments.append(attachment) } }
+                spec.attachments += attachments
+            }
+            return await change([request], attachments: attachments, answers: false, only: only)
         }
-        let end = await change([request], attachments: attachments, answers: false, only: only)
         switch end {
         case .applied:
             lastChange?.decision = addDecision(title: Self.title(text), reason: request, source: "Tell Mel")
@@ -754,7 +787,7 @@ import MelSystem
 
     /// Undo on the result line: the changed files go back as they were.
     func undoChange() {
-        guard let change = lastChange, !isRunning else { return }
+        guard let change = lastChange, work == .idle else { return }
         for (kind, text) in change.before {
             documents[kind] = text
             write(text, for: kind)
@@ -772,7 +805,7 @@ import MelSystem
 
     /// V2-26 Undo this / Redo: the edit's file again from before the change, with every edit not undone.
     func toggleEdit(_ index: Int) {
-        guard var change = lastChange, change.edits.indices.contains(index), !isRunning else { return }
+        guard var change = lastChange, change.edits.indices.contains(index), work == .idle else { return }
         if change.reverted.contains(index) { change.reverted.remove(index) } else { change.reverted.insert(index) }
         let kind = change.edits[index].file
         let kept = Change(edits: change.edits.enumerated().filter { $0.element.file == kind && !change.reverted.contains($0.offset) }.map(\.element))
@@ -794,7 +827,7 @@ import MelSystem
     /// "Rewrite FILE" (V2-7): the agent writes the first unplaced file whole. It is the only whole
     /// rewrite, and always the user's choice. The edits that did fit go in once no file is left.
     func rewriteUnplaced() async {
-        guard var unplaced = spec.unplacedChange, let kind = unplaced.files.first, !isRunning else { return }
+        guard var unplaced = spec.unplacedChange, let kind = unplaced.files.first, work == .idle else { return }
         let before = documents[kind] ?? ""
         trimConversation()
         var values = await promptValues(drafting: kind)
@@ -803,10 +836,8 @@ import MelSystem
         values["current"] = filesText([kind])
         values["approved"] = filesText(spec.written.filter { $0 != kind })
         let spent = spec.tokens?[.changes] ?? 0
-        rewriting = kind
-        telling = unplaced.request
-        defer { rewriting = nil; telling = nil }
-        let end = await stream(kind, prompt: Prompt.rewrite.build(values, fillGaps: spec.fillGaps, whenThen: spec.whenThen ?? true, language: spec.language), step: .changes)
+        let prompt = Prompt.rewrite.build(values, fillGaps: spec.fillGaps, whenThen: spec.whenThen ?? true, language: spec.language)
+        let end = await doing(.rewriting(kind)) { await stream(kind, prompt: prompt, step: .changes) }
         if case .stopped(.sessionNotFound) = end {
             write(before, for: kind)
             return await rewriteUnplaced()
@@ -836,7 +867,7 @@ import MelSystem
     /// Cancel on the same offer: nothing changed. Returns a typed request for the Tell Mel box.
     @discardableResult
     func cancelUnplaced() async -> String {
-        guard let unplaced = spec.unplacedChange, !isRunning else { return "" }
+        guard let unplaced = spec.unplacedChange, work == .idle else { return "" }
         spec.unplacedChange = nil
         if unplaced.answers { spec.changed() }
         await runBoard()
@@ -847,7 +878,7 @@ import MelSystem
 
     /// First version ↔ Later: Mel edits the story's tag itself, at once and with no run.
     func moveStory(_ id: String, toLater: Bool) {
-        guard !isRunning, let text = documents[.requirements], let moved = Story.move(id, toLater: toLater, in: text), moved != text else { return }
+        guard work == .idle, let text = documents[.requirements], let moved = Story.move(id, toLater: toLater, in: text), moved != text else { return }
         documents[.requirements] = moved
         write(moved, for: .requirements)
         saveSnapshot(.requirements)
@@ -861,13 +892,13 @@ import MelSystem
 
     /// Remove: Mel cuts the story from REQUIREMENTS.md; one change run takes out what was built on it.
     func removeStory(_ id: String) async {
-        guard spec.stage == .board, !isRunning, spec.halted == nil, spec.unplacedChange == nil, let removal = removal(ofStory: id) else { return }
+        guard spec.stage == .board, work == .idle, spec.halted == nil, spec.unplacedChange == nil, let removal = removal(ofStory: id) else { return }
         let before = documents[.requirements] ?? ""
         let requests = spec.written.compactMap { removal.instruction(for: $0) }
         documents[.requirements] = removal.requirements
         write(removal.requirements, for: .requirements)
         lastChange = nil
-        if !requests.isEmpty, case let end = await change(requests, answers: false), !end.isApplied {
+        if !requests.isEmpty, case let end = await doing(.changing(request: nil, task: nil), { await change(requests, answers: false) }), !end.isApplied {
             // All or nothing: the story goes back.
             spec.unplacedChange = nil
             documents[.requirements] = before
@@ -888,9 +919,9 @@ import MelSystem
 
     /// Restore in DECISIONS.md: one change run puts the story back with what it needs.
     func restoreStory(_ id: String) async {
-        guard spec.stage == .board, !isRunning, spec.halted == nil, spec.unplacedChange == nil, let removed = spec.removedStories?.first(where: { $0.id == id }) else { return }
+        guard spec.stage == .board, work == .idle, spec.halted == nil, spec.unplacedChange == nil, let removed = spec.removedStories?.first(where: { $0.id == id }) else { return }
         let request = "Put story \(removed.id) “\(removed.title)” back into REQUIREMENTS.md as it was below, in its place by number, and add back what the other files need for it:\n\n\(removed.section)"
-        switch await change([request], answers: false) {
+        switch await doing(.changing(request: nil, task: nil), { await change([request], answers: false) }) {
         case .applied, .unplaced:
             spec.removedStories?.removeAll { $0.id == id }
             lastChange?.decision = addDecision(title: "Restored: \(removed.title)", reason: "", source: "You")
@@ -909,11 +940,11 @@ import MelSystem
     /// The edit banner's Update: one change run brings the files built on the edit in line.
     func updateAfterEdit(why: String) async {
         let edited = spec.size.files.filter { spec.docs[$0] == .edited }
-        guard !edited.isEmpty, !isRunning else { return }
+        guard !edited.isEmpty, work == .idle else { return }
         let requests = edited.map { kind in
             "The user edited \(kind.fileName) by hand. \(Self.diff(before: snapshots[kind] ?? "", after: documents[kind] ?? ""))\nChange the other files to match; leave \(kind.fileName) as it is." + (why.isEmpty ? "" : " Why: \(why)")
         }
-        switch await change(requests, answers: false) {
+        switch await doing(.changing(request: nil, task: nil), { await change(requests, answers: false) }) {
         case .applied:
             await keepEdit(why: why)
         case .stopped(let reason):
@@ -963,7 +994,7 @@ import MelSystem
 
     /// The stopped banner's Resume. After a usage limit with a known reset it waits for it and notifies.
     func resumeBoard() async {
-        guard let halt = spec.halted, !isRunning else { return }
+        guard let halt = spec.halted, work == .idle else { return }
         if case .usageLimit(let resetsAt?) = halt.reason, resetsAt > .now {
             app?.notify("\(spec.name) can continue", "Your Claude usage limit has reset. Open Mel and press Resume.", resetsAt)
             try? await Task.sleep(for: .seconds(resetsAt.timeIntervalSinceNow))
@@ -994,8 +1025,8 @@ import MelSystem
 
     /// "Check again": looks for contradictions once more, on request (OQ #33).
     func checkAgain() async {
-        guard spec.stage == .board, !isRunning, spec.halted == nil, spec.size.hasAnalyze, spec.written == spec.size.files else { return }
-        _ = await check()
+        guard spec.stage == .board, work == .idle, spec.halted == nil, spec.size.hasAnalyze, spec.written == spec.size.files else { return }
+        _ = await doing(.checkingPlan) { await check() }
         await runBoard()
     }
 
@@ -1165,9 +1196,9 @@ import MelSystem
     /// GH-4 Merge pull request, or Merge when checks pass (`auto`): squashed on GitHub, the branch deleted,
     /// this Mac back on an up-to-date default branch.
     func mergePullRequest(auto: Bool) async {
-        guard let pull = spec.pullRequest, !pull.merged, let cli = app?.gitHubCLI, !isMerging else { return }
-        isMerging = true
-        defer { isMerging = false }
+        guard let pull = spec.pullRequest, !pull.merged, let cli = app?.gitHubCLI, work == .idle else { return }
+        work = .merging
+        defer { work = .idle }
         do {
             try await cli.merge(pull.number, auto: auto, in: projectFolder)
             pushError = nil
@@ -1210,7 +1241,7 @@ import MelSystem
     /// git commit. A stopped task goes on in the same session with its changes. When it ends, the
     /// report goes on the card, its decisions into DECISIONS.md, and Mel runs the check.
     func run(_ task: SpecTask, answer: String? = nil) async {
-        guard runningTask == nil, let app, !app.isAgentBusy else { return }
+        guard work == .idle, let app, !app.isAgentBusy else { return }
         guard await Git.isRepository(projectFolder) else {
             lastError = "Run needs a git repository in \(projectFolder.lastPathComponent). Copy prompt still works."
             return
@@ -1241,7 +1272,7 @@ import MelSystem
             spec.resumed(task.number)
         }
         uncommitted.remove(task.number)
-        runningTask = task.number
+        work = .building(task: task.number)
         activity = []
         denied = []
         let failed: String? = if case .failed(let output) = status { output } else { nil }
@@ -1261,7 +1292,7 @@ import MelSystem
         projectAllowed = await ProjectStore.readAllowed(project: projectFolder)
         let access = BuildAccess(folders: task.changes, commands: commands, rules: projectAllowed + (taskAllowed[task.number] ?? []).sorted())
         let end = await run(prompt, step: .build, resume: resume, persist: true, build: (task.number, access))
-        runningTask = nil
+        work = .idle
         switch end {
         case .done(let reply) where BuildQuestion.parse(reply) != nil && BuildReport.parse(reply) == nil:
             // V2-18: it stops on a question; the answer goes on in the same session.
@@ -1426,10 +1457,10 @@ import MelSystem
     /// Merge into main: refused over changes that aren't committed; a conflict changes nothing and
     /// shows its files (V2-23); otherwise `base` gets the tasks' commits and the spec branch goes.
     func mergeIntoMain() async {
-        guard spec.build == .done, spec.mergedInto == nil, !isMerging, !isRunning else { return }
+        guard spec.build == .done, spec.mergedInto == nil, work == .idle else { return }
         let (folder, base) = (projectFolder, baseBranch)
-        isMerging = true
-        defer { isMerging = false }
+        work = .merging
+        defer { work = .idle }
         lastError = nil
         do {
             let dirty = await Git.uncommitted(in: folder, excluding: melPaths) ?? []
@@ -1457,7 +1488,7 @@ import MelSystem
     /// "Let Claude Code resolve it": one more run on the spec branch that resolves only the conflicted
     /// files and commits the merge, with a report. A run that doesn't finish puts both branches back.
     func resolveConflict() async {
-        guard let conflict = mergeConflict, runningTask == nil, !isRunning else { return }
+        guard let conflict = mergeConflict, work == .idle else { return }
         let (folder, base) = (projectFolder, baseBranch)
         do {
             try await Git.startMerge(of: base, on: branch, in: folder)
@@ -1469,10 +1500,8 @@ import MelSystem
         projectAllowed = await ProjectStore.readAllowed(project: folder)
         activity = []
         denied = []
-        isResolving = true
         // Task 0: the merge belongs to no task; its tokens count toward building.
-        let end = await run(ConflictRun.prompt(base: base, branch: branch, files: conflict.files), step: .build, resume: nil, persist: true, build: (0, access))
-        isResolving = false
+        let end = await doing(.resolving) { await run(ConflictRun.prompt(base: base, branch: branch, files: conflict.files), step: .build, resume: nil, persist: true, build: (0, access)) }
         let unfinished = Git.isMerging(in: folder)
         if case .done(let reply) = end, !unfinished {
             let report = BuildReport.parse(reply) ?? BuildReport()
@@ -1729,17 +1758,15 @@ import MelSystem
         try? await store?.flushState()
     }
 
-    static func preview(_ spec: Spec, documents: [DocKind: String] = [:], liveText: String = "", activity: [ActivityLine] = [], isRunning: Bool = false, lastError: String? = nil, conflict: DocKind? = nil, snapshots: [DocKind: String] = [:], decisions: [Decision] = [], lastChange: ChangeResult? = nil, tellingTask: Int? = nil, runningTask: Int? = nil, blockedRun: BlockedRun? = nil, pullStatus: PullRequestStatus? = nil, pushError: String? = nil, mergeConflict: MergeConflict? = nil, resolveReport: BuildReport? = nil, telling: String? = nil, tellFound: [DocKind] = [], tellDraft: String = "", asks: [PermissionAsk] = []) -> SpecSession {
-        let session = SpecSession(spec: spec, documents: documents, liveText: liveText, activity: activity, isRunning: isRunning, lastError: lastError, conflict: conflict, snapshots: snapshots, decisions: decisions)
+    static func preview(_ spec: Spec, documents: [DocKind: String] = [:], liveText: String = "", activity: [ActivityLine] = [], work: Work = .idle, lastError: String? = nil, conflict: DocKind? = nil, snapshots: [DocKind: String] = [:], decisions: [Decision] = [], lastChange: ChangeResult? = nil, blockedRun: BlockedRun? = nil, pullStatus: PullRequestStatus? = nil, pushError: String? = nil, mergeConflict: MergeConflict? = nil, resolveReport: BuildReport? = nil, tellFound: [DocKind] = [], tellDraft: String = "", asks: [PermissionAsk] = []) -> SpecSession {
+        let session = SpecSession(spec: spec, documents: documents, liveText: liveText, activity: activity, lastError: lastError, conflict: conflict, snapshots: snapshots, decisions: decisions)
+        session.work = work
         session.lastChange = lastChange
-        session.tellingTask = tellingTask
-        session.runningTask = runningTask
         session.blockedRun = blockedRun
         session.pullStatus = pullStatus
         session.pushError = pushError
         session.mergeConflict = mergeConflict
         session.resolveReport = resolveReport
-        session.telling = telling
         session.tellFound = tellFound
         session.tellDraft = tellDraft
         session.asks = asks
