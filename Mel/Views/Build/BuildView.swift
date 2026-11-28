@@ -28,6 +28,8 @@ struct BuildView: View {
     /// Send tasks (V2-35).
     @State private var showsSend = false
     @State private var showsInfo = false
+    /// A report chip picked instead of Mel's choice (V2-37), shown over Tell Mel until Send.
+    @State var pendingChoice: PendingChoice?
     /// The running card's width, for its two columns.
     @State var runningWidth: CGFloat = 0
 
@@ -68,6 +70,11 @@ struct BuildView: View {
             VStack(spacing: 0) {
                 asideHeader
                 aside
+                if let pendingChoice {
+                    choiceCard(pendingChoice)
+                        .padding(EdgeInsets(top: Theme.Space.x12, leading: Theme.Space.x20, bottom: 0, trailing: Theme.Space.x20))
+                        .transition(.drop)
+                }
                 TellBar(session: session, building: true, open: { isTelling = true }, review: {
                     reviewsTell = true
                     isTelling = true
@@ -98,6 +105,7 @@ struct BuildView: View {
         .animation(.board, value: session.blockedRun)
         .animation(.board, value: session.runningTask)
         .animation(.board, value: session.asks)
+        .animation(.board, value: pendingChoice)
         .animation(.board, value: spec.pullRequest)
         .animation(.board, value: session.pullStatus)
         .animation(.board, value: session.problems)
@@ -312,7 +320,7 @@ struct BuildView: View {
     /// The running part's last step, in plain words.
     private func runLine(_ number: Int) -> String {
         guard let task = tasks.first(where: { $0.number == number }) else { return "Building" }
-        return session.activity.last.map { plain($0.text, verify: task.verify) } ?? "Starting Claude Code"
+        return session.buildStatus?.title ?? session.activity.last.map { plain($0.text, verify: task.verify) } ?? "Starting Claude Code"
     }
 
     /// The part after the one building, or the next to build.

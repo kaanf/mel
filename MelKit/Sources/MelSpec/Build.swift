@@ -255,6 +255,7 @@ extension SpecTask {
     public func runPrompt(slug: String, of total: Int) -> String {
         let check = verify.isEmpty ? "" : "- Run the check only as `sh \(checkScript(slug: slug))` from the project folder; it runs the command above. Make scripts you write runnable with `chmod +x`. Run the check as its own command, never chained with `&&` or `;`.\n"
         return buildPrompt(slug: slug, of: total) + "\n\nRules for this run:\n" + check + """
+        - Before each step, write one line for someone who doesn't code: `Status: what you're doing, in a few words — what it means for users, one sentence`. Nothing else outside the tools until the end.
         - Don't ask how to build it: the spec and AGENTS.md decide. Where they are silent, pick the simplest choice that fits and list it under decisions.
         - Stop to ask only when the choice changes what users see or is hard to undo. Then end your reply with this instead, and nothing after it:
         {"question":{"title":"the question, in plain words","why":"why it matters","options":[{"label":"","means":"what it means for users","suggested":true}]}}
@@ -262,7 +263,7 @@ extension SpecTask {
         - The task's folders, .gitignore, its check and the commit need no permission. When the task can't be finished without changing a file outside them, make that edit anyway and keep it small: Mel asks the user, and you go on if they allow it. Don't stop or report it as refused before you tried. Never change specs/ or .mel/.
         - Keep what tools make (node_modules, build output) out of git with .gitignore; unstage with `git restore --staged <path>`. Don't run other commands to try it out: the check is the test. List under refused only what the task needed and the user didn't allow.
         - Otherwise end your reply with one JSON object and nothing after it, written for someone who doesn't code:
-        {"works":["what a user can do now, one plain sentence each"],"decisions":[{"title":"","why":"","instead":"the alternative and what it would mean"}],"notDone":[""],"refused":[""]}
+        {"works":[{"text":"what a user can do now, one plain sentence","id":"the criterion id it meets, or \"\""}],"decisions":[{"title":"what was decided, in a few words","why":"","options":["what you chose","one or two other ways, a few words each"]}],"notDone":[""],"refused":[""]}
         """
     }
 
@@ -306,25 +307,38 @@ public enum ConflictRun {
     public static func tokens(fileBytes: Int) -> Int { 6_500 + fileBytes / 2 }
 }
 
-/// What a task run in Mel says it did (V2-19), from the JSON object at the end of its reply.
+/// What a task run in Mel says it did (V2-37), from the JSON object at the end of its reply.
 public struct BuildReport: Codable, Hashable, Sendable {
     public struct Decision: Codable, Hashable, Sendable {
         public var title: String
         public var why: String
         public var instead: String
+        /// The chosen way first, then at most two others (OQ #52). Nil in reports from before it.
+        public var options: [String]?
 
-        public init(title: String, why: String, instead: String) {
-            (self.title, self.why, self.instead) = (title, why, instead)
+        public init(title: String, why: String, instead: String = "", options: [String]? = nil) {
+            (self.title, self.why, self.instead, self.options) = (title, why, instead, options)
         }
+
+        /// The ways it could go, the chosen one first: `options`, else the chosen title and `instead`.
+        public var choices: [String] { options ?? [title] + (instead.isEmpty ? [] : [instead]) }
     }
 
     public var works: [String]
+    /// The criterion id each of `works` meets, "" for none. Nil in reports from before it.
+    public var ids: [String]?
     public var decisions: [Decision]
     public var notDone: [String]
     public var refused: [String]
 
-    public init(works: [String] = [], decisions: [Decision] = [], notDone: [String] = [], refused: [String] = []) {
-        (self.works, self.decisions, self.notDone, self.refused) = (works, decisions, notDone, refused)
+    public init(works: [String] = [], ids: [String]? = nil, decisions: [Decision] = [], notDone: [String] = [], refused: [String] = []) {
+        (self.works, self.ids, self.decisions, self.notDone, self.refused) = (works, ids, decisions, notDone, refused)
+    }
+
+    /// The criterion id `works[index]` meets, nil for none.
+    public func id(of index: Int) -> String? {
+        guard let ids, index < ids.count, !ids[index].isEmpty else { return nil }
+        return ids[index]
     }
 
     /// The last `{"works"…}` object in the reply; prose and a code fence around it are ignored. Nil when there is none.
@@ -333,17 +347,68 @@ public struct BuildReport: Codable, Hashable, Sendable {
               let data = try? jsonObject(in: String(reply[start.lowerBound...])),
               let raw = try? JSONDecoder().decode(Raw.self, from: data) else { return nil }
         let clean = { (lines: [String]?) in (lines ?? []).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
-        return BuildReport(works: clean(raw.works),
-                           decisions: (raw.decisions ?? []).filter { !$0.title.isEmpty },
-                           notDone: clean(raw.notDone), refused: clean(raw.refused))
+        let works = (raw.works ?? []).filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
+        let decisions = (raw.decisions ?? []).filter { !$0.title.isEmpty }.map { decision in
+            let options = clean(decision.options).prefix(3)
+            return Decision(title: decision.title, why: decision.why ?? "",
+                            instead: options.count > 1 ? options.dropFirst().joined(separator: " / ") : decision.instead ?? "",
+                            options: options.count > 1 ? Array(options) : nil)
+        }
+        return BuildReport(works: works.map { $0.text.trimmingCharacters(in: .whitespaces) },
+                           ids: works.contains { !$0.id.isEmpty } ? works.map(\.id) : nil,
+                           decisions: decisions, notDone: clean(raw.notDone), refused: clean(raw.refused))
     }
 
     private struct Raw: Decodable {
-        var works: [String]?
-        var decisions: [Decision]?
+        /// A plain sentence, or `{"text", "id"}`.
+        struct Work: Decodable {
+            var text: String
+            var id = ""
+
+            init(from decoder: Decoder) throws {
+                if let text = try? decoder.singleValueContainer().decode(String.self) {
+                    self.text = text
+                    return
+                }
+                struct Object: Decodable { var text: String; var id: String? }
+                let object = try Object(from: decoder)
+                (text, id) = (object.text, object.id?.trimmingCharacters(in: .whitespaces) ?? "")
+            }
+        }
+        struct RawDecision: Decodable { var title: String; var why: String?; var instead: String?; var options: [String]? }
+        var works: [Work]?
+        var decisions: [RawDecision]?
         var notDone: [String]?
         var refused: [String]?
     }
+}
+
+/// The line a build run writes before each step (V2-36's live sentence, OQ #52):
+/// `Status: Checking the booking — the test books a class for one credit.`
+public struct BuildStatus: Hashable, Sendable {
+    public var title: String
+    public var line: String
+
+    public init(title: String, line: String) {
+        (self.title, self.line) = (title, line)
+    }
+
+    /// The last status line in the run's text so far; nil before the first.
+    public static func last(in text: String) -> BuildStatus? {
+        guard let start = text.range(of: "Status:", options: .backwards) else { return nil }
+        let rest = text[start.upperBound...].prefix { !$0.isNewline }.trimmingCharacters(in: .whitespaces)
+        guard !rest.isEmpty else { return nil }
+        for dash in [" — ", " – ", " - "] {
+            if let split = rest.range(of: dash) {
+                return BuildStatus(title: String(rest[..<split.lowerBound]), line: String(rest[split.upperBound...]).capitalizedFirstLetter)
+            }
+        }
+        return BuildStatus(title: rest, line: "")
+    }
+}
+
+private extension String {
+    var capitalizedFirstLetter: String { prefix(1).uppercased() + dropFirst() }
 }
 
 /// A question a task run in Mel stopped on, asked only about what users see or what is hard to undo (V2-18).

@@ -473,8 +473,9 @@ enum PreviewData {
     // V2-17 to V2-21: tasks run in Mel.
     static let buildReport = BuildReport(
         works: ["A member can book a class with free spots for one credit.", "Bookings are kept on the phone and are still there after a restart."],
-        decisions: [.init(title: "Each booking gets a random ID", why: "Two phones booking at the same moment never clash, even offline.", instead: "numbers handed out by the server; simpler to read, but booking would need a connection."),
-                    .init(title: "A booking keeps the class time it was made for", why: "If the studio moves a class, members see the old time until they open the app online.", instead: "always look up the time; needs a connection to show a booking.")],
+        ids: ["1.1", "1.2"],
+        decisions: [.init(title: "Booking IDs", why: "Two phones booking at the same moment never clash, even offline.", options: ["Random, on the phone", "Numbers from the server"]),
+                    .init(title: "A booking’s class time", why: "If the studio moves a class, members see the old time until they open the app online.", options: ["The time it was made for", "Always the latest", "Ask the member"])],
         notDone: ["The “Full” label on a class waits for task 5 (Waitlist)."],
         refused: ["Bash: mkdir -p build/tmp"])
     /// V2-17: task 1 done in Mel with its report, task 2 running in Mel.
@@ -487,7 +488,9 @@ enum PreviewData {
         spec.runs?[1]?.tokens = 21_400
         spec.runs?[2]?.tokens = 18_000
         let steps = ["read specs/yoga-studio-booking/EXPERIENCE.md", "search Schedule", "write schedule/ScheduleScreen.kt", "write schedule/ScheduleViewModel.kt", "edit androidApp/AppNavigation.kt", "write Schedule/ScheduleView.swift", "run ./gradlew :androidApp:connectedCheck"]
-        return SpecSession.preview(spec, documents: boardDocuments, activity: steps.map { ActivityLine(at: .now, text: $0) }, work: .building(task: 2))
+        let start = Date.now.addingTimeInterval(-134)
+        return SpecSession.preview(spec, documents: boardDocuments, activity: steps.enumerated().map { ActivityLine(at: start.addingTimeInterval(Double($0.offset * 18)), text: $0.element) },
+                                   work: .building(task: 2), buildStatus: BuildStatus(title: "Checking the booking", line: "The test opens the schedule, picks a class and books it."))
     }()
     /// V2-19: task 1's report open (BuildView opens it in the preview).
     static let buildReportSession: SpecSession = {

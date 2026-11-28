@@ -542,6 +542,26 @@ final class BoardSessionTests {
         if case .done(let done) = session.status(of: store) { #expect(done.report != nil) } else { Issue.record("task 1 should be done") }
     }
 
+    /// V2-36, V2-37: the run's `Status:` lines are the live sentence; its report keeps each work's criterion
+    /// and each choice's options.
+    @Test func aRunShowsItsStatusLineAndReportsCriteriaAndOptions() async throws {
+        let (session, runner) = try await readyFeature()
+        let repo = session.spec.project
+        try git(repo, "init", "--quiet")
+        try git(repo, "commit", "--quiet", "--allow-empty", "-m", "Start")
+        try await session.startBuilding(commitToGit: false, writeAgentsFile: false)
+        let store = session.tasks[0]
+        let report = #"{"works":[{"text":"Members can book a class.","id":"1.1"}],"decisions":[{"title":"Booking IDs","why":"No clashes offline.","options":["Random","From the server"]}],"notDone":[],"refused":[]}"#
+        runner.add([[.session("build-1"), .text("Status: Reading the plan — what a booking needs.\n"), .step("read REQUIREMENTS.md"),
+                     .text("Status: Writing the store — bookings stay after a restart.\n"), .step("write Booking/Store.swift"), .done(result: report)]])
+        await session.run(store)
+        #expect(session.buildStatus == BuildStatus(title: "Writing the store", line: "Bookings stay after a restart."))
+        let saved = try #require(session.spec.runs?[1]?.report)
+        #expect(saved.id(of: 0) == "1.1")
+        #expect(saved.decisions.first?.choices == ["Random", "From the server"])
+        #expect(session.decisions.first?.title == "Booking IDs")
+    }
+
     /// V2-18: a run that stops on a question waits for the answer, which goes into DECISIONS.md and
     /// resumes the same session with it; the report then ends the task as usual.
     @Test func aRunAsksAndGoesOnWithTheAnswer() async throws {

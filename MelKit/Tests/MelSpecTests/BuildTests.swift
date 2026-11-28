@@ -133,10 +133,34 @@ struct BuildTests {
         #expect(BuildReport.parse("No JSON here.") == nil)
     }
 
+    @Test func reportWorksCarryTheirCriterionAndDecisionsTheirOptions() {
+        let reply = #"{"works":[{"text":"Members see this week's classes.","id":"1.1"},{"text":"Offline shows the last schedule.","id":""}],"decisions":[{"title":"The week starts on","why":"The plan didn't say.","options":["Monday","Today","Sunday","Saturday"]}],"notDone":[],"refused":[]}"#
+        let report = try! #require(BuildReport.parse(reply))
+        #expect(report.works == ["Members see this week's classes.", "Offline shows the last schedule."])
+        #expect(report.id(of: 0) == "1.1")
+        #expect(report.id(of: 1) == nil)
+        #expect(report.decisions[0].choices == ["Monday", "Today", "Sunday"])
+        #expect(report.decisions[0].instead == "Today / Sunday")
+        // A report from before options: the chosen title and its instead.
+        let old = BuildReport.Decision(title: "Random IDs", why: "", instead: "Server numbers.")
+        #expect(old.choices == ["Random IDs", "Server numbers."])
+        #expect(BuildReport.parse(#"{"works":["Members can book."]}"#)?.ids == nil)
+    }
+
+    @Test func theLastStatusLineIsTheLiveSentence() {
+        #expect(BuildStatus.last(in: "I'll start.") == nil)
+        let text = "Status: Reading the plan — what a booking needs.\nStatus: Checking the booking — the test books a class for one credit"
+        #expect(BuildStatus.last(in: text) == BuildStatus(title: "Checking the booking", line: "The test books a class for one credit"))
+        #expect(BuildStatus.last(in: "Status: Writing the schedule") == BuildStatus(title: "Writing the schedule", line: ""))
+        #expect(BuildStatus.last(in: "Status: ") == nil)
+    }
+
     @Test func runPromptAddsTheRulesToTheCopyPrompt() {
         let prompt = tasks[0].runPrompt(slug: "demo", of: 5)
         #expect(prompt.hasPrefix(tasks[0].buildPrompt(slug: "demo", of: 5)))
         #expect(prompt.contains(#"{"works""#))
+        #expect(prompt.contains("Status:"))
+        #expect(prompt.contains(#""options""#))
     }
 
     @Test func aStoppedRunIsStopped() {

@@ -135,7 +135,8 @@ extension BuildView {
                     .accessibilityHidden(true)
                 }
                 .frame(minHeight: Theme.Size.stepNode)
-                if state == .now {
+                // A step done by the part just reported stays open until the next part starts.
+                if state == .now || justReported.map({ number in step.tasks.contains { $0.number == number } }) == true {
                     VStack(spacing: Theme.Space.x6) {
                         ForEach(step.tasks) { part($0) }
                     }
@@ -219,12 +220,13 @@ extension BuildView {
                 case .running:
                     if let report = spec.runs?[task.number]?.report { noCommitCard(task, report: report) } else { row(task, .unfinished) }
                 case .done(let run):
-                    row(task, .done(run))
-                    if let report = run.report, shownReports.contains(task.number) {
-                        reportView(report, task: task, tokens: run.tokens)
-                            .padding(Theme.Space.x14)
-                            .surface(Theme.Colors.background, .partCard, in: RoundedRectangle(cornerRadius: Theme.Radius.large))
-                            .transition(.drop)
+                    if let report = run.report, task.number == justReported {
+                        reportCard(task, run: run, report: report, just: true)
+                    } else {
+                        row(task, .done(run))
+                        if let report = run.report, shownReports.contains(task.number) {
+                            reportCard(task, run: run, report: report, just: false).transition(.drop)
+                        }
                     }
                 case .ready: row(task, .next)
                 case .waiting(let reason): row(task, .waiting(reason))
@@ -384,8 +386,9 @@ extension BuildView {
             HStack(alignment: .top, spacing: Theme.Space.x10) {
                 Circle().fill(Theme.Colors.accent).frame(width: Theme.Size.statusDot, height: Theme.Size.statusDot).padding(.top, Theme.Space.x5).pulsing()
                 VStack(alignment: .leading, spacing: Theme.Space.x2) {
-                    Text(steps.last.map { plain($0.text, verify: task.verify) } ?? "Starting Claude Code").textStyle(Theme.Text.bodyBold).lineLimit(2)
-                    Text(phaseSentence(phase, checking: checking)).textStyle(Theme.Text.calloutLoose).foregroundStyle(Theme.Colors.bodyLabel).fixedSize(horizontal: false, vertical: true)
+                    let status = checking ? nil : session.buildStatus
+                    Text(status?.title ?? steps.last.map { plain($0.text, verify: task.verify) } ?? "Starting Claude Code").textStyle(Theme.Text.bodyBold).lineLimit(2)
+                    Text(status.map(\.line).flatMap { $0.isEmpty ? nil : $0 } ?? phaseSentence(phase, checking: checking)).textStyle(Theme.Text.calloutLoose).foregroundStyle(Theme.Colors.bodyLabel).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

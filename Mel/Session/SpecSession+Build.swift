@@ -101,6 +101,8 @@ extension SpecSession {
         uncommitted.remove(task.number)
         work = .building(task: task.number)
         activity = []
+        buildText = ""
+        buildStatus = nil
         denied = []
         let failed: String? = if case .failed(let output) = status { output } else { nil }
         let prompt = resume == nil ? task.runPrompt(slug: slug, of: tasks.count)
@@ -139,6 +141,15 @@ extension SpecSession {
         case .refused:
             spec.reopen(task.number)
         }
+    }
+
+    /// A chip on a part's report (V2-37): Mel changes the spec to the other choice, then builds only
+    /// that part again, saved as a new commit on top (OQ #52).
+    func rechoose(_ task: SpecTask, decision: BuildReport.Decision, choice: String) async {
+        let chosen = decision.choices.first ?? decision.title
+        guard await tell("\(decision.title): \(choice) instead of \(chosen).", task: task), spec.unplacedChange == nil, lastChange != nil else { return }
+        reopen(task)
+        await run(task)
     }
 
     /// The first task that can run now, in the order of the steps.

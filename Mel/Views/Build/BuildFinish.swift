@@ -1,8 +1,7 @@
 import SwiftUI
 import MelSpec
 
-/// Build's ends (V2-22, V2-23, V2-34, GH-4, GH-5) and a part's report (V2-19), until 11.3 and 11.4 redraw
-/// them as V2-37 and V2-38.
+/// Build's ends (V2-22, V2-23, V2-34, GH-4, GH-5), until 11.4 redraws them as V2-38.
 extension BuildView {
     // MARK: Built
 
@@ -327,65 +326,6 @@ extension BuildView {
         .padding(.horizontal, Theme.Space.x14)
         .surface(Theme.Colors.bannerFill, .banner, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
         .accessibilityElement(children: .contain)
-    }
-
-    /// V2-19: what a task run in Mel says it did, for someone who doesn't code.
-    func reportView(_ report: BuildReport, task: SpecTask, tokens: Int?) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.x12) {
-            if !report.works.isEmpty {
-                reportGroup("What works now") {
-                    ForEach(report.works, id: \.self) { Text($0).textStyle(Theme.Text.bodyLoose).fixedSize(horizontal: false, vertical: true) }
-                }
-            }
-            if !report.decisions.isEmpty {
-                reportGroup("Decided while building · \(report.decisions.count)") {
-                    ForEach(report.decisions, id: \.self) { decision in
-                        VStack(alignment: .leading, spacing: Theme.Space.x4) {
-                            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.x8) {
-                                Text(decision.title).textStyle(Theme.Text.bodyBold).frame(maxWidth: .infinity, alignment: .leading)
-                                Button("Change…") {
-                                    telling = task
-                                    isTelling = true
-                                }
-                                .buttonStyle(DesignLinkStyle())
-                                .help("Tell Mel what you want instead; the request says it came from task \(task.number)")
-                            }
-                            if !decision.why.isEmpty { Text(decision.why).textStyle(Theme.Text.calloutLoose).foregroundStyle(Theme.Colors.bodyLabel).fixedSize(horizontal: false, vertical: true) }
-                            if !decision.instead.isEmpty { Text("Instead: \(decision.instead)").textStyle(Theme.Text.captionLoose).foregroundStyle(Theme.Colors.secondaryLabel).fixedSize(horizontal: false, vertical: true) }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, Theme.Space.x10)
-                        .padding(.horizontal, Theme.Space.x12)
-                        .background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.box))
-                    }
-                    Text("Saved in DECISIONS.md with the decisions from planning.").textStyle(Theme.Text.caption).foregroundStyle(Theme.Colors.secondaryLabel)
-                }
-            }
-            if !report.notDone.isEmpty {
-                reportGroup("Not done") {
-                    ForEach(report.notDone, id: \.self) { Text($0).textStyle(Theme.Text.calloutLoose).fixedSize(horizontal: false, vertical: true) }
-                }
-            }
-            // Mostly the agent's own extra tries; closed unless asked for (real run 2026-11-27).
-            if !report.refused.isEmpty {
-                let open = shownRefused.contains(task.number)
-                Button(open ? "Hide what wasn’t allowed" : "\(report.refused.count) \(report.refused.count == 1 ? "thing" : "things") weren’t allowed") { toggle(&shownRefused, task.number) }
-                    .buttonStyle(DesignLinkStyle())
-                if open {
-                    ForEach(report.refused, id: \.self) { Text($0).textStyle(Theme.Text.captionLoose).foregroundStyle(Theme.Colors.secondaryLabel).fixedSize(horizontal: false, vertical: true) }
-                }
-            }
-            if let tokens {
-                Text("Built with \(TokenStep.text(tokens)) tokens.").textStyle(Theme.Text.caption).foregroundStyle(Theme.Colors.secondaryLabel)
-            }
-        }
-    }
-
-    func reportGroup(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.x6) {
-            Text(title).textStyle(Theme.Text.calloutBold).foregroundStyle(Theme.Colors.bodyLabel).accessibilityAddTraits(.isHeader)
-            content()
-        }
     }
 
     func toggle(_ set: inout Set<Int>, _ number: Int) {

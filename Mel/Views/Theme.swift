@@ -818,6 +818,10 @@ extension Theme.Colors {
     static let stoppedRing = Color(hex: 0xB25000, opacity: 0.45, dark: 0xFF9F0A, darkOpacity: 0.6)
     /// #E5E5EA · the timeline's rail.
     static let railLine = Color(hex: 0xE5E5EA, dark: 0x3A3A3C)
+    /// #1E7A35 · "Just finished", Passed, the saved line's mark.
+    static let successLabel = Color(hex: 0x1E7A35, dark: 0x6FE08C)
+    /// rgba(36,138,61,0.12) · Passed and a working criterion's icon tile.
+    static let passedFill = Color(hex: 0x248A3D, opacity: 0.12, dark: 0x30D158, darkOpacity: 0.2)
     /// rgba(36,138,61,0.35) · the rail under a done step.
     static let railDone = Color(hex: 0x248A3D, opacity: 0.35, dark: 0x30D158, darkOpacity: 0.5)
 }
@@ -827,6 +831,8 @@ extension Theme.Text {
     static let buildHero = Theme.TextStyle(size: 22, weight: .bold, lineHeight: 28, tracking: -0.22)
     /// 18/23 bold · the large card's part name.
     static let partTitle = Theme.TextStyle(size: 18, weight: .bold, lineHeight: 23)
+    /// 20/26 bold, −0.01 em · a report's part name.
+    static let reportTitle = Theme.TextStyle(size: 20, weight: .bold, lineHeight: 26, tracking: -0.2)
     /// 16/21 bold · a question or Allow card's title in Mel's column.
     static let askTitle = Theme.TextStyle(size: 16, weight: .bold, lineHeight: 21)
 }
@@ -846,6 +852,12 @@ extension Theme.Size {
     /// The running card's two columns wrap below these.
     static let partMain: CGFloat = 300
     static let partChecks: CGFloat = 220
+    /// A working criterion's icon tile.
+    static let workIcon: CGFloat = 30
+    /// A report's choice chip, the choice card's part tag and its Send.
+    static let choiceChip: CGFloat = 28
+    static let choiceTag: CGFloat = 22
+    static let choiceSend: CGFloat = 26
     /// A part row's min height.
     static let partRow: CGFloat = 48
 }
@@ -853,6 +865,8 @@ extension Theme.Size {
 extension Theme.Radius {
     /// The open step's grey tray.
     static let tray: CGFloat = 20
+    /// A working criterion's icon tile.
+    static let workIcon: CGFloat = 9
 }
 
 extension Theme.Elevation {
@@ -866,6 +880,11 @@ extension Theme.Elevation {
     static let keepChoice = Theme.Elevation(ring: Theme.Colors.accent, ringWidth: 1.5, insetRing: true)
     /// Undo them: inset 0.5 pt ring at 0.12.
     static let otherChoice = Theme.Elevation(ring: .ink(0.12), insetRing: true)
+    /// A choice chip: picked to send (inset 1 pt accent) or not (inset 0.5 pt at 0.18).
+    static let choicePending = Theme.Elevation(ring: Theme.Colors.accent, ringWidth: 1, insetRing: true)
+    static let choiceOther = Theme.Elevation(ring: .ink(0.18), insetRing: true)
+    /// The choice card over Tell Mel: ring rgba(0,122,255,0.4) and 0 2 8 0.06.
+    static let choiceCard = Theme.Elevation(ring: Theme.Colors.likelyRing, drop: Theme.Drop(y: 2, blur: 8, color: .black.opacity(0.06)))
     /// The next part's white row.
     static let nextRow = Theme.Elevation(ring: .ink(0.1))
     /// Up next and How Mel builds in Mel's column.

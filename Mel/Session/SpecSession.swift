@@ -127,6 +127,10 @@ import MelSystem
     /// The files the reply of the request Mel is placing has named so far (V2-25's live steps).
     var tellFound: [DocKind] = []
     @ObservationIgnored var tellReply = ""
+    /// A build run's text so far, for its status lines.
+    @ObservationIgnored var buildText = ""
+    /// The running part's last `Status:` line (V2-36's live sentence).
+    var buildStatus: BuildStatus?
     @ObservationIgnored private var wroteAt = ContinuousClock.now
     @ObservationIgnored private var shownAt = ContinuousClock.now
     /// The files the prompt being built sends; the conversation has seen them once its run is done.
@@ -225,6 +229,16 @@ import MelSystem
             tellReply += text
             let named = DocKind.allCases.filter { tellReply.contains("\"\($0.rawValue)\"") || tellReply.contains($0.fileName) }
             if named != tellFound { tellFound = named }
+            return
+        case .building:
+            buildText += text
+            let now = ContinuousClock.now
+            guard now - shownAt >= .milliseconds(200) || text.contains("\n") else { return }
+            shownAt = now
+            let status = BuildStatus.last(in: buildText)
+            if status != buildStatus { buildStatus = status }
+            // Only the tail holds the last line.
+            if buildText.count > 4_000 { buildText = String(buildText.suffix(1_000)) }
             return
         default:
             return
@@ -364,7 +378,7 @@ import MelSystem
         }
     }
 
-    static func preview(_ spec: Spec, documents: [DocKind: String] = [:], liveText: String = "", activity: [ActivityLine] = [], work: Work = .idle, conflict: DocKind? = nil, snapshots: [DocKind: String] = [:], decisions: [Decision] = [], lastChange: ChangeResult? = nil, blockedRun: BlockedRun? = nil, pullStatus: PullRequestStatus? = nil, mergeConflict: MergeConflict? = nil, resolveReport: BuildReport? = nil, tellFound: [DocKind] = [], tellDraft: String = "", asks: [PermissionAsk] = [], problems: [Place: String] = [:]) -> SpecSession {
+    static func preview(_ spec: Spec, documents: [DocKind: String] = [:], liveText: String = "", activity: [ActivityLine] = [], work: Work = .idle, conflict: DocKind? = nil, snapshots: [DocKind: String] = [:], decisions: [Decision] = [], lastChange: ChangeResult? = nil, blockedRun: BlockedRun? = nil, pullStatus: PullRequestStatus? = nil, mergeConflict: MergeConflict? = nil, resolveReport: BuildReport? = nil, tellFound: [DocKind] = [], tellDraft: String = "", asks: [PermissionAsk] = [], problems: [Place: String] = [:], buildStatus: BuildStatus? = nil) -> SpecSession {
         let session = SpecSession(spec: spec, documents: documents, liveText: liveText, activity: activity, conflict: conflict, snapshots: snapshots, decisions: decisions)
         session.work = work
         session.lastChange = lastChange
@@ -376,6 +390,7 @@ import MelSystem
         session.tellFound = tellFound
         session.tellDraft = tellDraft
         session.asks = asks
+        session.buildStatus = buildStatus
         return session
     }
 }
