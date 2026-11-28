@@ -17,8 +17,9 @@ Her adım için geçerli:
 | R4 · Kalan dosya işleri store'larda | Kabul edildi |
 | R5 · "Mel şu an ne yapıyor" için tek değer | Kabul edildi |
 | R6 · `run(…)`'ı üçe bölmek | Kabul edildi |
-| R7 · Hatalar yerine göre | Konuşuluyor |
-| R8–R10 | Konuşulmadı |
+| R7 · Hatalar yerine göre | Kabul edildi |
+| R8 · Task durumu yalnızca `MelSpec`'ten değişsin | Konuşuluyor |
+| R9–R10 | Konuşulmadı |
 
 ## R1 · ROADMAP › Status'u ayıklamak
 
@@ -248,3 +249,50 @@ Kullanıcıya anlatırken kısa run için `ask` dendi; kodda `ask(_:task:)` zate
 - `run(_:step:resume:persist:tools:quick:build:)` yok; her çağıran türünü fonksiyon adıyla söylüyor.
 - `SpecSession`'da `!` ile zorla açma yok.
 - `BoardSessionTests`, `EndToEndTests` (`featureBuildsInMel` dahil) yeşil.
+
+## R7 · Hatalar ait oldukları yerde
+
+Bu adım, "davranış değişmez" kuralının tek bilinçli istisnası: hatalar ekranda başka yerde görünecek. Kullanıcı bunu kabul etti.
+
+### Sorun
+
+`SpecSession.lastError` tek bir metin; `SpecSession`'da 45 yer içine yazıyor. Altı yer okuyor: `BoardInbox.swift:106`, `:261`, `BoardView.swift:275` (durma şeridi, `haltText` ile birlikte), `BoardTell.swift:236`, `BuildView.swift:62` (adımların en altı), `SendTasksSheet.swift:58`. GitHub için ayrıca `pushError` var (`BuildView.swift:55`).
+
+- Hata nereden geldiğini taşımadığı için yanlış yerde çıkıyor: task 3'ün branch ya da check script hatası Build'in en altında görünüyor. Kullanıcının yaşadığı iki bug bu türden: Start Building'in hatası hiç görünmedi, Tell Mel'in hatası adımların altında kaldı.
+- Bir yerin hatası, aynı kutuyu okuyan alakasız bir yerde de durabiliyor (Send tasks → board).
+- İkinci hata birincinin üstüne yazılıyor.
+
+### Yapılacak
+
+```swift
+enum Place: Hashable { case plan, tell, task(Int), push, merge, send }
+private(set) var problems: [Place: String] = [:]
+```
+
+- `lastError` ve `pushError` silinir; her yazma `problems[place] = …` olur.
+- Bir iş yeniden başlarken yalnızca kendi yerini temizler (`problems[.task(3)] = nil`); başkalarına dokunmaz.
+- Her view yalnızca kendi yerini okur:
+
+| Yer | Görünür |
+| --- | --- |
+| `.plan` | Board'un durma şeridi ve sorular kolonu (bugünkü `BoardView` / `BoardInbox` yerleri) |
+| `.tell` | Tell Mel panelinde, gönderilen isteğin altında (board ve Build) |
+| `.task(n)` | Task n'in kartında. Kartta hata yeri yoksa eklenir; mevcut kart tasarımı ve `Theme` token'larıyla |
+| `.push` | Bugünkü push şeridi |
+| `.merge` | Merge into main / çakışma kartında |
+| `.send` | Send tasks penceresinde |
+
+- `preview(…)`'deki `lastError:` ve `pushError:` parametreleri `problems:` olur.
+
+### Geliştirirken bak
+
+- 45 yazmanın her birinin hangi yere gittiğini çıkar. Yeri açık olmayanları (örneğin `run` içindeki "Another spec is running", "Claude Code isn't ready") kullanıcıya liste halinde göster; bunlar büyük olasılıkla işi başlatan yere (`.plan`, `.tell` ya da `.task(n)`) gider.
+- Task kartındaki hata yeri çizimde yok; `docs/design/v2/`'de benzer bir hata durumu varsa onu kullan, yoksa kullanıcıya göster.
+- `CHANGELOG.md` › Unreleased'a kullanıcı diliyle bir satır: hatalar artık ilgili kartta ya da panelde görünüyor.
+
+### Bitti sayılır
+
+- `lastError` ve `pushError` yok.
+- Her hata ait olduğu kartta ya da panelde görünüyor; iki yerin hatası birbirini silmiyor.
+- Debug build'de `-screen buildNoCommit`, `buildStopped`, `boardChanged` ve bir hata gösteren yeni bir preview ile bakıldı.
+- `BoardSessionTests`, `EndToEndTests` yeşil.
