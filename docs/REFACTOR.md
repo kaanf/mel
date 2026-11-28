@@ -14,8 +14,9 @@ Her adım için geçerli:
 | R1 · ROADMAP › Status'u ayıklamak | Kabul edildi |
 | R2 · `spec` kendini kaydetsin | Kabul edildi |
 | R3 · `Git` ve `GitHubCLI` arka planda | Kabul edildi |
-| R4 · Kalan dosya işleri store'larda | Konuşuluyor |
-| R5–R10 | Konuşulmadı |
+| R4 · Kalan dosya işleri store'larda | Kabul edildi |
+| R5 · "Mel şu an ne yapıyor" için tek değer | Konuşuluyor |
+| R6–R10 | Konuşulmadı |
 
 ## R1 · ROADMAP › Status'u ayıklamak
 
@@ -119,3 +120,40 @@ Süreç başlatmayan, `.git` içinden küçük bir dosya okuyan yardımcılar se
 - `Mel/Session` içinde git ya da `gh` için `Task.detached` kalmadı.
 - `Git.isRepository` ana aktörde çağrılmıyor.
 - `GitHubCLITests`, `SystemTests`, `EndToEndTests` (`featureShipsThroughGitHub` dahil) yeşil.
+
+## R4 · Dosya işleri tek kapıdan
+
+### Sorun
+
+Dosya işlerinin kapısı `SpecStore` ve `ProjectStore`. Spec dosyaları bu yoldan arka planda yazılıyor, ama bazı yerler store'u atlıyor ya da store'u ana aktörde senkron çağırıyor. Bulunanlar, önemliden aza:
+
+| Yer | Ne oluyor |
+| --- | --- |
+| `ProjectSettingsSheet.swift:52, 108–118` → `AppState.projectSpecAreas` (`:272`), `allowedRules` (`:499`) | View her çizildiğinde `specs/current/`'ı ve `.mel/allowed.txt`'yi diskten okuyup parse ediyor |
+| `SpecSession.swift:345` (`ask`) ve `:1315` (`run`) | Build'deki her izin sorusunda `ProjectStore.readAllowed` yeniden okunuyor |
+| `SpecSession.swift:1307–1308` | Task'ın check script'i ana aktörde yazılıyor (`FileManager.createDirectory`, `Data.write`) |
+| `SpecSession.swift:1654–1663` (`writeAgentsMD`) | `AGENTS.md` ana aktörde okunup yazılıyor |
+| `SpecSession.swift:1384–1389` (`updateProjectSpec`) | `projectSpec` (`:1696`, her erişimde disk okur) ve değişecek dosyaların eski hali ana aktörde okunuyor |
+| `AppState.swift:261–268` | Kural ekle / sil ve ardından `readContext` ana aktörde |
+| `AppState.swift:324, 337` (`rename`) | Klasör taşıma (`moveItem`) ana aktörde |
+| `AppState.swift:501–511` | İzinli komut ekle / sil ana aktörde |
+| `AppState.swift:192, 198` | `isEmpty`, `readProjectSpec` ana aktörde |
+
+### Yapılacak
+
+- Bu işler store metotları olur ve R3'teki gibi `@concurrent async` çalışır. `Mel/` içinde `FileManager` ile dosya taşıma, yazma ve `Data.write` / `String(contentsOf:)` kalmaz.
+- View'ların gösterdiği disk bilgisi `AppState`'te saklanan değer olur: proje başına izinli komutlar ve `specs/current/` alan sayısı. Proje açılınca ve Mel bunları değiştirince yeniden okunur; view'lar diske hiç gitmez. `allowedChanges` sayacı bununla gereksiz kalır, silinir.
+- `SpecSession` izinli komutları build run'ı başlarken bir kez okur, run boyunca onu kullanır; Mel'in kendisinin eklediği kural (Always allow) bu kopyaya da eklenir.
+- `SpecSession.projectSpec` hesaplanan özellik olmaktan çıkar; gerektiğinde store'dan `await` ile okunur.
+
+### Olduğu gibi kalan
+
+- `SpecSession.init`'te spec dosyalarının ve `DECISIONS.md`'nin bir kez okunması (küçük, açılışta bir kere).
+- `AppState.init` → `load` içindeki `readContext` (açılışta bir kere; `init`'i değiştirmeyi gerektirir).
+- `homeDirectoryForCurrentUser` ve `fileExists` gibi disk okumayan ya da anlık kontroller.
+
+### Bitti sayılır
+
+- `Mel/Views` içinde hiçbir view body'si diske gitmiyor.
+- Build sırasında bir izin sorusu `.mel/allowed.txt`'yi okumuyor.
+- `ProjectStoreTests`, `SpecStoreTests`, `AppStateTests`, `EndToEndTests` yeşil.
