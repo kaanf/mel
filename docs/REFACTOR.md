@@ -19,8 +19,8 @@ Her adım için geçerli:
 | R6 · `run(…)`'ı üçe bölmek | Kabul edildi |
 | R7 · Hatalar yerine göre | Kabul edildi |
 | R8 · Task durumu yalnızca `MelSpec`'ten değişsin | Kabul edildi |
-| R9 · `Spec`'in build alanlarını gruplamak | Konuşuluyor |
-| R10 | Konuşulmadı |
+| R9 · `Spec`'in build alanlarını gruplamak | Beklemede, yapılmayacak |
+| R10 · `SpecSession`'ı dosyalara bölmek | Konuşuluyor |
 
 ## R1 · ROADMAP › Status'u ayıklamak
 
@@ -333,3 +333,17 @@ Kalan 5 kullanım (`:1100`, `:1183`, `:1184`, `:1266` …) sadece okuma; dokunul
 - `Mel/` içinde `spec.runs?[…] =` ya da `spec.runs?[…]?.… =` ile yazma yok.
 - Her yeni metodun `BuildTests.swift`'te testi var.
 - `BuildTests`, `BoardSessionTests`, `EndToEndTests` yeşil.
+
+## R9 · `Spec`'in build alanlarını gruplamak (beklemede)
+
+**Yapılmayacak.** Kullanıcı plandan silinmesini değil, beklemesini istedi. İleride `Spec`'e başka bir sebeple dokunulursa yeniden konuşulur.
+
+### Fikir
+
+`Spec`'in (`MelSpec/Models.swift:3–48`, 28 alan) build'e ait sekiz alanını tek bir `Building` yapısında toplamak: `build`, `runs`, `taskCount`, `base`, `mergedInto`, `pullRequest`, `issues`, `projectSpec`.
+
+### Neden beklemede
+
+- **Maliyet:** `Spec`'in `Codable`'ı Swift'in kendiliğinden ürettiği. Alanlar iç içe yapıya taşınırsa `.mel/state.json`'ın biçimi değişir; kullanıcıların Mac'indeki eski dosyaların açılması için 28 alanın hepsini okuyan / yazan `init(from:)` ve `encode(to:)` elle yazılmalı. Bir hata, kullanıcının spec'lerinin açılmaması demek.
+- **Fayda küçük:** Bu alanların boş olması çoğunlukla sürecin sırası (pull request son task'a, `mergedInto` merge'e kadar yok); gerçek bir yarım durum değil.
+- **Asıl sorunu R8 çözüyor:** build alanlarını değiştiren kodun dağınıklığı.
