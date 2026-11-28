@@ -3,12 +3,12 @@
     <channel>
         <title>Mel</title>
         <item>
-            <title>0.12</title>
-            <pubDate>Sat, 28 Nov 2026 14:14:20 +0000</pubDate>
-            <sparkle:version>509</sparkle:version>
-            <sparkle:shortVersionString>0.12</sparkle:shortVersionString>
+            <title>0.12.1</title>
+            <pubDate>Sat, 28 Nov 2026 15:08:16 +0000</pubDate>
+            <sparkle:version>512</sparkle:version>
+            <sparkle:shortVersionString>0.12.1</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/kaanf/mel/releases/download/v0.12/Mel-0.12.dmg" type="application/octet-stream" sparkle:edSignature="cYhJF7vR7VIpnRN/G1isIIu76azM+VG9XxjmWRKzf+tdd/oqN1fNalype5WFiY464WAduqI07e+pFeLBGTtgAA==" length="5763651"/>
+            <enclosure url="https://github.com/kaanf/mel/releases/download/v0.12.1/Mel-0.12.1.dmg" type="application/octet-stream" sparkle:edSignature="D2bSdyrdGcHYxpUVSASlaJ3E/w3H9VeEiGemByDC5p6qZ19i2l8RFzm7W90wMl8amUUE1LQ8bK0bmweTe/gqCw==" length="5764243"/>
         </item>
     </channel>
 </rss>
