@@ -185,7 +185,7 @@ body{margin:0}
 <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.75h5l3.25 3.25v9.25H4z"></path><path d="M9 1.75V5h3.25"></path></svg>
 Files
 </button>
-<a href="V2-3-Ready.dc.html" aria-disabled="{{ctaDisabled}}" style="{{ctaStyle}}">Start Building</a>
+<a href="V2-36-Build-Calm.dc.html" aria-disabled="{{ctaDisabled}}" style="{{ctaStyle}}">Start Building</a>
 </div>
 
 <sc-if value="{{filesOpenBool}}" hint-placeholder-val="{{false}}">
@@ -1609,7 +1609,7 @@ this.setState({ tellPhase: 'working', tellAsked: txt, tellText: '', attach: [] }
 clearTimeout(this.tellTimer);
 this.tellTimer = setTimeout(() => this.setState(off ? { tellPhase: 'unplaced' } : { tellPhase: 'result', tellKind: 'patch', tellApplied: true, tellCount: this.state.tellCount + 1 }), 1200);
 },
-journey: this.journey(1, [null, null, ready ? 'V2-3-Ready.dc.html' : null]),
+journey: this.journey(1, [null, null, ready ? 'V2-36-Build-Calm.dc.html' : null]),
 removedLine: !!s.lastRemoved && !!s.removed[s.lastRemoved] && s.tellPhase === 'idle',
 removedTitle: 'Removed “' + this.storyTitle(s.lastRemoved) + '” and what was built on it',
 removedSub: 'Patched out of the files and logged in DECISIONS.md. 0.4k tokens.',

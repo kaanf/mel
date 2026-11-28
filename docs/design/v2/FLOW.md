@@ -29,35 +29,27 @@ Goal: before the agent starts, the user makes at most 2 decisions (write, press 
 | V2-8 | V2-8-Board-Remove.dc.html | Board, Remove confirmation on a story card (state of V2-2, prop confirmRemove = "pack") | new |
 | V2-9 | V2-9-Board-Waiting.dc.html | Board, files waiting for answers, Files list and token popover open (state of V2-2, props start = "plan", filesOpen, tokensOpen) | new |
 | V2-10 | V2-10-Board-Plan.dc.html | Board, plan ready: every card answered, all files written; where Build › Plan returns (state of V2-2, prop start = "ready") | new |
-| V2-11 | V2-11-Build-Typing.dc.html | Build, typing a Tell Mel request with a task chip (state of V2-3, prop tell = "typing") | new |
-| V2-12 | V2-12-Build-Working.dc.html | Build, Mel changing files: working line, Check it disabled on changed tasks (tell = "working") | new |
-| V2-13 | V2-13-Build-Changed.dc.html | Build, change applied: result line, Updated tags, Prompt changed, Changed after done, new task (tell = "result") | new |
-| V2-14 | V2-14-Build-Unplaced.dc.html | Build, change couldn't be placed (tell = "unplaced") | new |
 | V2-15 | V2-15-Board-Roadmap.dc.html | Board, Roadmap tab: phases → tasks → covered criteria, every item shown (state of V2-2, props start = "ready", tab = "roadmap") | Build order tab |
 | V2-16 | V2-16-Board-Flow.dc.html | Board, Flow tab: each flow as screen cards with states and criteria, branches below, missing states red (state of V2-2, props start = "ready", tab = "flow") | Screens tab |
-| V2-17 | V2-17-Build-Run.dc.html | Build, Mel runs the tasks itself (proposal): Run instead of Copy prompt, Run the rest in the toolbar, the spec branch, one task at a time, tasks that can't run yet disabled with the reason, plain-language progress, Stop (prop scene = "running") | new |
-| V2-18 | V2-18-Build-Question.dc.html | Build, Claude Code stops for a question that changes what users see; the card in Mel's column with what each option means (scene = "question") | new |
-| V2-19 | V2-19-Build-Report.dc.html | Build, a task done: What works now, Decided while building (Change… → Tell Mel), Not done, check and commit (scene = "report") | new |
-| V2-20 | V2-20-Build-Dirty.dc.html | Build, Run refused over changes that aren't committed: Commit them / Put them aside, then run / Cancel (scene = "dirty") | new |
-| V2-21 | V2-21-Build-Stopped.dc.html | Build, a task stopped: its changes are uncommitted, Keep them (Run again goes on) / Undo them (scene = "stopped") | new |
-| V2-22 | V2-22-Build-Built.dc.html | Build, every task done on mel/<slug>: Merge into main / Open a pull request (scene = "built") | new |
-| V2-23 | V2-23-Build-Conflict.dc.html | Build, merge into main conflicts: the files, Let Claude Code resolve it / Open in Terminal / Cancel; nothing merged (scene = "conflict") | new |
+| V2-18 | V2-18-Build-Question.dc.html | Build, Claude Code stops for a question that changes what users see: the part shows Needs you, the card in Mel's column says what each option means (state of V2-36, scene = "question") | new |
+| V2-20 | V2-20-Build-Dirty.dc.html | Build, changes Mel didn't make: Save them, then build / Put them aside, then build / Cancel (scene = "dirty") | new |
+| V2-21 | V2-21-Build-Stopped.dc.html | Build, a part stopped: its changes aren't saved, Keep them (Build it again goes on) / Undo them (scene = "stopped") | new |
+| V2-23 | V2-23-Build-Conflict.dc.html | Build, merge into main overlaps: the files, Let Claude Code resolve it / Open in Terminal / Cancel; nothing merged (scene = "conflict") | new |
 | GH-1 | GH-1-Start-GitHub.dc.html | Start with GitHub (OQ #44): a GitHub line under Your agent (account, Sign in to GitHub…), On this Mac / On GitHub tabs, Clone and Start for a repo not on this Mac (prop gh = "signedIn" / "signedOut" / "signingIn" / "missing") | V2-0 |
 | GH-1b | GH-1b-Start-SignIn.dc.html | Start, signing in: the one-time code from `gh auth login --web` (gh = "signingIn") | new |
 | GH-1c | GH-1c-Start-NoCLI.dc.html | Start, no GitHub CLI: `brew install gh`, Check Again; GitHub optional (gh = "missing") | new |
 | GH-2 | GH-2-Repo-Sheet.dc.html | A New product's name sheet asks where its code lives: a new GitHub repo (owner, name, Private / Public), a repo you already made (clone), only on this Mac (prop mode = "new") | name sheet |
 | GH-3 | GH-3-Project-Connect.dc.html | Connect a project on this Mac to GitHub, from the project menu: new repo or an empty one you made; one with its own history is refused (mode = "connect") | new |
-| GH-4 | GH-4-Build-PR.dc.html | Build, every task done, with GitHub: each task checked and pushed, one pull request per spec, GitHub's checks in Mel's column, Merge pull request / Merge when checks pass / a failed check with Let Claude Code fix it (prop pr = "checks" / "ready" / "failed" / "merged") | V2-22 when there is a GitHub repo |
+| GH-4 | GH-4-Build-PR.dc.html | Build, every task done, with GitHub: each task checked and pushed, one pull request per spec, GitHub's checks in Mel's column, Merge pull request / Merge when checks pass / a failed check with Let Claude Code fix it (prop pr = "checks" / "ready" / "failed" / "merged") | V2-38 when there is a GitHub repo; state of V2-36 (scene = "pr") since 2026-11-28 |
 | GH-5 | GH-5-Build-Merged.dc.html | Build, merged on GitHub: squashed, branch deleted, this Mac on an up-to-date main (pr = "merged") | new |
-| V2-3 | V2-3-Ready.dc.html | Build: tasks in steps (run alone, at the same time, one after the other), Copy prompt, Check it, Done; back to the plan | B7 |
 | V2-6 | V2-6-Settings-Specs.dc.html | Settings › Specs: the defaults V2 stopped asking about | B1 fields, B7 toggles, A3 rules |
 
-V2-0b, V2-4, V2-5, V2-7, V2-8, V2-9, V2-10, V2-11 to V2-14, V2-15 and V2-16 are the same components as V2-0, V2-2 and V2-3 with different props: build them as states, not screens.
+V2-0b, V2-4, V2-5, V2-7, V2-8, V2-9, V2-10, V2-15 and V2-16 are the same components as V2-0 and V2-2 with different props; V2-18, V2-20, V2-21, V2-23, V2-37, V2-38, V2-39, GH-4 and GH-5 are states of V2-36. Build them as states, not screens.
 
 Main path:
 
 ```
-V2-0 Start ──Continue──▶ V2-1 New ──Plan it──▶ V2-2 Board ──Start Building──▶ V2-3 Build ──Plan (steps)──▶ V2-10 Board, plan ready
+V2-0 Start ──Continue──▶ V2-1 New ──Plan it──▶ V2-2 Board ──Start Building──▶ V2-36 Build ──every part done──▶ V2-38 ──▶ V2-34 project spec ──▶ merge
 ```
 
 Rules that change from V1:
@@ -70,7 +62,7 @@ Rules that change from V1:
 - **Edit after it's written** (was C1): saving an edit shows a banner in the board with the files built on it, Update / Keep them as they are / Undo, and a "Why?" field saved to DECISIONS.md.
 - **Agent stopped** (was C2): a banner in the board: Resume when the limit resets (on its own, with a notification), or Finish it myself (opens the file). Answers and finished files are untouched.
 - **Plan tabs:** Plan, Flow, Roadmap. Flow appears only for New product (it needs EXPERIENCE.md). Flow (V2-16, replaces Screens) shows every flow in EXPERIENCE.md as a row of screen cards: the screen's name, its states (a state marked `!` is missing and shows red) and the criteria it covers, with the flow's branches below. A card opens EXPERIENCE.md. Mel builds it in Swift, no agent run. Roadmap (V2-15, replaces Build order) shows the whole plan: phases from the `##` headings in TASKS.md, each phase's tasks with priority and check, and under each task the criteria it covers (from `Covers`, text from REQUIREMENTS.md). Every item is shown; Mel builds it in Swift, no agent run. Without phase headings it groups by priority. Later stories without tasks are listed below the phases.
-- **Build** (V2-3, was Ready / B7): until Mel runs agents itself, the user runs each task's prompt in their own Claude Code. Tasks are grouped in steps from TASKS.md: Run alone, At the same time (only when the tasks change different folders; open one terminal each), One after the other (same folder). A step opens when the step before it is done. Each task: Copy prompt (short, names only the passages it needs, marks the task Running), Check it (Mel runs the task's verify command on this Mac: no agent, no tokens), passed → Done and the next tasks open, failed → the output, Copy fix prompt (includes the error), Check again. "Mark done without the check" and Reopen are always there. Plan in the steps control goes to V2-10. When all tasks are done the spec moves to Done. Tell Mel is on Build too, pinned at the bottom of the right column: Running and Failed cards have "Tell Mel about this", which adds a task chip (and the check output from a failed card) so the request knows where it came from. While Mel changes files, Check it is disabled only on the tasks being changed. After a change, a running task whose prompt changed shows "Prompt changed · Copy again", a done task whose text changed shows "Changed after done" with Reopen (Mel never reopens it on its own), and a new task appears in its step with a soft highlight. The working line (file · where · Stop) is shared with the board. When Mel runs agents later, Copy prompt becomes Run and Check it runs on its own; steps and checks stay. AGENTS.md, commit and "ask before an agent changes the plan" are on by default and live in Settings › Specs.
+- **Build** (replaced 2026-11-28 by "V2 · Build, calmer and visual": Mel runs every part itself; this paragraph is history. V2-3, V2-11 to V2-14, V2-17, V2-19 and V2-22 were removed.) Earlier: until Mel runs agents itself, the user runs each task's prompt in their own Claude Code. Tasks are grouped in steps from TASKS.md: Run alone, At the same time (only when the tasks change different folders; open one terminal each), One after the other (same folder). A step opens when the step before it is done. Each task: Copy prompt (short, names only the passages it needs, marks the task Running), Check it (Mel runs the task's verify command on this Mac: no agent, no tokens), passed → Done and the next tasks open, failed → the output, Copy fix prompt (includes the error), Check again. "Mark done without the check" and Reopen are always there. Plan in the steps control goes to V2-10. When all tasks are done the spec moves to Done. Tell Mel is on Build too, pinned at the bottom of the right column: Running and Failed cards have "Tell Mel about this", which adds a task chip (and the check output from a failed card) so the request knows where it came from. While Mel changes files, Check it is disabled only on the tasks being changed. After a change, a running task whose prompt changed shows "Prompt changed · Copy again", a done task whose text changed shows "Changed after done" with Reopen (Mel never reopens it on its own), and a new task appears in its step with a soft highlight. The working line (file · where · Stop) is shared with the board. When Mel runs agents later, Copy prompt becomes Run and Check it runs on its own; steps and checks stay. AGENTS.md, commit and "ask before an agent changes the plan" are on by default and live in Settings › Specs.
 
 ## V2 · Expressiveness and token budget
 
@@ -90,7 +82,7 @@ Rules that follow from them (all on V2-2 Board):
 - **Removing.** Each story card in Plan has a ··· menu with Remove…. A confirmation in the card lists what goes with it, for example "Also removes requirement 2.1, 2 screens in EXPERIENCE.md, the payments module in ARCHITECTURE.md and task 3", with Remove and Cancel (V2-8). Removing patches those passages out. Removed stories are logged in DECISIONS.md with Restore.
 - **Scope moves are free.** Story cards drag between "First version" and "Later" (the Later / First buttons and the ··· menu do the same). It changes at once: no agent run and no progress indicator, because only the priority marker of that story changes.
 - **Files are written one at a time, gated.** The next file starts only when the cards of the files before it are answered, so an answer never forces a rewrite of a later file. The waiting file reads "ARCHITECTURE.md starts after 2 answers" in Files and in Mel's status line. A quiet "Write it now" link writes on without waiting; unanswered cards then become guesses, the same rule as "Skip, write the plan now". Not-started files are Waiting (grey ring) and can't be opened yet. (V2-9)
-- **Token use is visible.** The board toolbar shows a small, neutral total for this spec, for example "41k tokens". Clicking it opens a popover by step: project context, questions, each file, checks, changes (V2-9). Settings › Specs › "Show token use on the board" (on by default) hides it. V2-3 Ready states the total in its summary.
+- **Token use is visible.** The board toolbar shows a small, neutral total for this spec, for example "41k tokens". Clicking it opens a popover by step: project context, questions, each file, checks, changes (V2-9). Settings › Specs › "Show token use on the board" (on by default) hides it. The Build toolbar's info button states the total.
 
 ## V2 · One whole
 
@@ -199,11 +191,45 @@ chosen. Drawn in the row "V2 · Spec upgrades".
 
 Not taken, on purpose: separate planning personas (BMAD; multiplies tokens, breaks the token budget rule), a chat about the
 code (Ask Devin; Mel has no chat by design), comparing code against the spec after building (Spec Kit converge, Traycer
-verify; belongs to the Build stage, revisit with V2-17).
+verify; belongs to the Build stage, revisit with V2-36).
 
 Sources: kiro.dev docs (Specs, Bugfix Specs, Analyze Requirements, Correctness), github.github.com/spec-kit (Agentic SDD
 reference), OpenSpec concepts (Fission-AI/OpenSpec), docs.traycer.ai (Phases), docs.factory.ai (Specification Mode), Devin
 docs (Interactive Planning, Ask Devin), BMAD Method user guide.
+
+## V2 · Build, calmer and visual (chosen)
+
+Chosen 2026-11-28. Mel runs every part itself; there is no copy-prompt Build any more. V2-36 is the one Build component;
+every Build state is a scene of it. The Git rules of the old V2-17 still hold: one branch per spec (mel/<slug>), each part
+saved (committed) to it when its checks pass, nothing to merge between parts, Mel never resolves a conflict silently.
+
+| Id | File | Screen |
+|---|---|---|
+| V2-36 | V2-36-Build-Calm.dc.html | Build, one part building: the 4 live steps (Read the plan, Write, Check, Save), one plain sentence, the part's checks ticking as they pass (prop scene = "running") |
+| V2-37 | V2-37-Build-Calm-Report.dc.html | A part done: Works now as criteria cards (sentence, WHEN/THEN rule with id, Passed), Chosen for you as option chips, Not yet, one "3 checks passed · saved" line, Details (scene = "report") |
+| V2-38 | V2-38-Build-Calm-Showcase.dc.html | Every part done: what the app can do grouped by area, choices, Before you merge → V2-34, Merge (scene = "showcase") |
+| V2-39 | V2-39-Build-Allow.dc.html | Claude Code waits: a file outside the part's folders or a command its rules don't cover; Allow Once / Deny, Allow for this part, Always allow in this project (scene = "allow", OQ #40) |
+| GH-4, GH-5 | see the GitHub table | With a GitHub repo the showcase's merge card is the pull request: checks running, ready, a failed check, merged (scene = "pr", prop pr) |
+| V2-18, V2-20, V2-21, V2-23 | see the V2 table | Question, your changes first, stopped, merge overlaps (scenes "question", "dirty", "stopped", "conflict") |
+
+Order on the canvas (row 4): V2-36, V2-18, V2-21, V2-37, V2-20, V2-38, V2-34, V2-23, V2-39.
+
+- **Steps on the timeline.** Each node is a step; its tasks are rows inside it (done, next, waiting) with one dot each in
+  the step header. The open step is a grey tray; done and locked steps are one summary line. Only one card is large: the
+  part building, paused, stopped or just reported.
+- **Plain words for Git.** "Saved to the project" = committed; "Put them aside" = stash.
+
+- **Progress counts what the app can do** (criteria that pass), not tasks: "4 of 9 things work".
+- **One thing is large at a time**: the part being built or the report just finished. Done parts are one line, parts that
+  can't start yet are faded lines with the reason.
+- **Works for any kind of project.** No device or simulator previews. The visual is the plan's own acceptance criteria
+  (WHEN/THEN, with ids from REQUIREMENTS.md) and whether each check passed, so mobile, web, backend, CLI and library
+  projects look the same. Showcase groups them by the project spec's areas (`specs/current/`).
+- **Choices as chips.** The chosen option is filled; tapping another fills Tell Mel with that change for this part.
+- **Allow stays** (OQ #40): anything outside the part's rules waits for the user's Allow (V2-39); it is never refused silently.
+- **Later: a notification.** "You can leave. Mel lets you know" becomes a macOS notification when a part is ready or Mel needs you. Not built yet.
+- **Technical facts one layer down**: commit, test command, branch, files and tokens are under Details and the toolbar's
+  info button. Never removed.
 
 ## Lanes (reference, replaced by V2)
 

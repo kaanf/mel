@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!--
+MEL SCREEN V2-39 · Build, Claude Code waits for your Allow
+Same component as V2-36-Build-Calm.dc.html; only scene differs. Build it as a state of that screen, not a separate screen.
+OQ #40: the part wants a file outside its folders or a command its rules don't cover. Allow Once / Deny,
+Allow for this part, Always allow in this project. Deny: the part goes on without it and its report says what it needed.
+-->
+<title>Build, Claude Code waits for your Allow (v2)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 880px">
+<dc-import name="V2-36-Build-Calm" scene="allow" hint-size="100%,880px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":880}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

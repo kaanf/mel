@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!--
+MEL SCREEN V2-36 · Build, calmer and visual (chosen 2026-11-28)
+Purpose: the same Build as V2-17 (Mel runs the tasks), told as the app taking shape instead of a task list.
+  - Progress counts what the app can do (criteria that pass), not tasks.
+  - Steps are the timeline's nodes; a step's tasks are rows inside it (done, next, waiting), with one dot each in the
+    step header. The open step is a grey tray; done and locked steps are one summary line.
+  - One thing is large at a time: the part being built, or the report of the part just done. Done parts are one line,
+    parts that can't start yet are faded lines with the reason.
+  - Works for any project (mobile, web, backend, CLI, library): the visual is the plan's own acceptance criteria
+    (WHEN/THEN, with ids) and whether each one's check passed. No device or simulator previews.
+  - Running: the 4 live steps (Read the plan, Write, Check, Save), one plain sentence, and the checks of this part
+    ticking as they pass.
+  - Report: Works now as cards (plain sentence, the WHEN/THEN rule with its id, Passed), Chosen for you as option chips
+    (the chosen one filled; tapping another fills Tell Mel with that change), Not yet, and one line "3 checks passed ·
+    saved to the project". Commit, test command, branch and files live under Details: one layer down, never removed.
+  - Showcase (every part done): what the app can do grouped by area (the project spec's areas), the choices Mel made,
+    then Merge.
+  - Allow (OQ #40): the part wants a file outside its folders or a command its rules don't cover. Claude Code waits;
+    the card in Mel's column asks: Allow Once / Deny, Allow for this part, Always allow in this project.
+  - With a GitHub repo (OQ #44, was GH-4): each part is pushed once its checks pass; when every part is done Mel opens one
+    pull request. The showcase's merge card becomes the pull request (Merge pull request / Merge when checks pass, a
+    failed GitHub check with Let Claude Code fix it, merged) and Mel's column shows it with GitHub's checks.
+Toolbar: title, steps, one primary button, and an info button (branch, tokens, what Claude Code may do).
+Prop scene: "running" | "question" | "allow" | "stopped" | "report" | "dirty" | "showcase" | "conflict" | "pr".
+Prop pr (scene "pr"): "checks" | "ready" | "failed" | "merged".
+States on the canvas: V2-36 (running), V2-18 (question), V2-39 (allow), V2-21 (stopped), V2-37 (report), V2-20 (dirty),
+  V2-38 (showcase), V2-23 (conflict), GH-4 (pr), GH-5 (pr = merged). Buttons move between them in Play.
+Later: "You can leave. Mel lets you know" becomes a macOS notification when a part is ready or Mel needs you (not built yet).
+Chosen 2026-11-28. Replaces V2-3, V2-11 to V2-14, V2-17, V2-19 and V2-22 (removed). Mel always runs the tasks.
+Comes from: V2-2 Board (Start Building). Goes to: V2-10 (Plan in the steps control), V2-34 (update the project spec).
+-->
+<title>Build, calmer and visual (v2)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#0066d6}a:hover{color:#004fa8}
+@keyframes melPulse{0%,100%{opacity:1}50%{opacity:0.35}}
+.mel-pulse{animation:melPulse 1.6s ease-in-out infinite}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 100%; min-height: 880px; padding: 40px; background: #dfe0e5; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #1d1d1f; -webkit-font-smoothing: antialiased">
+<div style="max-width: 1280px; margin: 0 auto; height: 800px; display: flex; flex-wrap: wrap; background: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.1), 0 12px 40px rgba(0,0,0,0.15), 0 40px 80px rgba(0,0,0,0.1)">
+
+<nav aria-label="Project" style="flex: 0 0 244px; margin: 8px 0 8px 8px; border-radius: 12px; background: rgba(245,245,247,0.86); box-shadow: 0 0 0 0.5px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.05); display: flex; flex-direction: column">
+<div style="height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 12px">
+<span style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></span>
+<span style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></span>
+<span style="width: 12px; height: 12px; border-radius: 50%; background: #28c840"></span>
+</div>
+<div style="padding: 0 8px 8px">
+<button aria-haspopup="menu" style="width: 100%; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: 10px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.06); font: inherit; text-align: left; color: #1d1d1f">
+<span aria-hidden="true" style="flex: 0 0 26px; width: 26px; height: 26px; border-radius: 7px; background: #fbe1ae; display: flex; align-items: center; justify-content: center; font-size: 12px; line-height: 16px; font-weight: 700; color: #8a4b00">Y</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 13px; line-height: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">yoga-studio-booking</span>
+<span style="font-size: 11px; line-height: 14px; color: #6e6e73">Mel knows this project</span>
+</span>
+</button>
+</div>
+<div style="flex: 1; padding: 6px 8px 0; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 1px">
+<span style="padding: 0 8px 2px; font-size: 11px; line-height: 14px; font-weight: 600; color: #6e6e73">{{sideGroup}}</span>
+<a href="#" aria-current="page" style="min-height: 40px; display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 8px; background: rgba(0,0,0,0.07); color: #1d1d1f; text-decoration: none">
+<span style="{{sideDot}}"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; line-height: 18px; font-weight: 500">Yoga Studio Booking</span><span style="font-size: 11px; line-height: 14px; color: #6e6e73">{{sideMeta}}</span></span>
+</a>
+</div>
+<div style="display: flex; flex-direction: column; gap: 1px">
+<span style="padding: 0 8px 2px; font-size: 11px; line-height: 14px; font-weight: 600; color: #6e6e73">Done</span>
+<a href="#" style="min-height: 40px; display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 8px; color: #1d1d1f; text-decoration: none">
+<span style="flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: #248a3d"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; line-height: 18px">Double booking on fast taps</span><span style="font-size: 11px; line-height: 14px; color: #6e6e73">Merged yesterday</span></span>
+</a>
+</div>
+</div>
+<div style="padding: 10px; display: flex; flex-direction: column; gap: 8px; border-top: 0.5px solid rgba(0,0,0,0.08)">
+<a href="V2-1-New.dc.html" style="height: 30px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 8px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.06); font-size: 13px; line-height: 18px; font-weight: 500; color: #1d1d1f; text-decoration: none">New<span style="font-size: 11px; line-height: 14px; color: #6e6e73">⌘N</span></a>
+<a href="V2-6-Settings-Specs.dc.html" style="height: 22px; display: flex; align-items: center; gap: 6px; padding: 0 4px; font-size: 11px; line-height: 14px; color: #6e6e73; text-decoration: none"><span style="width: 6px; height: 6px; border-radius: 50%; background: #248a3d"></span>Claude Code · Ready</a>
+</div>
+</nav>
+
+<main style="flex: 999 1 480px; min-width: 0; min-height: 0; max-height: 100%; display: flex; flex-direction: column; position: relative">
+<div style="min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 8px 16px 8px 24px; flex-wrap: wrap">
+<div style="display: flex; align-items: center; gap: 8px; min-width: 150px">
+<span style="font-size: 15px; line-height: 19px; font-weight: 600">Yoga Studio Booking</span>
+<span style="height: 20px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: 10px; background: rgba(0,0,0,0.05); font-size: 11px; line-height: 14px; color: #3a3a3c">New product</span>
+</div>
+<div style="flex: 1; min-width: 180px; display: flex; justify-content: center">
+<nav aria-label="Steps" style="height: 30px; display: flex; align-items: center; gap: 2px; padding: 2px; box-sizing: border-box; border-radius: 15px; background: rgba(0,0,0,0.05)">
+<sc-for list="{{journey}}" as="j" hint-placeholder-count="3">
+<a href="{{j.href}}" aria-current="{{j.current}}" aria-disabled="{{j.disabled}}" style="{{j.style}}"><span aria-hidden="true" style="{{j.badge}}">{{j.mark}}</span>{{j.label}}</a>
+</sc-for>
+</nav>
+</div>
+<sc-if value="{{showPrimary}}" hint-placeholder-val="{{true}}">
+<button aria-disabled="{{primaryDisabled}}" style="{{primaryStyle}}">{{primaryLabel}}</button>
+</sc-if>
+<button onClick="{{toggleInfo}}" aria-expanded="{{infoOpen}}" aria-label="Build details" style="width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 15px; background: rgba(0,0,0,0.05); color: #3a3a3c">
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.25"></circle><path d="M8 7.25v4M8 4.9v.1"></path></svg>
+</button>
+</div>
+
+<sc-if value="{{infoOpen}}" hint-placeholder-val="{{false}}">
+<div role="dialog" aria-label="Build details" style="position: absolute; top: 52px; right: 16px; z-index: 5; width: 300px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.12), 0 12px 32px rgba(0,0,0,0.16)">
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="font-size: 12px; line-height: 16px; color: #6e6e73">Branch</span><span style="font-family: 'SF Mono', Menlo, Monaco, monospace; font-size: 11px; line-height: 16px">mel/yoga-studio-booking</span></div>
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="font-size: 12px; line-height: 16px; color: #6e6e73">Tokens building</span><span style="font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums">{{buildTokens}}</span></div>
+<span style="height: 0; border-top: 0.5px solid rgba(0,0,0,0.08)"></span>
+<span style="font-size: 12px; line-height: 16px; font-weight: 600">What Claude Code may do here</span>
+<span style="font-size: 12px; line-height: 17px; color: #3a3a3c">Change files in each part’s folders, run its test and save it to the branch. Anything else waits for your Allow.</span>
+<a href="V2-6-Settings-Specs.dc.html" style="font-size: 12px; line-height: 16px">Change in Settings</a>
+</div>
+</sc-if>
+
+<div style="flex: 1; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 8px 24px 24px">
+<div style="max-width: 760px; display: flex; flex-direction: column; gap: 20px">
+
+<sc-if value="{{isDirty}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border-radius: 16px; background: #fff7ed; box-shadow: inset 0 0 0 0.5px rgba(178,80,0,0.35)">
+<span style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 20px; font-weight: 700; color: #5c2700">You have changes Mel didn’t make</span>
+<span style="font-size: 13px; line-height: 18px; color: #3a3a3c">3 files changed outside Mel and aren’t saved to the project. Mel saves each part on its own, so it won’t start class pack checkout on top of them.</span>
+</span>
+<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+<button onClick="{{dirtyGo}}" style="height: 30px; padding: 0 14px; border: 0; border-radius: 15px; background: #007aff; font: inherit; font-size: 12px; line-height: 16px; font-weight: 600; color: #ffffff">Save them, then build</button>
+<button onClick="{{dirtyGo}}" style="height: 30px; padding: 0 14px; border: 0; border-radius: 15px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.15); font: inherit; font-size: 12px; line-height: 16px; color: #1d1d1f">Put them aside, then build</button>
+<button onClick="{{dirtyCancel}}" style="height: 30px; padding: 0 6px; border: 0; background: transparent; font: inherit; font-size: 12px; line-height: 16px; color: #0066d6">Cancel</button>
+<span style="flex: 1"></span>
+<a href="#" style="font-size: 12px; line-height: 16px">Show the 3 files</a>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{notShowcase}}" hint-placeholder-val="{{true}}">
+<section aria-label="What the app can do" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap">
+<h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.01em">{{heroTitle}}</h1>
+<span style="font-size: 13px; line-height: 18px; color: #6e6e73">{{heroSub}}</span>
+</div>
+<div aria-hidden="true" style="display: flex; gap: 4px">
+<sc-for list="{{caps}}" as="c" hint-placeholder-count="9">
+<span class="{{c.cls}}" style="{{c.style}}"></span>
+</sc-for>
+</div>
+</section>
+
+<ol aria-label="Steps of the first version" style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column">
+<sc-for list="{{stepsList}}" as="st" hint-placeholder-count="3">
+<li style="display: flex; gap: 14px">
+<div aria-hidden="true" style="flex: 0 0 26px; display: flex; flex-direction: column; align-items: center">
+<span class="{{st.nodeCls}}" style="{{st.node}}">{{st.nodeMark}}</span>
+<span style="{{st.rail}}"></span>
+</div>
+<div style="flex: 1; min-width: 0; padding-bottom: 22px; display: flex; flex-direction: column; gap: 10px">
+<div style="min-height: 26px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<span style="flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 1px">
+<span style="font-size: 15px; line-height: 20px; font-weight: 700; color: {{st.titleColor}}">{{st.title}}</span>
+<span style="font-size: 12px; line-height: 16px; color: #6e6e73">{{st.meta}}</span>
+</span>
+<span aria-hidden="true" style="display: flex; gap: 4px">
+<sc-for list="{{st.dots}}" as="dt" hint-placeholder-count="3"><span class="{{dt.cls}}" style="{{dt.style}}"></span></sc-for>
+</span>
+</div>
+<sc-if value="{{st.isClosed}}" hint-placeholder-val="{{false}}">
+<span style="font-size: 13px; line-height: 18px; color: {{st.summaryColor}}">{{st.summary}}</span>
+</sc-if>
+<sc-if value="{{st.isOpen}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 20px; background: #f5f5f7">
+<sc-for list="{{st.tasks}}" as="it" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 8px">
+
+<sc-if value="{{it.isRow}}" hint-placeholder-val="{{true}}">
+<div style="{{it.rowStyle}}">
+<span aria-hidden="true" class="{{it.iconCls}}" style="{{it.icon}}">{{it.iconMark}}</span>
+<span style="flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 1px">
+<span style="font-size: 14px; line-height: 19px; font-weight: 600; color: {{it.titleColor}}">{{it.title}}</span>
+<span style="font-size: 12px; line-height: 17px; color: #6e6e73">{{it.line}}</span>
+</span>
+<sc-if value="{{it.isNext}}" hint-placeholder-val="{{false}}">
+<button onClick="{{it.build}}" aria-disabled="{{it.buildDisabled}}" style="{{it.buildStyle}}">Build it</button>
+</sc-if>
+<sc-if value="{{it.isDoneRow}}" hint-placeholder-val="{{false}}">
+<button style="height: 28px; padding: 0 4px; border: 0; background: transparent; font: inherit; font-size: 12px; line-height: 16px; color: #0066d6">See report</button>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{it.isRunning}}" hint-placeholder-val="{{false}}">
+<article aria-label="Building now" style="display: flex; flex-direction: column; gap: 16px; padding: 18px; border-radius: 16px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.06)">
+<div style="display: flex; align-items: flex-start; gap: 12px">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 11px; line-height: 14px; font-weight: 600; color: #0058b9">Building now</span>
+<span style="font-size: 18px; line-height: 23px; font-weight: 700">Schedule and class screens</span>
+<span style="font-size: 13px; line-height: 18px; color: #3a3a3c">Members see the week’s classes and open one to book it.</span>
+</span>
+<span style="font-size: 12px; line-height: 16px; color: #6e6e73; font-variant-numeric: tabular-nums">2:14</span>
+</div>
+<div style="display: flex; gap: 20px; flex-wrap: wrap">
+<div style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<div role="list" aria-label="Steps of this part" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{phases}}" as="p" hint-placeholder-count="4">
+<div role="listitem" style="display: flex; flex-direction: column; gap: 6px">
+<span class="{{p.cls}}" style="{{p.bar}}"></span>
+<span style="font-size: 12px; line-height: 16px; font-weight: {{p.weight}}; color: {{p.color}}">{{p.label}}</span>
+<span style="font-size: 11px; line-height: 14px; color: #6e6e73">{{p.when}}</span>
+</div>
+</sc-for>
+</div>
+<div role="status" style="display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: rgba(0,122,255,0.06)">
+<span class="mel-pulse" style="flex: 0 0 8px; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: #007aff"></span>
+<span style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; line-height: 18px; font-weight: 600">Checking the booking</span>
+<span style="font-size: 12px; line-height: 17px; color: #3a3a3c">The test opens the schedule, picks a class and books it. One check is left after this.</span>
+</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+<span style="font-size: 12px; line-height: 16px; color: #6e6e73">You can leave. Mel lets you know when this part is ready.</span>
+<span style="flex: 1"></span>
+<button onClick="{{toggleDetails}}" aria-expanded="{{detailsOpen}}" style="height: 28px; padding: 0 4px; border: 0; background: transparent; font: inherit; font-size: 12px; line-height: 16px; color: #0066d6">{{detailsLabel}}</button>
+<button style="height: 28px; padding: 0 12px; border: 0; border-radius: 14px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.15); font: inherit; font-size: 12px; line-height: 16px; color: #1d1d1f">Stop</button>
+</div>
+<sc-if value="{{detailsOpen}}" hint-placeholder-val="{{false}}">
+<pre style="margin: 0; padding: 10px 12px; border-radius: 10px; background: #f5f5f7; font-family: 'SF Mono', Menlo, Monaco, monospace; font-size: 11px; line-height: 16px; color: #3a3a3c; white-space: pre-wrap">Read specs/yoga-studio-booking/EXPERIENCE.md (Flow 1)
+Write src/schedule/ScheduleView (+142)
+Write src/schedule/ScheduleStore (+88)
+Write src/schedule/schedule.test (+64)
+Run the part’s checks
+4 files · 18k tokens</pre>
+</sc-if>
+</div>
+<div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; background: #f5f5f7">
+<span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #3a3a3c">Checks for this part</span>
+<sc-for list="{{liveChecks}}" as="k" hint-placeholder-count="3">
+<div style="display: flex; gap: 10px; align-items: flex-start">
+<span class="{{k.cls}}" aria-hidden="true" style="{{k.mark}}">{{k.glyph}}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+<span style="font-size: 12px; line-height: 17px; color: {{k.color}}">{{k.text}}</span>
+<span style="font-size: 11px; line-height: 14px; color: #6e6e73">{{k.state}}</span>
+</span>
+</div>
+</sc-for>
+</div>
+</div>
+</article>
+</sc-if>
+
+<sc-if value="{{it.isPaused}}" hint-placeholder-val="{{false}}">
+<article aria-label="Paused on a question" style="display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 16px; background: #ffffff; box-shadow: inset 0 0 0 1.5px rgba(0,122,255,0.5), 0 4px 16px rgba(0,0,0,0.06)">
+<span style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 11px; line-height: 14px; font-weight: 600; color: #0058b9">Needs you</span>
+<span style="font-size: 18px; line-height: 23px; font-weight: 700">Schedule and class screens</span>
+</span>
+<div style="display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: rgba(0,122,255,0.06)">
+<span style="flex: 0 0 8px; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: #007aff"></span>
+<span style="font-size: 13px; line-height: 18px; color: #1d1d1f">{{it.pausedText}}</span>
+</div>
+<span style="font-size: 12px; line-height: 16px; color: #6e6e73">2 of 4 steps done · nothing is lost while it waits</span>
+</article>
+</sc-if>
+
+<sc-if value="{{it.isStopped}}" hint-placeholder-val="{{false}}">
+<article aria-label="Stopped" style="display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 16px; background: #ffffff; box-shadow: inset 0 0 0 1px rgba(178,80,0,0.45), 0 4px 16px rgba(0,0,0,0.06)">
+<span style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 11px; line-height: 14px; font-weight: 600; color: #8a4b00">Stopped</span>
+<span style="font-size: 18px; line-height: 23px; font-weight: 700">Schedule and class screens</span>
+<span style="font-size: 13px; line-height: 18px; color: #3a3a3c">You stopped it at 2:14. 4 files changed and aren’t saved to the project yet.</span>
+</span>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<button onClick="{{it.keep}}" style="display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 0; border-radius: 12px; background: #f5f5f7; box-shadow: inset 0 0 0 1.5px #007aff; font: inherit; text-align: left; color: #1d1d1f">
+<span style="font-size: 13px; line-height: 18px; font-weight: 600">Keep them</span>
+<span style="font-size: 12px; line-height: 17px; color: #3a3a3c">Build it again goes on from where it stopped.</span>
+</button>
+<button onClick="{{it.keep}}" style="display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 0; border-radius: 12px; background: #f5f5f7; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.12); font: inherit; text-align: left; color: #1d1d1f">
+<span style="font-size: 13px; line-height: 18px; font-weight: 600">Undo them</span>
+<span style="font-size: 12px; line-height: 17px; color: #3a3a3c">The files go back to how they were before this part.</span>
+</button>
+</div>
+</article>
+</sc-if>
+
+<sc-if value="{{it.isReport}}" hint-placeholder-val="{{false}}">
+<article aria-label="Report: the schedule is ready" style="display: flex; flex-direction: column; gap: 18px; padding: 20px; border-radius: 16px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.06)">
+<div style="display: flex; align-items: flex-start; gap: 12px">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 11px; line-height: 14px; font-weight: 600; color: #1e7a35">Just finished</span>
+<span style="font-size: 20px; line-height: 26px; font-weight: 700; letter-spacing: -0.01em">The schedule is ready</span>
+<span style="font-size: 13px; line-height: 18px; color: #3a3a3c">Members see this week’s classes and open one to book it.</span>
+</span>
+<span style="font-size: 12px; line-height: 16px; color: #6e6e73">14:21</span>
+</div>
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; color: #6e6e73">Works now · 3 checks passed</h3>
+<sc-for list="{{works}}" as="w" hint-placeholder-count="3">
+<div style="display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: #f5f5f7">
+<span aria-hidden="true" style="flex: 0 0 30px; height: 30px; border-radius: 9px; background: rgba(36,138,61,0.12); display: flex; align-items: center; justify-content: center; color: #1e7a35">
+<sc-if value="{{w.isCal}}" hint-placeholder-val="{{true}}"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="11" height="10" rx="2"></rect><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"></path></svg></sc-if>
+<sc-if value="{{w.isOff}}" hint-placeholder-val="{{false}}"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6a9 9 0 0 1 12 0M4.5 8.5a5.5 5.5 0 0 1 7 0M7 11a2 2 0 0 1 2 0M2.5 2.5l11 11"></path></svg></sc-if>
+<sc-if value="{{w.isTap}}" hint-placeholder-val="{{false}}"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"></path></svg></sc-if>
+</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 14px; line-height: 19px; font-weight: 600">{{w.text}}</span>
+<span style="font-size: 11px; line-height: 15px; color: #6e6e73">{{w.rule}}</span>
+</span>
+<span style="flex: 0 0 auto; height: 20px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: 10px; background: rgba(36,138,61,0.12); font-size: 11px; line-height: 14px; font-weight: 600; color: #1e7a35">Passed</span>
+</div>
+</sc-for>
+</section>
+<section style="display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; color: #6e6e73">Chosen for you · 2</h3>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{choices}}" as="ch" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 12px; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.12)">
+<span style="font-size: 13px; line-height: 18px; font-weight: 600">{{ch.q}}</span>
+<div role="radiogroup" aria-label="{{ch.q}}" style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{ch.opts}}" as="o" hint-placeholder-count="2">
+<button role="radio" aria-checked="{{o.checked}}" onClick="{{o.pick}}" style="{{o.style}}">{{o.label}}</button>
+</sc-for>
+</div>
+<span style="font-size: 11px; line-height: 15px; color: #6e6e73">{{ch.why}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+<div style="display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: #f5f5f7">
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#6e6e73" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.25"></circle><path d="M8 4.75V8l2 1.5"></path></svg>
+<span style="flex: 1; font-size: 12px; line-height: 17px; color: #3a3a3c">Not yet: the “Full” label on a class comes with Waitlist, in step 3.</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 12px; border-top: 0.5px solid rgba(0,0,0,0.08)">
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#1e7a35" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.75l5 2v4c0 3-2.2 5.3-5 6.5-2.8-1.2-5-3.5-5-6.5v-4z"></path><path d="M5.75 8l1.6 1.6 3-3.2"></path></svg>
+<span style="flex: 1; font-size: 12px; line-height: 16px; color: #3a3a3c">3 checks passed · saved to the project</span>
+<button style="height: 28px; padding: 0 4px; border: 0; background: transparent; font: inherit; font-size: 12px; line-height: 16px; color: #0066d6">Reopen</button>
+<button onClick="{{toggleDetails}}" aria-expanded="{{detailsOpen}}" style="height: 28px; padding: 0 4px; border: 0; background: transparent; font: inherit; font-size: 12px; line-height: 16px; color: #0066d6">{{detailsLabel}}</button>
+</div>
+<sc-if value="{{detailsOpen}}" hint-placeholder-val="{{false}}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; padding: 12px 14px; border-radius: 10px; background: #f5f5f7">
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; line-height: 14px; color: #6e6e73">Test</span><span style="font-family: 'SF Mono', Menlo, Monaco, monospace; font-size: 11px; line-height: 15px; overflow-wrap: anywhere">the part’s test command</span></span>
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; line-height: 14px; color: #6e6e73">Saved as</span><span style="font-family: 'SF Mono', Menlo, Monaco, monospace; font-size: 11px; line-height: 15px">c7d0b13 on mel/yoga-studio-booking</span></span>
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; line-height: 14px; color: #6e6e73">Changed</span><span style="font-size: 12px; line-height: 16px">6 files · <a href="#">Show them</a></span></span>
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; line-height: 14px; color: #6e6e73">Took</span><span style="font-size: 12px; line-height: 16px">4 min · 15k tokens</span></span>
+</div>
+</sc-if>
+</article>
+</sc-if>
+
+</div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</li>
+</sc-for>
+</ol>
+</sc-if>
+
+<sc-if value="{{isShowcase}}" hint-placeholder-val="{{false}}">
+<section aria-label="The first version is ready" style="display: flex; flex-direction: column; gap: 24px; padding-top: 8px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="align-self: flex-start; height: 22px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 11px; background: rgba(36,138,61,0.1); font-size: 11px; line-height: 14px; font-weight: 600; color: #1e7a35">
+<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"></path></svg>All 6 parts done</span>
+<h1 style="margin: 0; font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -0.02em">Your first version is ready</h1>
+<span style="font-size: 14px; line-height: 20px; color: #3a3a3c">Yoga Studio Booking can now do 9 things. Every check in the plan passed.</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{areas}}" as="ar" hint-placeholder-count="4">
+<section aria-label="{{ar.name}}" style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; background: #f5f5f7">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="flex: 1; font-size: 15px; line-height: 20px; font-weight: 700">{{ar.name}}</span>
+<span style="height: 22px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: 11px; background: rgba(36,138,61,0.12); font-size: 11px; line-height: 14px; font-weight: 600; color: #1e7a35">{{ar.count}}</span>
+</div>
+<sc-for list="{{ar.caps}}" as="a" hint-placeholder-count="2">
+<div style="display: flex; gap: 8px; align-items: flex-start">
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#1e7a35" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 14px; margin-top: 3px"><path d="M3.5 8.5l3 3 6-7"></path></svg>
+<span style="font-size: 13px; line-height: 19px">{{a}}</span>
+</div>
+</sc-for>
+</section>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<section style="display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; color: #6e6e73">Chosen for you · 9</h3>
+<sc-for list="{{madeChoices}}" as="m" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: #f5f5f7">
+<span style="flex: 1; min-width: 0; font-size: 12px; line-height: 16px; color: #6e6e73">{{m.q}}</span>
+<span style="height: 22px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: 11px; background: #1d1d1f; font-size: 11px; line-height: 14px; font-weight: 600; color: #ffffff">{{m.a}}</span>
+</div>
+</sc-for>
+<a href="#" style="font-size: 12px; line-height: 16px">See all 9 and change any</a>
+</section>
+</div>
+<sc-if value="{{showMerge}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 16px 18px; border-radius: 16px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.1), 0 4px 16px rgba(0,0,0,0.06)">
+<span style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 14px; line-height: 19px; font-weight: 600">Put it into your app</span>
+<span style="font-size: 12px; line-height: 17px; color: #6e6e73">It waits on its own branch until you merge.</span>
+</span>
+<button onClick="{{merge}}" style="height: 32px; padding: 0 16px; border: 0; border-radius: 16px; background: #007aff; font: inherit; font-size: 13px; line-height: 18px; font-weight: 600; color: #ffffff">Merge into main</button>
+<button style="height: 32px; padding: 0 14px; border: 0; border-radius: 16px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.15); font: inherit; font-size: 13px; line-height: 18px; color: #1d1d1f">Open a pull request</button>
+</div>
+</sc-if>
+<sc-if value="{{isConflict}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 16px; background: #fff7ed; box-shadow: inset 0 0 0 0.5px rgba(178,80,0,0.35)">
+<span style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 20px; font-weight: 700; color: #5c2700">main changed while you built: 2 files overlap</span>
+<span style="font-size: 13px; line-height: 18px; color: #3a3a3c">Nothing was merged. Your app and this version are both as they were.</span>
+</span>
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: #ffffff">
+<span style="font-family: 'SF Mono', Menlo, Monaco, monospace; font-size: 11px; line-height: 16px; color: #3a3a3c">src/navigation/AppNavigation</span>
+<span style="font-family: 'SF Mono', Menlo, Monaco, monospace; font-size: 11px; line-height: 16px; color: #3a3a3c">src/booking/BookingStore</span>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+<button style="height: 32px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 16px; background: #007aff; font: inherit; font-size: 13px; line-height: 18px; font-weight: 600; color: #ffffff">Let Claude Code resolve it<span style="font-weight: 400; opacity: 0.9">about 6k tokens</span></button>
+<button style="height: 32px; padding: 0 14px; border: 0; border-radius: 16px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.15); font: inherit; font-size: 13px; line-height: 18px; color: #1d1d1f">Open in Terminal</button>
+<button onClick="{{cancelMerge}}" style="height: 32px; padding: 0 6px; border: 0; background: transparent; font: inherit; font-size: 13px; line-height: 18px; color: #0066d6">Cancel</button>
+</div>
+<span style="font-size: 12px; line-height: 16px; color: #6e6e73">Claude Code’s fix comes with a report like a part’s, and you merge after it.</span>
+</div>
+</sc-if>
+<sc-if value="{{prOpen}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border-radius: 16px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.1), 0 4px 16px rgba(0,0,0,0.06)">
+<span style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 14px; line-height: 19px; font-weight: 600">Pull request <a href="#">#14</a> is open on GitHub</span>
+<span style="font-size: 12px; line-height: 17px; color: #6e6e73">Each part was pushed once its checks passed. The pull request says what the app can do and the 9 choices.</span>
+</span>
+<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+<button onClick="{{prMerge}}" aria-disabled="{{prMergeOff}}" style="{{prMergeStyle}}">{{prMergeLabel}}</button>
+<a href="#" style="height: 32px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 16px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.15); font-size: 13px; line-height: 18px; color: #1d1d1f; text-decoration: none">View on GitHub</a>
+</div>
+<span style="font-size: 12px; line-height: 16px; color: #6e6e73">{{prMergeNote}}</span>
+</div>
+</sc-if>
+<sc-if value="{{prFailed}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 16px; background: #fff7ed; box-shadow: inset 0 0 0 0.5px rgba(178,80,0,0.35)">
+<span style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 20px; font-weight: 700; color: #5c2700">GitHub’s check “test” failed on #14</span>
+<span style="font-size: 13px; line-height: 18px; color: #3a3a3c">It passed on this Mac, so it likely depends on the time zone. Nothing was merged.</span>
+</span>
+<pre style="margin: 0; padding: 10px 12px; border-radius: 10px; background: #ffffff; font-family: 'SF Mono', Menlo, Monaco, monospace; font-size: 11px; line-height: 16px; color: #3a3a3c; white-space: pre-wrap">BookingStoreTest &gt; cancels within 24 hours FAILED
+  expected refund 1 credit, got 0 (TimeZone UTC on the runner)</pre>
+<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+<button onClick="{{prFix}}" style="height: 32px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border: 0; border-radius: 16px; background: #007aff; font: inherit; font-size: 13px; line-height: 18px; font-weight: 600; color: #ffffff">Let Claude Code fix it<span style="font-weight: 400; opacity: 0.9">about 8k tokens</span></button>
+<a href="#" style="height: 32px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 16px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.15); font-size: 13px; line-height: 18px; color: #1d1d1f; text-decoration: none">View on GitHub</a>
+</div>
+<span style="font-size: 12px; line-height: 16px; color: #6e6e73">The fix comes with a report like a part’s. Mel pushes it and GitHub checks again.</span>
+</div>
+</sc-if>
+<sc-if value="{{prMerged}}" hint-placeholder-val="{{false}}">
+<div role="status" style="display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border-radius: 16px; background: rgba(36,138,61,0.08); box-shadow: inset 0 0 0 0.5px rgba(36,138,61,0.3)">
+<span style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 20px; font-weight: 700">Merged into main on GitHub</span>
+<span style="font-size: 13px; line-height: 18px; color: #3a3a3c"><a href="#">#14</a> is one commit on main now. Mel deleted the branch and brought this Mac’s main up to date.</span>
+</span>
+<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+<a href="V2-10-Board-Plan.dc.html" style="height: 32px; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 16px; background: #007aff; font-size: 13px; line-height: 18px; font-weight: 600; color: #ffffff; text-decoration: none">Plan what’s next</a>
+<a href="V2-1-New.dc.html" style="height: 32px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 16px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.15); font-size: 13px; line-height: 18px; color: #1d1d1f; text-decoration: none">New</a>
+</div>
+</div>
+</sc-if>
+</section>
+</sc-if>
+
+</div>
+</div>
+</main>
+
+<aside aria-label="Mel" style="max-height: 100%; flex: 1 1 300px; max-width: 100%; min-width: 0; box-sizing: border-box; border-left: 0.5px solid rgba(0,0,0,0.08); background: #fbfbfd; display: flex; flex-direction: column">
+<div style="flex: 0 0 auto; padding: 18px 20px 10px; display: flex; flex-direction: column; gap: 6px">
+<h2 style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 700">{{melTitle}}</h2>
+<div role="status" style="min-height: 20px; display: flex; align-items: center; gap: 8px">
+<span class="{{pillCls}}" style="{{pillDot}}"></span>
+<span style="flex: 1; min-width: 0; font-size: 12px; line-height: 16px; color: #3a3a3c">{{pill}}</span>
+</div>
+</div>
+<div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 20px 16px; display: flex; flex-direction: column; gap: 14px">
+
+<sc-if value="{{isQuestion}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 14px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.1), 0 4px 12px rgba(0,0,0,0.06)">
+<span style="font-size: 11px; line-height: 14px; font-weight: 600; color: #6e6e73">Schedule and class screens</span>
+<span style="font-size: 16px; line-height: 21px; font-weight: 700">What should members see without a connection?</span>
+<span style="font-size: 12px; line-height: 17px; color: #3a3a3c">The plan says the schedule opens in under a second, but not what happens offline. Members often open it on the way to class.</span>
+<div role="radiogroup" aria-label="What should members see without a connection?" style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{qOptions}}" as="o" hint-placeholder-count="2">
+<button role="radio" aria-checked="false" onClick="{{o.pick}}" style="display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 0; border-radius: 12px; background: #ffffff; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.16); font: inherit; text-align: left; color: #1d1d1f">
+<span style="flex: 0 0 20px; height: 20px; border-radius: 6px; background: rgba(0,0,0,0.05); display: flex; align-items: center; justify-content: center; font-size: 11px; line-height: 14px; color: #3a3a3c">{{o.key}}</span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; line-height: 18px; font-weight: 600">{{o.label}}</span>
+<span style="font-size: 12px; line-height: 16px; color: #6e6e73">{{o.means}}</span>
+</span>
+<sc-if value="{{o.likely}}" hint-placeholder-val="{{false}}"><span style="font-size: 11px; line-height: 14px; font-weight: 600; color: #0058b9">Likely · ↩</span></sc-if>
+</button>
+</sc-for>
+</div>
+<button style="align-self: flex-start; padding: 0; border: 0; background: transparent; font: inherit; font-size: 12px; line-height: 16px; color: #0066d6">Something else…</button>
+<span style="font-size: 11px; line-height: 15px; color: #6e6e73">Your answer goes into DECISIONS.md and the spec, then this part goes on.</span>
+</div>
+</sc-if>
+
+<sc-if value="{{isAllow}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.1), 0 4px 12px rgba(0,0,0,0.06)">
+<span style="font-size: 11px; line-height: 14px; font-weight: 600; color: #6e6e73">Schedule and class screens</span>
+<span style="font-size: 16px; line-height: 21px; font-weight: 700">Change this file?</span>
+<code style="display: block; padding: 8px 10px; border-radius: 8px; background: #f5f5f7; font-family: 'SF Mono', Menlo, Monaco, monospace; font-size: 11px; line-height: 16px; color: #3a3a3c; overflow-wrap: anywhere">src/navigation/AppNavigation</code>
+<span style="font-size: 12px; line-height: 17px; color: #3a3a3c">It’s outside the folders this part changes, so Claude Code waits for you. It wants to add the schedule to the tab bar.</span>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<button onClick="{{allowGo}}" style="height: 30px; padding: 0 14px; border: 0; border-radius: 15px; background: #007aff; font: inherit; font-size: 12px; line-height: 16px; font-weight: 600; color: #ffffff">Allow Once</button>
+<button onClick="{{allowGo}}" style="height: 30px; padding: 0 14px; border: 0; border-radius: 15px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.15); font: inherit; font-size: 12px; line-height: 16px; color: #1d1d1f">Deny</button>
+</div>
+<button onClick="{{allowGo}}" style="align-self: flex-start; padding: 0; border: 0; background: transparent; font: inherit; font-size: 12px; line-height: 16px; color: #0066d6">Allow for this part</button>
+<button onClick="{{allowGo}}" style="align-self: flex-start; padding: 0; border: 0; background: transparent; font: inherit; font-size: 12px; line-height: 16px; color: #0066d6">Always allow in this project</button>
+<span style="font-size: 11px; line-height: 15px; color: #6e6e73">Deny and the part goes on without it; its report says what it needed.</span>
+</div>
+</sc-if>
+
+<sc-if value="{{isPr}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.08)">
+<div style="display: flex; align-items: center; gap: 8px">
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#3a3a3c" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4.5" cy="3.5" r="1.5"></circle><circle cx="4.5" cy="12.5" r="1.5"></circle><circle cx="11.5" cy="12.5" r="1.5"></circle><path d="M4.5 5v6M11.5 11V7.5c0-1.5-1-2.5-2.5-2.5H7"></path></svg>
+<span style="flex: 1; min-width: 0; font-size: 13px; line-height: 18px; font-weight: 600">#14 Yoga Studio Booking</span>
+<span style="{{prChip}}">{{prWord}}</span>
+</div>
+<span style="font-family: 'SF Mono', Menlo, Monaco, monospace; font-size: 11px; line-height: 15px; color: #6e6e73">mel/yoga-studio-booking → main · 6 commits</span>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{prChecks}}" as="c" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 8px">
+<span class="{{c.cls}}" style="{{c.dot}}"></span>
+<span style="flex: 1; font-size: 12px; line-height: 16px">{{c.name}}</span>
+<span style="font-size: 11px; line-height: 14px; color: #6e6e73">{{c.state}}</span>
+</div>
+</sc-for>
+</div>
+<span style="font-size: 11px; line-height: 15px; color: #6e6e73">Through your GitHub CLI, as kaanf. Pushing and merging use no tokens.</span>
+</div>
+</sc-if>
+
+<sc-if value="{{isDirty}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 14px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.08)">
+<span style="font-size: 13px; line-height: 18px; font-weight: 600">Why Mel waits</span>
+<span style="font-size: 12px; line-height: 17px; color: #3a3a3c">Each part is saved on its own, so you can undo one without losing the others. Your changes mixed into a part would be undone with it.</span>
+</div>
+</sc-if>
+
+<sc-if value="{{isRunningScene}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.08)">
+<span style="font-size: 13px; line-height: 18px; font-weight: 600">Up next</span>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; line-height: 18px">Class pack checkout</span>
+<span style="font-size: 12px; line-height: 17px; color: #6e6e73">Starts on its own after this part, with Build the rest.</span>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #6e6e73">How Mel builds</span>
+<span style="font-size: 12px; line-height: 17px; color: #3a3a3c">One part at a time. A part is saved only when its checks pass.</span>
+<span style="font-size: 12px; line-height: 17px; color: #3a3a3c">Mel asks only about what members would see or what is hard to undo. Everything else it decides and shows you after.</span>
+</div>
+</sc-if>
+
+<sc-if value="{{isReportScene}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 14px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.08)">
+<span style="font-size: 11px; line-height: 14px; font-weight: 600; color: #6e6e73">Up next in step 2 · 2 of 3</span>
+<span style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Class pack checkout</span>
+<span style="font-size: 12px; line-height: 17px; color: #3a3a3c">Members buy a pack of classes in the app and get a receipt.</span>
+</span>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<button style="height: 30px; padding: 0 14px; border: 0; border-radius: 15px; background: #007aff; font: inherit; font-size: 12px; line-height: 16px; font-weight: 600; color: #ffffff">Build it</button>
+<button style="height: 30px; padding: 0 12px; border: 0; border-radius: 15px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.15); font: inherit; font-size: 12px; line-height: 16px; color: #1d1d1f">Build the rest</button>
+</div>
+<span style="font-size: 11px; line-height: 15px; color: #6e6e73">Build the rest goes on part by part and stops when Mel needs you.</span>
+</div>
+</sc-if>
+
+<sc-if value="{{isShowcase}}" hint-placeholder-val="{{false}}">
+<sc-if value="{{beforeMerge}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 14px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.08)">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Before you merge</span>
+<span style="font-size: 12px; line-height: 17px; color: #3a3a3c">Write down how the app works now, so the next idea starts from the truth.</span>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<span style="height: 22px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: 11px; background: rgba(0,122,255,0.1); font-size: 11px; line-height: 14px; color: #0058b9">2 rules change</span>
+<span style="height: 22px; display: inline-flex; align-items: center; padding: 0 9px; border-radius: 11px; background: rgba(36,138,61,0.1); font-size: 11px; line-height: 14px; color: #1e7a35">7 rules added</span>
+</div>
+<a href="V2-34-Build-ProjectSpec.dc.html" style="align-self: flex-start; height: 30px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 15px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.15); font-size: 12px; line-height: 16px; color: #1d1d1f; text-decoration: none">Review the changes</a>
+</div>
+</sc-if>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #6e6e73">Later</span>
+<span style="font-size: 12px; line-height: 17px; color: #3a3a3c">Teacher profiles and gift cards wait for the next plan.</span>
+<a href="V2-10-Board-Plan.dc.html" style="font-size: 12px; line-height: 16px">Plan them</a>
+</div>
+</sc-if>
+
+</div>
+<div style="flex: 0 0 auto; padding: 12px 20px 18px; border-top: 0.5px solid rgba(0,0,0,0.06); display: flex; flex-direction: column; gap: 8px">
+<sc-if value="{{hasChip}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,122,255,0.4), 0 2px 8px rgba(0,0,0,0.06)">
+<span style="align-self: flex-start; height: 22px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: 6px; background: rgba(0,122,255,0.1); font-size: 11px; line-height: 14px; color: #0058b9">Schedule and class screens</span>
+<span style="font-size: 13px; line-height: 18px">{{chipText}}</span>
+<div style="display: flex; gap: 8px; align-items: center">
+<span style="flex: 1; font-size: 11px; line-height: 15px; color: #6e6e73">Mel changes the spec, then reruns only this part.</span>
+<button onClick="{{clearChip}}" style="height: 26px; padding: 0 4px; border: 0; background: transparent; font: inherit; font-size: 12px; line-height: 16px; color: #0066d6">Cancel</button>
+<button style="height: 26px; padding: 0 12px; border: 0; border-radius: 13px; background: #007aff; font: inherit; font-size: 12px; line-height: 16px; font-weight: 600; color: #ffffff">Send</button>
+</div>
+</div>
+</sc-if>
+<button style="height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 0; border-radius: 18px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.12), 0 1px 3px rgba(0,0,0,0.05); font: inherit; font-size: 13px; line-height: 18px; color: #6e6e73; text-align: left">
+<span style="flex: 1">Tell Mel…</span>
+<span style="font-size: 11px; line-height: 14px; color: #6e6e73">⌘K</span>
+</button>
+</div>
+</aside>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"scene":{"editor":"enum","options":["running","question","allow","stopped","report","dirty","showcase","conflict","pr"],"default":"running"},"pr":{"editor":"enum","options":["checks","ready","failed","merged"],"default":"ready"},"$preview":{"width":1360,"height":880}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { details: false, info: false, pending: null, scene: null, pr: null };
+}
+journey(cur, links) {
+return ['Idea', 'Plan', 'Build'].map((label, i) => {
+const on = i === cur, done = i < cur, link = links[i];
+return {
+label: label, mark: done ? '✓' : String(i + 1), href: link || '#',
+current: on ? 'step' : 'false', disabled: (!on && !link) ? 'true' : 'false',
+style: 'height: 26px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 5px; border-radius: 13px; font-size: 12px; line-height: 16px; text-decoration: none; ' + (on ? 'background: #ffffff; font-weight: 600; color: #1d1d1f; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.1)' : 'color: #3a3a3c') + '; pointer-events: ' + (link && !on ? 'auto' : 'none'),
+badge: 'width: 16px; height: 16px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; line-height: 12px; font-weight: 700; ' + (on ? 'background: #007aff; color: #ffffff' : (done ? 'background: #248a3d; color: #ffffff' : 'background: rgba(0,0,0,0.08); color: #6e6e73'))
+};
+});
+}
+renderVals() {
+const s = this.state;
+const sc = s.scene || this.props.scene || 'running';
+const go = (x) => () => this.setState({ scene: x });
+const running = sc === 'running', question = sc === 'question', stopped = sc === 'stopped', allow = sc === 'allow';
+const dirty = sc === 'dirty', conflict = sc === 'conflict';
+const report = sc === 'report';
+const pr = sc === 'pr', prs = s.pr || this.props.pr || 'ready';
+const prFailed = pr && prs === 'failed', prMerged = pr && prs === 'merged', prChecking = pr && prs === 'checks';
+const needsYou = question || allow || dirty || conflict || prFailed;
+const showcase = sc === 'showcase' || conflict || pr;
+const inProgress = running || question || stopped || allow;
+const dot = (c, ring) => 'flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; ' + (ring ? 'border: 1.5px solid ' + c : 'background: ' + c);
+const working = inProgress ? 2 : ((report || dirty) ? 4 : 9);
+const building = inProgress ? [2, 3] : [];
+const caps = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => {
+const on = i < working, now = building.indexOf(i) >= 0;
+return { cls: now && running ? 'mel-pulse' : '', style: 'flex: 1; height: 6px; border-radius: 3px; background: ' + (on ? '#248a3d' : (now ? (stopped ? '#c25e00' : '#007aff') : 'rgba(0,0,0,0.08)')) };
+});
+const node = (kind) => {
+const base = 'flex: 0 0 26px; width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; line-height: 14px; font-weight: 700; ';
+return { done: base + 'background: #248a3d; color: #ffffff', now: base + 'border: 2px solid #007aff; background: #ffffff; color: #007aff', locked: base + 'border: 1.5px solid #c7c7cc; background: #ffffff; color: #6e6e73' }[kind];
+};
+const tIcon = (k) => 'flex: 0 0 18px; width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; line-height: 12px; font-weight: 700; ' + (k === 'done' ? 'background: #248a3d; color: #ffffff' : (k === 'next' || k === 'nextOff' ? 'border: 2px solid #007aff' : 'border: 1.5px solid #c7c7cc'));
+const task = (title, line, k) => ({
+title: title, line: line, titleColor: k === 'wait' ? '#3a3a3c' : '#1d1d1f',
+isRow: k === 'done' || k === 'next' || k === 'nextOff' || k === 'wait', isDoneRow: k === 'done', isNext: k === 'next' || k === 'nextOff',
+isRunning: k === 'running', isReport: k === 'report', isPaused: k === 'paused', isStopped: k === 'stopped',
+pausedText: allow ? 'Claude Code wants to change a file outside this part. Allow or deny it on the right and this part goes on.' : 'Paused on a question that changes what members see. Answer it on the right and this part goes on where it stopped.',
+keep: go('running'), build: k === 'next' ? go('dirty') : () => {}, buildDisabled: k === 'nextOff' ? 'true' : 'false',
+buildStyle: 'height: 30px; padding: 0 14px; border: 0; border-radius: 15px; font: inherit; font-size: 12px; line-height: 16px; font-weight: 600; ' + (k === 'nextOff' ? 'background: rgba(0,0,0,0.05); color: #6e6e73' : 'background: #007aff; color: #ffffff'),
+icon: tIcon(k), iconMark: k === 'done' ? '✓' : '', iconCls: '',
+rowStyle: 'min-height: 48px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 12px; border-radius: 14px; ' + (k === 'next' || k === 'nextOff' ? 'background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.1)' : 'background: transparent')
+});
+const tdot = (k) => ({ cls: k === 'running' ? 'mel-pulse' : '', style: 'width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; ' + (k === 'done' || k === 'report' ? 'background: #248a3d' : (k === 'running' || k === 'paused' ? 'background: #007aff' : (k === 'stopped' ? 'background: #c25e00' : (k === 'next' || k === 'nextOff' ? 'border: 1.5px solid #007aff' : 'border: 1.5px solid #c7c7cc')))) });
+const k2 = { running: ['running', 'wait', 'wait'], question: ['paused', 'wait', 'wait'], allow: ['paused', 'wait', 'wait'], stopped: ['stopped', 'wait', 'wait'], report: ['report', 'next', 'wait'], dirty: ['done', 'nextOff', 'wait'] }[sc] || ['done', 'done', 'done'];
+const step2Tasks = [
+task('Schedule and class screens', k2[0] === 'done' ? 'Done 14:21 · 3 checks passed.' : '', k2[0]),
+task('Class pack checkout', inProgress ? 'Next in this step. Mel builds one part at a time.' : (dirty ? 'Waiting for your changes above.' : 'Members buy a pack of classes and get a credit balance.'), k2[1]),
+task('Receipts by email', 'After class pack checkout.', k2[2])
+];
+const stepsList = [
+{ title: 'Step 1 · Bookings', meta: '1 part · done 14:02', kinds: ['done'], isOpen: false, summary: 'Bookings are saved: a member books a class for one credit, and it’s still there after a restart.', summaryColor: '#3a3a3c', state: 'done', tasks: [] },
+{ title: 'Step 2 · Schedule and payments', meta: '3 parts, one after the other · ' + (inProgress ? '0' : '1') + ' of 3 done', kinds: k2, isOpen: true, summary: '', state: 'now', tasks: step2Tasks },
+{ title: 'Step 3 · Changing plans', meta: '2 parts · opens when step 2 is done', kinds: ['wait', 'wait'], isOpen: false, summary: 'Cancel a booking · Waitlist', summaryColor: '#6e6e73', state: 'locked', tasks: [] }
+].map((x, i, all) => ({
+title: x.title, meta: x.meta, isOpen: x.isOpen, isClosed: !x.isOpen, summary: x.summary, summaryColor: x.summaryColor, tasks: x.tasks,
+titleColor: x.state === 'locked' ? '#6e6e73' : '#1d1d1f',
+dots: x.kinds.map(tdot),
+node: node(x.state), nodeMark: x.state === 'done' ? '✓' : String(i + 1), nodeCls: x.state === 'now' && running ? 'mel-pulse' : '',
+rail: 'flex: 1; width: 2px; min-height: 12px; margin: 4px 0; border-radius: 1px; background: ' + (i === all.length - 1 ? 'transparent' : (x.state === 'done' ? 'rgba(36,138,61,0.35)' : '#e5e5ea'))
+}));
+const phase = (label, when, st) => ({ label: label, when: when, cls: st === 'now' ? 'mel-pulse' : '',
+bar: 'height: 4px; border-radius: 2px; background: ' + (st === 'done' ? '#248a3d' : (st === 'now' ? '#007aff' : 'rgba(0,0,0,0.08)')),
+weight: st === 'now' ? '600' : '400', color: st === 'todo' ? '#6e6e73' : '#1d1d1f' });
+const pend = s.pending;
+const chk = (text, st) => ({ text: text, state: st === 'pass' ? 'Passed' : (st === 'now' ? 'Checking now' : 'Waiting'), glyph: st === 'pass' ? '✓' : '',
+cls: st === 'now' ? 'mel-pulse' : '', color: st === 'wait' ? '#6e6e73' : '#1d1d1f',
+mark: 'flex: 0 0 18px; width: 18px; height: 18px; margin-top: 0; box-sizing: border-box; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; line-height: 12px; font-weight: 700; ' + (st === 'pass' ? 'background: #248a3d; color: #ffffff' : (st === 'now' ? 'border: 2px solid #007aff' : 'border: 1.5px solid #c7c7cc')) });
+const liveChecks = [chk('Members see this week’s classes with free spots', 'pass'), chk('They open a class and book it for one credit', 'now'), chk('Without a connection they see the last schedule', 'wait')];
+const choiceDefs = [
+{ q: 'Without a connection', why: 'Your answer while building. Booking still needs a connection.', opts: ['Last schedule', '“You’re offline”'], chosen: 0 },
+{ q: 'The week starts on', why: 'The plan didn’t say. Most studios plan their week from Monday.', opts: ['Monday', 'Today', 'Sunday'], chosen: 0 }
+];
+const choices = choiceDefs.map((c, ci) => ({
+q: c.q, why: c.why,
+opts: c.opts.map((label, oi) => {
+const chosen = oi === c.chosen, pending = !!pend && pend.c === ci && pend.o === oi;
+return {
+label: (chosen ? '✓ ' : '') + label, checked: chosen ? 'true' : 'false',
+pick: () => this.setState({ pending: chosen ? null : { c: ci, o: oi, text: c.q + ': ' + label + ' instead of ' + c.opts[c.chosen] } }),
+style: 'height: 28px; padding: 0 12px; border: 0; border-radius: 14px; font: inherit; font-size: 12px; line-height: 16px; ' + (chosen ? 'background: #1d1d1f; color: #ffffff; font-weight: 600' : (pending ? 'background: rgba(0,122,255,0.08); color: #0058b9; box-shadow: inset 0 0 0 1px #007aff' : 'background: #ffffff; color: #3a3a3c; box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.18)'))
+};
+})
+}));
+return {
+journey: this.journey(2, ['V2-1-New.dc.html', 'V2-10-Board-Plan.dc.html', null]),
+sideGroup: needsYou ? 'Needs you' : (prMerged ? 'Done' : (showcase ? 'Built' : 'Building')),
+sideDot: needsYou ? dot('#007aff') : (stopped ? dot('#c25e00') : (showcase || report ? dot('#248a3d') : dot('#007aff', true))),
+sideMeta: pr ? { checks: 'Pull request #14 · checks running', ready: 'Pull request #14 · ready to merge', failed: 'Pull request #14 · a check failed', merged: 'Merged just now · #14' }[prs]
+: { running: 'Building the schedule', question: 'A question about the schedule', allow: 'Claude Code waits for you', stopped: 'You stopped the schedule', report: '2 of 6 parts done', dirty: 'Your changes come first', showcase: 'Ready to merge', conflict: 'Merge stopped' }[sc],
+showPrimary: !showcase, primaryLabel: (running || question || allow) ? 'Building…' : 'Build the rest',
+primaryDisabled: report ? 'false' : 'true',
+primaryStyle: 'height: 30px; padding: 0 14px; border: 0; border-radius: 15px; font: inherit; font-size: 12px; line-height: 16px; font-weight: 600; ' + (report ? 'background: #007aff; color: #ffffff' : 'background: rgba(0,0,0,0.05); color: #6e6e73'),
+isQuestion: question, isAllow: allow, isDirty: dirty, isConflict: conflict, showMerge: !conflict && !pr,
+dirtyGo: go('running'), dirtyCancel: go('report'), merge: go('conflict'), cancelMerge: go('showcase'), allowGo: go('running'),
+isPr: pr, prOpen: pr && (prs === 'checks' || prs === 'ready'), prFailed: prFailed, prMerged: prMerged, beforeMerge: !prMerged,
+prMerge: () => { if (prs === 'ready') this.setState({ pr: 'merged' }); }, prFix: () => this.setState({ pr: 'checks' }),
+prMergeOff: prChecking ? 'true' : 'false', prMergeLabel: prChecking ? 'Merge when checks pass' : 'Merge pull request',
+prMergeStyle: 'height: 32px; padding: 0 16px; border: 0; border-radius: 16px; background: #007aff; font: inherit; font-size: 13px; line-height: 18px; font-weight: 600; color: #ffffff',
+prMergeNote: prChecking ? 'GitHub is still running 1 of 3 checks. Mel merges as soon as they pass, even if you close this window.' : 'GitHub’s 3 checks passed. Merge squashes the 6 parts into one commit on main.',
+prWord: prMerged ? 'Merged' : 'Open',
+prChip: 'height: 20px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: 10px; font-size: 11px; line-height: 14px; font-weight: 600; ' + (prMerged ? 'background: rgba(130,80,223,0.12); color: #6e40c9' : 'background: rgba(36,138,61,0.12); color: #1e7a35'),
+prChecks: [['build', 'pass'], ['test', prChecking ? 'now' : (prFailed ? 'fail' : 'pass')], ['lint', 'pass']].map((c) => ({
+name: c[0], state: { pass: 'Passed', now: 'Running, 1 min', fail: 'Failed' }[c[1]], cls: c[1] === 'now' ? 'mel-pulse' : '',
+dot: dot({ pass: '#248a3d', now: '#007aff', fail: '#d70015' }[c[1]]) })),
+qOptions: [
+{ key: '1', label: 'Show the last loaded schedule', means: 'Members see classes on the way to class; booking still needs a connection. About 1 more file.', likely: true, pick: go('running') },
+{ key: '2', label: 'Show “You’re offline”', means: 'Simpler. Members see nothing until they’re back online.', likely: false, pick: go('running') }
+],
+infoOpen: s.info, toggleInfo: () => this.setState({ info: !s.info }),
+buildTokens: inProgress ? '64k' : ((report || dirty) ? '79k' : '186k'),
+notShowcase: !showcase, isShowcase: showcase, isRunningScene: running || stopped, isReportScene: report,
+heroTitle: working + ' of 9 things work',
+heroSub: inProgress ? 'The schedule adds 2 more when its checks pass.' : 'Next: buying a class pack.',
+caps: caps, stepsList: stepsList,
+phases: [phase('Read the plan', '0:04', 'done'), phase('Write', '1:40', 'done'), phase('Check', '1 of 3', 'now'), phase('Save', '', 'todo')],
+detailsOpen: s.details, toggleDetails: () => this.setState({ details: !s.details }), detailsLabel: s.details ? 'Hide details' : 'Details',
+liveChecks: liveChecks,
+works: [
+{ text: 'Members see this week’s classes with free spots', rule: 'WHEN a member opens the schedule THEN this week’s classes show with free spots · R-1.1', isCal: true, isOff: false, isTap: false },
+{ text: 'They open a class and book it for one credit', rule: 'WHEN a member books a class with free spots THEN one credit is used · R-1.2', isCal: false, isOff: false, isTap: true },
+{ text: 'Without a connection they see the last schedule', rule: 'WHEN there is no connection THEN the last schedule shows with when it was updated · R-1.4', isCal: false, isOff: true, isTap: false }
+],
+choices: choices,
+areas: [
+{ name: 'Schedule', count: '3 of 3 work', caps: ['See this week’s classes with free spots', 'Book a class for one credit', 'See the schedule without a connection'] },
+{ name: 'Class packs', count: '2 of 2 work', caps: ['Buy a 5 or 10 class pack', 'Get a receipt by email'] },
+{ name: 'Bookings', count: '2 of 2 work', caps: ['Cancel up to 12 hours before', 'Get the credit back after cancelling'] },
+{ name: 'Waitlist', count: '2 of 2 work', caps: ['Join the waitlist of a full class', 'Get a freed spot, held for 2 hours'] }
+],
+madeChoices: [{ q: 'Without a connection', a: 'Last schedule' }, { q: 'The week starts on', a: 'Monday' }, { q: 'A freed spot is held for', a: '2 hours' }],
+melTitle: needsYou ? 'Mel needs you · 1' : (pr ? (prMerged ? 'Merged' : 'Built') : { running: 'Mel is building', stopped: 'Stopped', report: 'Part 2 is done', showcase: 'Built' }[sc]),
+pillCls: running || prChecking ? 'mel-pulse' : '',
+pillDot: running || needsYou || prChecking ? dot('#007aff') : (stopped ? dot('#c25e00') : dot('#248a3d')),
+pill: pr ? { checks: 'Built · GitHub’s checks running', ready: 'Built · ready to merge', failed: 'A GitHub check failed · nothing merged', merged: 'Merged into main on GitHub' }[prs]
+: { running: 'Checking the booking', question: 'Paused on a question about the schedule', allow: 'Claude Code waits for your Allow', stopped: 'You stopped the schedule · nothing saved yet', report: 'Checked and saved · ready for the next part', dirty: 'Save or put aside your changes first', showcase: 'Every part is checked and saved', conflict: 'Merge stopped: 2 files overlap' }[sc],
+hasChip: !!pend, chipText: pend ? pend.text : '', clearChip: () => this.setState({ pending: null })
+};
+}
+}
+</script>
+</body>
+</html>
