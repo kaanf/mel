@@ -25,9 +25,15 @@ Purpose: the same Build as V2-17 (Mel runs the tasks), told as the app taking sh
     pull request. The showcase's merge card becomes the pull request (Merge pull request / Merge when checks pass, a
     failed GitHub check with Let Claude Code fix it, merged) and Mel's column shows it with GitHub's checks.
 Toolbar: title, steps, one primary button, and an info button (branch, tokens, what Claude Code may do).
-Prop scene: "running" | "question" | "allow" | "stopped" | "report" | "dirty" | "showcase" | "conflict" | "pr".
+  - A check failed: which criterion failed in plain words, the checks, the output under Details, Let Claude Code fix it
+    (the same run goes on with the failed output) / Undo them. Nothing is saved until every check passes.
+  - The live sentence ("Checking the booking" + one line) is Claude Code's own status line: the build prompt asks for one
+    plain line at the start of each step (about 20 tokens a step, 1–2% of a part). The 4 steps come from tool events.
+  - A choice chip tapped: Mel changes the spec and builds only this part again, saved as a new commit on top (nothing is
+    rewritten). The report lists up to 3 options per choice.
+Prop scene: "running" | "question" | "allow" | "failed" | "stopped" | "report" | "dirty" | "showcase" | "conflict" | "pr".
 Prop pr (scene "pr"): "checks" | "ready" | "failed" | "merged".
-States on the canvas: V2-36 (running), V2-18 (question), V2-39 (allow), V2-21 (stopped), V2-37 (report), V2-20 (dirty),
+States on the canvas: V2-36 (running), V2-18 (question), V2-39 (allow), V2-40 (failed), V2-21 (stopped), V2-37 (report), V2-20 (dirty),
   V2-38 (showcase), V2-23 (conflict), GH-4 (pr), GH-5 (pr = merged). Buttons move between them in Play.
 Later: "You can leave. Mel lets you know" becomes a macOS notification when a part is ready or Mel needs you (not built yet).
 Chosen 2026-11-28. Replaces V2-3, V2-11 to V2-14, V2-17, V2-19 and V2-22 (removed). Mel always runs the tasks.
@@ -281,6 +287,38 @@ Run the part’s checks
 <span style="font-size: 12px; line-height: 17px; color: #3a3a3c">The files go back to how they were before this part.</span>
 </button>
 </div>
+</article>
+</sc-if>
+
+<sc-if value="{{it.isFailed}}" hint-placeholder-val="{{false}}">
+<article aria-label="A check failed" style="display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 16px; background: #ffffff; box-shadow: inset 0 0 0 1px rgba(178,80,0,0.45), 0 4px 16px rgba(0,0,0,0.06)">
+<span style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 11px; line-height: 14px; font-weight: 600; color: #8a4b00">A check failed</span>
+<span style="font-size: 18px; line-height: 23px; font-weight: 700">Schedule and class screens</span>
+<span style="font-size: 13px; line-height: 18px; color: #3a3a3c">2 of 3 checks passed. Without a connection the schedule is empty instead of showing the last one. Nothing is saved to the project yet.</span>
+</span>
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; background: #f5f5f7">
+<sc-for list="{{liveChecks}}" as="k" hint-placeholder-count="3">
+<div style="display: flex; gap: 10px; align-items: flex-start">
+<span aria-hidden="true" style="{{k.mark}}">{{k.glyph}}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+<span style="font-size: 12px; line-height: 17px; color: {{k.color}}">{{k.text}}</span>
+<span style="font-size: 11px; line-height: 14px; color: #6e6e73">{{k.state}}</span>
+</span>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{detailsOpen}}" hint-placeholder-val="{{false}}">
+<pre style="margin: 0; padding: 10px 12px; border-radius: 10px; background: #f5f5f7; font-family: 'SF Mono', Menlo, Monaco, monospace; font-size: 11px; line-height: 16px; color: #3a3a3c; white-space: pre-wrap">ScheduleStoreTest &gt; shows the last schedule offline FAILED
+  expected 6 classes, got 0 (cache is cleared on launch)</pre>
+</sc-if>
+<div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+<button onClick="{{it.keep}}" style="height: 30px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border: 0; border-radius: 15px; background: #007aff; font: inherit; font-size: 12px; line-height: 16px; font-weight: 600; color: #ffffff">Let Claude Code fix it<span style="font-weight: 400; opacity: 0.9">about 8k tokens</span></button>
+<button onClick="{{it.keep}}" style="height: 30px; padding: 0 14px; border: 0; border-radius: 15px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.15); font: inherit; font-size: 12px; line-height: 16px; color: #1d1d1f">Undo them</button>
+<span style="flex: 1"></span>
+<button onClick="{{toggleDetails}}" aria-expanded="{{detailsOpen}}" style="height: 28px; padding: 0 4px; border: 0; background: transparent; font: inherit; font-size: 12px; line-height: 16px; color: #0066d6">{{detailsLabel}}</button>
+</div>
+<span style="font-size: 11px; line-height: 15px; color: #6e6e73">The fix goes on in the same run with the failed output, then the checks run again. A part is saved only when every check passes.</span>
 </article>
 </sc-if>
 
@@ -617,7 +655,7 @@ Run the part’s checks
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"scene":{"editor":"enum","options":["running","question","allow","stopped","report","dirty","showcase","conflict","pr"],"default":"running"},"pr":{"editor":"enum","options":["checks","ready","failed","merged"],"default":"ready"},"$preview":{"width":1360,"height":880}}'>
+<script type="text/x-dc" data-dc-script data-props='{"scene":{"editor":"enum","options":["running","question","allow","failed","stopped","report","dirty","showcase","conflict","pr"],"default":"running"},"pr":{"editor":"enum","options":["checks","ready","failed","merged"],"default":"ready"},"$preview":{"width":1360,"height":880}}'>
 class Component extends DCLogic {
 constructor(props) {
 super(props);
@@ -638,20 +676,20 @@ renderVals() {
 const s = this.state;
 const sc = s.scene || this.props.scene || 'running';
 const go = (x) => () => this.setState({ scene: x });
-const running = sc === 'running', question = sc === 'question', stopped = sc === 'stopped', allow = sc === 'allow';
+const running = sc === 'running', question = sc === 'question', stopped = sc === 'stopped', allow = sc === 'allow', failed = sc === 'failed';
 const dirty = sc === 'dirty', conflict = sc === 'conflict';
 const report = sc === 'report';
 const pr = sc === 'pr', prs = s.pr || this.props.pr || 'ready';
 const prFailed = pr && prs === 'failed', prMerged = pr && prs === 'merged', prChecking = pr && prs === 'checks';
-const needsYou = question || allow || dirty || conflict || prFailed;
+const needsYou = question || allow || failed || dirty || conflict || prFailed;
 const showcase = sc === 'showcase' || conflict || pr;
-const inProgress = running || question || stopped || allow;
+const inProgress = running || question || stopped || allow || failed;
 const dot = (c, ring) => 'flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; ' + (ring ? 'border: 1.5px solid ' + c : 'background: ' + c);
 const working = inProgress ? 2 : ((report || dirty) ? 4 : 9);
 const building = inProgress ? [2, 3] : [];
 const caps = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => {
 const on = i < working, now = building.indexOf(i) >= 0;
-return { cls: now && running ? 'mel-pulse' : '', style: 'flex: 1; height: 6px; border-radius: 3px; background: ' + (on ? '#248a3d' : (now ? (stopped ? '#c25e00' : '#007aff') : 'rgba(0,0,0,0.08)')) };
+return { cls: now && running ? 'mel-pulse' : '', style: 'flex: 1; height: 6px; border-radius: 3px; background: ' + (on ? '#248a3d' : (now ? (stopped || failed ? '#c25e00' : '#007aff') : 'rgba(0,0,0,0.08)')) };
 });
 const node = (kind) => {
 const base = 'flex: 0 0 26px; width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; line-height: 14px; font-weight: 700; ';
@@ -661,15 +699,15 @@ const tIcon = (k) => 'flex: 0 0 18px; width: 18px; height: 18px; box-sizing: bor
 const task = (title, line, k) => ({
 title: title, line: line, titleColor: k === 'wait' ? '#3a3a3c' : '#1d1d1f',
 isRow: k === 'done' || k === 'next' || k === 'nextOff' || k === 'wait', isDoneRow: k === 'done', isNext: k === 'next' || k === 'nextOff',
-isRunning: k === 'running', isReport: k === 'report', isPaused: k === 'paused', isStopped: k === 'stopped',
+isRunning: k === 'running', isReport: k === 'report', isPaused: k === 'paused', isStopped: k === 'stopped', isFailed: k === 'failed',
 pausedText: allow ? 'Claude Code wants to change a file outside this part. Allow or deny it on the right and this part goes on.' : 'Paused on a question that changes what members see. Answer it on the right and this part goes on where it stopped.',
 keep: go('running'), build: k === 'next' ? go('dirty') : () => {}, buildDisabled: k === 'nextOff' ? 'true' : 'false',
 buildStyle: 'height: 30px; padding: 0 14px; border: 0; border-radius: 15px; font: inherit; font-size: 12px; line-height: 16px; font-weight: 600; ' + (k === 'nextOff' ? 'background: rgba(0,0,0,0.05); color: #6e6e73' : 'background: #007aff; color: #ffffff'),
 icon: tIcon(k), iconMark: k === 'done' ? '✓' : '', iconCls: '',
 rowStyle: 'min-height: 48px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 12px; border-radius: 14px; ' + (k === 'next' || k === 'nextOff' ? 'background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.1)' : 'background: transparent')
 });
-const tdot = (k) => ({ cls: k === 'running' ? 'mel-pulse' : '', style: 'width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; ' + (k === 'done' || k === 'report' ? 'background: #248a3d' : (k === 'running' || k === 'paused' ? 'background: #007aff' : (k === 'stopped' ? 'background: #c25e00' : (k === 'next' || k === 'nextOff' ? 'border: 1.5px solid #007aff' : 'border: 1.5px solid #c7c7cc')))) });
-const k2 = { running: ['running', 'wait', 'wait'], question: ['paused', 'wait', 'wait'], allow: ['paused', 'wait', 'wait'], stopped: ['stopped', 'wait', 'wait'], report: ['report', 'next', 'wait'], dirty: ['done', 'nextOff', 'wait'] }[sc] || ['done', 'done', 'done'];
+const tdot = (k) => ({ cls: k === 'running' ? 'mel-pulse' : '', style: 'width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; ' + (k === 'done' || k === 'report' ? 'background: #248a3d' : (k === 'running' || k === 'paused' ? 'background: #007aff' : (k === 'stopped' || k === 'failed' ? 'background: #c25e00' : (k === 'next' || k === 'nextOff' ? 'border: 1.5px solid #007aff' : 'border: 1.5px solid #c7c7cc')))) });
+const k2 = { running: ['running', 'wait', 'wait'], question: ['paused', 'wait', 'wait'], allow: ['paused', 'wait', 'wait'], failed: ['failed', 'wait', 'wait'], stopped: ['stopped', 'wait', 'wait'], report: ['report', 'next', 'wait'], dirty: ['done', 'nextOff', 'wait'] }[sc] || ['done', 'done', 'done'];
 const step2Tasks = [
 task('Schedule and class screens', k2[0] === 'done' ? 'Done 14:21 · 3 checks passed.' : '', k2[0]),
 task('Class pack checkout', inProgress ? 'Next in this step. Mel builds one part at a time.' : (dirty ? 'Waiting for your changes above.' : 'Members buy a pack of classes and get a credit balance.'), k2[1]),
@@ -690,10 +728,12 @@ const phase = (label, when, st) => ({ label: label, when: when, cls: st === 'now
 bar: 'height: 4px; border-radius: 2px; background: ' + (st === 'done' ? '#248a3d' : (st === 'now' ? '#007aff' : 'rgba(0,0,0,0.08)')),
 weight: st === 'now' ? '600' : '400', color: st === 'todo' ? '#6e6e73' : '#1d1d1f' });
 const pend = s.pending;
-const chk = (text, st) => ({ text: text, state: st === 'pass' ? 'Passed' : (st === 'now' ? 'Checking now' : 'Waiting'), glyph: st === 'pass' ? '✓' : '',
+const chk = (text, st) => ({ text: text, state: { pass: 'Passed', now: 'Checking now', fail: 'Failed', wait: 'Waiting' }[st], glyph: st === 'pass' ? '✓' : (st === 'fail' ? '!' : ''),
 cls: st === 'now' ? 'mel-pulse' : '', color: st === 'wait' ? '#6e6e73' : '#1d1d1f',
-mark: 'flex: 0 0 18px; width: 18px; height: 18px; margin-top: 0; box-sizing: border-box; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; line-height: 12px; font-weight: 700; ' + (st === 'pass' ? 'background: #248a3d; color: #ffffff' : (st === 'now' ? 'border: 2px solid #007aff' : 'border: 1.5px solid #c7c7cc')) });
-const liveChecks = [chk('Members see this week’s classes with free spots', 'pass'), chk('They open a class and book it for one credit', 'now'), chk('Without a connection they see the last schedule', 'wait')];
+mark: 'flex: 0 0 18px; width: 18px; height: 18px; margin-top: 0; box-sizing: border-box; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; line-height: 12px; font-weight: 700; ' + (st === 'pass' ? 'background: #248a3d; color: #ffffff' : (st === 'fail' ? 'background: #c25e00; color: #ffffff' : (st === 'now' ? 'border: 2px solid #007aff' : 'border: 1.5px solid #c7c7cc'))) });
+const liveChecks = failed
+? [chk('Members see this week’s classes with free spots', 'pass'), chk('They open a class and book it for one credit', 'pass'), chk('Without a connection they see the last schedule', 'fail')]
+: [chk('Members see this week’s classes with free spots', 'pass'), chk('They open a class and book it for one credit', 'now'), chk('Without a connection they see the last schedule', 'wait')];
 const choiceDefs = [
 { q: 'Without a connection', why: 'Your answer while building. Booking still needs a connection.', opts: ['Last schedule', '“You’re offline”'], chosen: 0 },
 { q: 'The week starts on', why: 'The plan didn’t say. Most studios plan their week from Monday.', opts: ['Monday', 'Today', 'Sunday'], chosen: 0 }
@@ -712,9 +752,9 @@ style: 'height: 28px; padding: 0 12px; border: 0; border-radius: 14px; font: inh
 return {
 journey: this.journey(2, ['V2-1-New.dc.html', 'V2-10-Board-Plan.dc.html', null]),
 sideGroup: needsYou ? 'Needs you' : (prMerged ? 'Done' : (showcase ? 'Built' : 'Building')),
-sideDot: needsYou ? dot('#007aff') : (stopped ? dot('#c25e00') : (showcase || report ? dot('#248a3d') : dot('#007aff', true))),
+sideDot: failed ? dot('#c25e00') : needsYou ? dot('#007aff') : (stopped ? dot('#c25e00') : (showcase || report ? dot('#248a3d') : dot('#007aff', true))),
 sideMeta: pr ? { checks: 'Pull request #14 · checks running', ready: 'Pull request #14 · ready to merge', failed: 'Pull request #14 · a check failed', merged: 'Merged just now · #14' }[prs]
-: { running: 'Building the schedule', question: 'A question about the schedule', allow: 'Claude Code waits for you', stopped: 'You stopped the schedule', report: '2 of 6 parts done', dirty: 'Your changes come first', showcase: 'Ready to merge', conflict: 'Merge stopped' }[sc],
+: { running: 'Building the schedule', question: 'A question about the schedule', allow: 'Claude Code waits for you', failed: 'A check failed on the schedule', stopped: 'You stopped the schedule', report: '2 of 6 parts done', dirty: 'Your changes come first', showcase: 'Ready to merge', conflict: 'Merge stopped' }[sc],
 showPrimary: !showcase, primaryLabel: (running || question || allow) ? 'Building…' : 'Build the rest',
 primaryDisabled: report ? 'false' : 'true',
 primaryStyle: 'height: 30px; padding: 0 14px; border: 0; border-radius: 15px; font: inherit; font-size: 12px; line-height: 16px; font-weight: 600; ' + (report ? 'background: #007aff; color: #ffffff' : 'background: rgba(0,0,0,0.05); color: #6e6e73'),
@@ -736,7 +776,7 @@ qOptions: [
 ],
 infoOpen: s.info, toggleInfo: () => this.setState({ info: !s.info }),
 buildTokens: inProgress ? '64k' : ((report || dirty) ? '79k' : '186k'),
-notShowcase: !showcase, isShowcase: showcase, isRunningScene: running || stopped, isReportScene: report,
+notShowcase: !showcase, isShowcase: showcase, isRunningScene: running || stopped || failed, isReportScene: report,
 heroTitle: working + ' of 9 things work',
 heroSub: inProgress ? 'The schedule adds 2 more when its checks pass.' : 'Next: buying a class pack.',
 caps: caps, stepsList: stepsList,
@@ -758,9 +798,9 @@ areas: [
 madeChoices: [{ q: 'Without a connection', a: 'Last schedule' }, { q: 'The week starts on', a: 'Monday' }, { q: 'A freed spot is held for', a: '2 hours' }],
 melTitle: needsYou ? 'Mel needs you · 1' : (pr ? (prMerged ? 'Merged' : 'Built') : { running: 'Mel is building', stopped: 'Stopped', report: 'Part 2 is done', showcase: 'Built' }[sc]),
 pillCls: running || prChecking ? 'mel-pulse' : '',
-pillDot: running || needsYou || prChecking ? dot('#007aff') : (stopped ? dot('#c25e00') : dot('#248a3d')),
+pillDot: failed || stopped ? dot('#c25e00') : (running || needsYou || prChecking ? dot('#007aff') : dot('#248a3d')),
 pill: pr ? { checks: 'Built · GitHub’s checks running', ready: 'Built · ready to merge', failed: 'A GitHub check failed · nothing merged', merged: 'Merged into main on GitHub' }[prs]
-: { running: 'Checking the booking', question: 'Paused on a question about the schedule', allow: 'Claude Code waits for your Allow', stopped: 'You stopped the schedule · nothing saved yet', report: 'Checked and saved · ready for the next part', dirty: 'Save or put aside your changes first', showcase: 'Every part is checked and saved', conflict: 'Merge stopped: 2 files overlap' }[sc],
+: { running: 'Checking the booking', question: 'Paused on a question about the schedule', allow: 'Claude Code waits for your Allow', failed: 'A check failed · nothing saved yet', stopped: 'You stopped the schedule · nothing saved yet', report: 'Checked and saved · ready for the next part', dirty: 'Save or put aside your changes first', showcase: 'Every part is checked and saved', conflict: 'Merge stopped: 2 files overlap' }[sc],
 hasChip: !!pend, chipText: pend ? pend.text : '', clearChip: () => this.setState({ pending: null })
 };
 }

@@ -166,6 +166,22 @@ Drawn 2026-11-28 (FLOW.md › "V2 · Tell Mel panel and questions", "V2 · Spec 
 | **10.8 Send tasks** ✓ | GitHub Issues through `gh` and Linear (Keychain key): one issue per task, criteria as a checklist, phases as milestones, label, already-sent tasks skipped, numbers saved in TASKS.md (V2-35). |
 | **10.9 Ship** ✓ | Tests, real runs, release. |
 
+## Wave 11 · Calmer Build (target: V2-36 to V2-40, GH-4/5, OQ #52)
+
+Drawn 2026-11-28 (FLOW.md › "V2 · Build, calmer and visual"). One Build component; every state is a scene of V2-36. The Git rules of Wave 9 stay. Each step ships on its own.
+
+| Step | Work |
+|---|---|
+| **11.1 Remove Copy prompt** | Delete the copy-prompt Build: Copy prompt, Check it, Mark done without the check, Copy fix prompt, Prompt changed · Copy again, the Build Tell Mel cards, and their session and `MelSpec` code. |
+| **11.2 Layout and running** | Sidebar 244 pt, toolbar (one primary button: Building… / Build the rest; info popover: branch, tokens, what Claude Code may do). "N of M things work" from the plan's criteria (Swift, by id). Steps as a timeline: the open step a tray of part rows (done, next, waiting), others one line. The running card: 4 steps from tool events, the part's criteria (ticked together when Verify passes), elapsed time, Details, Stop. Mel's column: Up next, How Mel builds, Tell Mel. Scenes question, allow, failed, stopped and dirty in the new layout (V2-18, V2-39, V2-40, V2-21, V2-20). |
+| **11.3 Status line and report** | Build prompt: one plain status line at the start of each step, parsed from the stream; the report's decisions carry up to 3 options. The report card (V2-37): Works now as criteria cards (sentence, WHEN/THEN, id, Passed), Chosen for you chips (another chip fills Tell Mel; Send builds only that part again, a new commit), Not yet, the saved line with Reopen and Details. Fixtures re-recorded. |
+| **11.4 Showcase and merge** | V2-38: criteria grouped by `specs/current/` area, the choices, Before you merge → V2-34, Later → V2-10, Merge into main / Open a pull request, conflict (V2-23). With a GitHub repo the merge card is the pull request: checks running, ready, failed with Let Claude Code fix it, merged (GH-4, GH-5). |
+| **11.5 Ship** | New color tokens with Dark values, previews for every scene, tests, a real run, release. |
+
+Gate G11: building costs no more than 3% over Wave 9's measured runs; nothing reaches main without Merge.
+
+Later (OQ #52): a macOS notification when a part is ready or Mel needs you.
+
 ## Status (2026-11-28)
 
 **Latest release:** v0.14 · 2026-11-28 · build 529 · https://github.com/kaanf/mel/releases/tag/v0.14
@@ -183,7 +199,6 @@ Drawn 2026-11-28 (FLOW.md › "V2 · Tell Mel panel and questions", "V2 · Spec 
 - Board / Ready lag on a large spec: the parse-once fix (2026-11-27) was never profiled in the app.
 - Prompt changes not re-recorded with a real run: tasks.md `Changes:` and phases, the `.gitignore` / unstage rule, a new package's whole folder and lockfile, "make the edit, Mel asks".
 - Not yet seen in a real run: the Allow card for a file outside the task's folders (task 9 of Kingdom and Dynasty), Allow Once / Deny on the banner, a build question (V2-18 is covered only by fake runs).
-- Build's Change… on a decision adds the task chip but not the decision's text; whether it should prefill is undecided.
 - `FileWatcherTests.ownWriteEqualToTheFileDoesNotHideALaterEdit` failed once under load (passes alone).
 
 ## Risks

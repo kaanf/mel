@@ -44,7 +44,7 @@ Goal: before the agent starts, the user makes at most 2 decisions (write, press 
 | GH-5 | GH-5-Build-Merged.dc.html | Build, merged on GitHub: squashed, branch deleted, this Mac on an up-to-date main (pr = "merged") | new |
 | V2-6 | V2-6-Settings-Specs.dc.html | Settings › Specs: the defaults V2 stopped asking about | B1 fields, B7 toggles, A3 rules |
 
-V2-0b, V2-4, V2-5, V2-7, V2-8, V2-9, V2-10, V2-15 and V2-16 are the same components as V2-0 and V2-2 with different props; V2-18, V2-20, V2-21, V2-23, V2-37, V2-38, V2-39, GH-4 and GH-5 are states of V2-36. Build them as states, not screens.
+V2-0b, V2-4, V2-5, V2-7, V2-8, V2-9, V2-10, V2-15 and V2-16 are the same components as V2-0 and V2-2 with different props; V2-18, V2-20, V2-21, V2-23, V2-37, V2-38, V2-39, V2-40, GH-4 and GH-5 are states of V2-36. Build them as states, not screens.
 
 Main path:
 
@@ -209,10 +209,11 @@ saved (committed) to it when its checks pass, nothing to merge between parts, Me
 | V2-37 | V2-37-Build-Calm-Report.dc.html | A part done: Works now as criteria cards (sentence, WHEN/THEN rule with id, Passed), Chosen for you as option chips, Not yet, one "3 checks passed · saved" line, Details (scene = "report") |
 | V2-38 | V2-38-Build-Calm-Showcase.dc.html | Every part done: what the app can do grouped by area, choices, Before you merge → V2-34, Merge (scene = "showcase") |
 | V2-39 | V2-39-Build-Allow.dc.html | Claude Code waits: a file outside the part's folders or a command its rules don't cover; Allow Once / Deny, Allow for this part, Always allow in this project (scene = "allow", OQ #40) |
+| V2-40 | V2-40-Build-Failed.dc.html | A check failed: the failed criterion in plain words, the checks, output under Details, Let Claude Code fix it / Undo them (scene = "failed") |
 | GH-4, GH-5 | see the GitHub table | With a GitHub repo the showcase's merge card is the pull request: checks running, ready, a failed check, merged (scene = "pr", prop pr) |
 | V2-18, V2-20, V2-21, V2-23 | see the V2 table | Question, your changes first, stopped, merge overlaps (scenes "question", "dirty", "stopped", "conflict") |
 
-Order on the canvas (row 4): V2-36, V2-18, V2-21, V2-37, V2-20, V2-38, V2-34, V2-23, V2-39.
+Order on the canvas (row 4): V2-36, V2-18, V2-21, V2-37, V2-20, V2-38, V2-34, V2-23, V2-39, V2-40.
 
 - **Steps on the timeline.** Each node is a step; its tasks are rows inside it (done, next, waiting) with one dot each in
   the step header. The open step is a grey tray; done and locked steps are one summary line. Only one card is large: the
@@ -226,6 +227,8 @@ Order on the canvas (row 4): V2-36, V2-18, V2-21, V2-37, V2-20, V2-38, V2-34, V2
   (WHEN/THEN, with ids from REQUIREMENTS.md) and whether each check passed, so mobile, web, backend, CLI and library
   projects look the same. Showcase groups them by the project spec's areas (`specs/current/`).
 - **Choices as chips.** The chosen option is filled; tapping another fills Tell Mel with that change for this part.
+- **The live sentence is Claude Code's status line**: one plain line at the start of each step, asked for in the build prompt (about 20 tokens a step, 1–2% of a part). The 4 steps come from tool events (Swift, no tokens).
+- **A choice chip rebuilds only that part**: Mel changes the spec, the part runs again and is saved as a new commit on top; nothing is rewritten. The report lists up to 3 options per choice.
 - **Allow stays** (OQ #40): anything outside the part's rules waits for the user's Allow (V2-39); it is never refused silently.
 - **Later: a notification.** "You can leave. Mel lets you know" becomes a macOS notification when a part is ready or Mel needs you. Not built yet.
 - **Technical facts one layer down**: commit, test command, branch, files and tokens are under Details and the toolbar's
