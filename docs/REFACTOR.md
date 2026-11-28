@@ -20,7 +20,18 @@ Her adım için geçerli:
 | R7 · Hatalar yerine göre | Kabul edildi |
 | R8 · Task durumu yalnızca `MelSpec`'ten değişsin | Kabul edildi |
 | R9 · `Spec`'in build alanlarını gruplamak | Beklemede, yapılmayacak |
-| R10 · `SpecSession`'ı dosyalara bölmek | Konuşuluyor |
+| R10 · `SpecSession`'ı dosyalara bölmek | Kabul edildi |
+
+### Sıra
+
+Her satır bir oturum ya da bir commit grubu; sonraki satır öncekinin üstüne kurulur.
+
+1. **R1** (sadece doküman).
+2. **R2, R3, R4, R8** birlikte: küçük ve mekanik. Sonunda tüm testler bir kez.
+3. **R5**, sonra **R6**, sonra **R7**: session'ın çekirdeği. Her biri ayrı commit; testler her birinin sonunda.
+4. **R10**: en son, R2–R8 kodu kısalttıktan sonra.
+
+R9 beklemede, sıraya girmiyor.
 
 ## R1 · ROADMAP › Status'u ayıklamak
 
@@ -347,3 +358,37 @@ Kalan 5 kullanım (`:1100`, `:1183`, `:1184`, `:1266` …) sadece okuma; dokunul
 - **Maliyet:** `Spec`'in `Codable`'ı Swift'in kendiliğinden ürettiği. Alanlar iç içe yapıya taşınırsa `.mel/state.json`'ın biçimi değişir; kullanıcıların Mac'indeki eski dosyaların açılması için 28 alanın hepsini okuyan / yazan `init(from:)` ve `encode(to:)` elle yazılmalı. Bir hata, kullanıcının spec'lerinin açılmaması demek.
 - **Fayda küçük:** Bu alanların boş olması çoğunlukla sürecin sırası (pull request son task'a, `mergedInto` merge'e kadar yok); gerçek bir yarım durum değil.
 - **Asıl sorunu R8 çözüyor:** build alanlarını değiştiren kodun dağınıklığı.
+
+## R10 · `SpecSession`'ı dosyalara bölmek
+
+### Sorun
+
+`Mel/Session/SpecSession.swift` 1.839 satır, 114 fonksiyon, 17 bölüm (`// MARK:`). Bir konuyu okumak ya da değiştirmek için dosyanın tamamında gezinmek gerekiyor; bir agent oturumu için bu, her değişiklikte dosyanın tamamını okumak demek.
+
+### Yapılacak
+
+Kod değişmez, yeri değişir. Sınıf ve tüm saklanan alanları `SpecSession.swift`'te kalır (Swift'te extension saklanan alan tutamaz); fonksiyonlar bölümlerine göre aynı sınıfın extension'ları olarak ayrı dosyalara taşınır:
+
+| Dosya | İçerik (bugünkü `MARK` bölümleri) |
+| --- | --- |
+| `SpecSession.swift` | Alanlar, `init`, `preview`, Claude Code'u çalıştırma (R6'nın `quickRun` / `converse` / `buildRun` ve ortak döngüsü), `Work` (R5), `Place` (R7) |
+| `SpecSession+Board.swift` | Intake, Board, Plan, "Edits by hand, stops, checks, ready" içindeki plan kontrolü |
+| `SpecSession+Changes.swift` | Changes (Tell Mel, `rewriteUnplaced`, `removeStory`), Attachments |
+| `SpecSession+Build.swift` | Build (V2-3), Run in Mel, izin soruları (`ask`, `answer`) |
+| `SpecSession+GitHub.swift` | GitHub (GH-4), Merge into main, çakışma çözme |
+| `SpecSession+Project.swift` | The project spec, Send tasks, Handoff and system actions |
+| `SpecSession+Files.swift` | Edits and conflicts, Decisions, Disk, Prompt text |
+
+Tablo bir başlangıç; bir fonksiyon iki dosyaya da uyuyorsa onu en çok çağıranın yanına koy.
+
+### Erişim
+
+Swift'te `private`, "yalnızca bu dosya" demek. `SpecSession`'da 65 `private` üye var. Başka bir dosyadaki extension'ın kullandığı üye `private`'tan çıkar (varsayılan `internal`); ama yalnızca gerçekten gereken üye. Aynı dosyada kalan ya da tek dosyadan kullanılanlar `private` kalır. Saklanan alanlar mümkün olduğunca `private(set)` kalır.
+
+Bu, derleyicinin "view buna dokunamaz" güvencesini bazı üyeler için kaldırır; kabul edildi. Kendi durumu olan parçaları (izin soruları; pull request / merge) ayrı nesnelere çıkarmak kilidi geri getirir; bu `research/TRAYCER.md`'deki R11, bu planda yok.
+
+### Bitti sayılır
+
+- `Mel/Session` içinde 400 satırı geçen dosya yok.
+- Davranış ve testler aynı: `BoardSessionTests`, `EndToEndTests`, `AppStateTests` yeşil.
+- Commit yalnızca taşıma içeriyor (taşıma ile değişikliği aynı commit'e koyma; `git diff --color-moved` ile okunabilsin).
