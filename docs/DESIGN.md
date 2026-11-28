@@ -42,7 +42,7 @@ Mel.xcodeproj
 ├── Mel/                 app target (default isolation MainActor)
 │   ├── App/             MelApp: scenes, commands, composition root
 │   ├── Views/           one folder per screen, Components/, Preview/   → SwiftUI, MelSpec, UTI
-│   └── Session/         AppState, SpecSession                         → all MelKit modules
+│   └── Session/         AppState, SpecSession (+Board, +Changes, +Build, +GitHub, +Project, +Files) → all MelKit modules
 ├── MelTests/Session/
 ├── MelKit/              local package (nonisolated by default)
 │   ├── Sources/MelSpec/     domain: models, the board's pipeline, patches, Markdown parser, Prompts/

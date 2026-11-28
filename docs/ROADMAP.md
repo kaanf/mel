@@ -176,7 +176,8 @@ Drawn 2026-11-28 (FLOW.md › "V2 · Tell Mel panel and questions", "V2 · Spec 
 
 **Open follow-ups:**
 
-- Refactor plan [REFACTOR.md](REFACTOR.md): R1–R8 done (R9 on hold); next R10.
+- `AppState.swift` is 614 lines, over the 400 the refactor set for `Mel/Session`; the plan (R10) split only `SpecSession`. Splitting it too is undecided.
+- `CheckTests.passesOnExitZeroAndKeepsTheOutputsEnd` failed once in the full suite under load (passes alone).
 - A file / folder merge conflict: after an undone resolve run, git's `~HEAD` copies stay untracked and block Merge into main.
 - DECISIONS.md changes written while building aren't committed.
 - Board / Ready lag on a large spec: the parse-once fix (2026-11-27) was never profiled in the app.

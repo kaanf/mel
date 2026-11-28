@@ -20,7 +20,7 @@ Her adım için geçerli:
 | R7 · Hatalar yerine göre | Yapıldı |
 | R8 · Task durumu yalnızca `MelSpec`'ten değişsin | Yapıldı |
 | R9 · `Spec`'in build alanlarını gruplamak | Beklemede, yapılmayacak |
-| R10 · `SpecSession`'ı dosyalara bölmek | Kabul edildi |
+| R10 · `SpecSession`'ı dosyalara bölmek | Yapıldı |
 
 ### Sıra
 
