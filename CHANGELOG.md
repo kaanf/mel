@@ -6,6 +6,8 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+## [0.13] · 2026-11-28
+
 ### Added
 - **Tasks ask before running something new.** When a task wants a command its rules don't cover, like `pnpm install`, Claude Code now waits instead of being refused. Mel shows the command on Build and in a notification: Allow Once or Deny, or allow it for the rest of the task or always in this project. Always-allowed commands are listed in Settings › Specs, where you can take them back. Spec files are never opened up.
 - **A sound of Mel's own** for its notifications.
@@ -228,7 +230,8 @@ The first build: turn an idea into a four-file Markdown spec (PRODUCT, REQUIREME
 - Library of specs in the sidebar; missing folders can be located again.
 - Signed with Developer ID and notarized by Apple.
 
-[Unreleased]: https://github.com/kaanf/mel/compare/v0.12.2...HEAD
+[Unreleased]: https://github.com/kaanf/mel/compare/v0.13...HEAD
+[0.13]: https://github.com/kaanf/mel/compare/v0.12.2...v0.13
 [0.12.2]: https://github.com/kaanf/mel/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/kaanf/mel/compare/v0.12...v0.12.1
 [0.12]: https://github.com/kaanf/mel/compare/v0.11...v0.12
