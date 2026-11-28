@@ -817,8 +817,6 @@ extension Theme.Text {
     static let stepTitle = Theme.TextStyle(size: 14, weight: .bold, lineHeight: 19)
     /// 11/16 · the aside's closing line.
     static let captionTall = Theme.TextStyle(size: 11, weight: .regular, lineHeight: 16)
-    /// 11/16 mono · Show prompt.
-    static let codePrompt = Theme.TextStyle(size: 11, weight: .regular, lineHeight: 16, design: .monospaced)
 }
 
 extension Theme.Size {
@@ -833,10 +831,7 @@ extension Theme.Size {
     /// The progress bar's segments.
     static let segment: CGFloat = 6
     static let stepBadge: CGFloat = 20
-    static let terminalButton: CGFloat = 30
-    static let terminalButtonIcon: CGFloat = 13
     static let doneCheck: CGFloat = 12
-    static let promptChevron: CGFloat = 8
     static let howNumber: CGFloat = 20
     /// "New" on a task Tell Mel added (V2-13).
     static let newTag: CGFloat = 18

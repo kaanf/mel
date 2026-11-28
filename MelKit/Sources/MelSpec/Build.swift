@@ -1,11 +1,11 @@
 import Foundation
 
-/// V2-3 Build: TASKS.md in steps. A step opens when every task of the step before it is done.
+/// Build (V2-36): TASKS.md in steps. A step opens when every task of the step before it is done.
 public struct BuildStep: Hashable, Sendable {
     public enum Kind: Hashable, Sendable {
         /// One task.
         case alone
-        /// Tasks marked `Parallel with` each other that change different folders: one terminal each.
+        /// Tasks marked `Parallel with` each other that change different folders.
         case together
         /// Tasks marked parallel that change a folder in common: one after the other, in order.
         case inOrder
@@ -33,29 +33,26 @@ public struct BuildStep: Hashable, Sendable {
     }
 }
 
-/// What the user did with one task on V2-3. A task with no run is ready to start, or waiting.
+/// One task's run in Mel. A task with no run is ready to start, or waiting.
 public struct TaskRun: Codable, Hashable, Sendable {
     public enum State: String, Codable, Sendable {
-        /// Its prompt was copied; Claude Code is working on it.
+        /// Claude Code is building it.
         case running
         case failed
-        /// The check passed, or the user marked it done without one (`checked == false`).
+        /// The check passed, or the plan has none (`byHand`).
         case done
         /// A run in Mel was stopped: its changes aren't committed until the user keeps or undoes them (V2-21).
         case stopped
     }
 
     public var state: State
-    /// When the check passed or the task was marked done.
+    /// When the check passed or the task was done.
     public var at: Date?
-    /// Done by hand, without running the check.
+    /// Done without a check: the plan has none for it. Kept under its old name, which saved specs use.
     public var byHand = false
-    /// The end of the failing check's output, for the card and the fix prompt.
+    /// The end of the failing check's output, for the card and the fix run.
     public var output: String?
-    /// The task's prompt when it was copied or marked done. A Tell Mel change that makes it differ
-    /// shows "Prompt changed" or "Changed after done" (V2-13).
-    public var prompt: String?
-    /// HEAD when the prompt was first copied: the task is done only once git shows its folders changed since.
+    /// HEAD when the run first started: the task is done only once git shows its commit since.
     public var base: String?
     /// Run in Mel (V2-17): its Claude Code session, what it said it did, and the tokens it used.
     public var session: String?
@@ -66,17 +63,16 @@ public struct TaskRun: Codable, Hashable, Sendable {
     /// GH-4: its commit is on GitHub. Nil without a GitHub repo.
     public var pushed: Bool?
 
-    public init(state: State, at: Date? = nil, byHand: Bool = false, output: String? = nil, prompt: String? = nil, base: String? = nil) {
+    public init(state: State, at: Date? = nil, byHand: Bool = false, output: String? = nil, base: String? = nil) {
         self.state = state
         self.at = at
         self.byHand = byHand
         self.output = output
-        self.prompt = prompt
         self.base = base
     }
 }
 
-/// A task as V2-3 shows it.
+/// A task as Build shows it.
 public enum TaskStatus: Hashable, Sendable {
     /// Its step hasn't opened yet, or the task before it in a one-after-the-other step isn't done.
     case waiting(String)
@@ -123,18 +119,17 @@ extension Spec {
         tasks.count { runs?[$0.number]?.state == .done }
     }
 
-    /// Copy prompt: Claude Code is on it, with `prompt`. A fix prompt keeps the first copy's commit.
-    public mutating func started(_ task: Int, prompt: String) {
-        runs = (runs ?? [:]).merging([task: TaskRun(state: .running, prompt: prompt, base: runs?[task]?.base)]) { _, new in new }
+    /// A run started: Claude Code is on it. A run again keeps the first run's commit.
+    public mutating func started(_ task: Int) {
+        runs = (runs ?? [:]).merging([task: TaskRun(state: .running, base: runs?[task]?.base)]) { _, new in new }
         if build == nil || build == .done { build = .building }
     }
 
-    /// The check's result, or "Mark done without the check". The run keeps the prompt that was
-    /// copied; `prompt` is the current one, for a task never copied. The last task done moves the spec to Done.
-    public mutating func finished(_ task: Int, passed: Bool, output: String = "", byHand: Bool = false, at date: Date = .now, prompt: String, of tasks: [SpecTask]) {
+    /// The check's result, or done with no check (`byHand`). The last task done moves the spec to Done.
+    public mutating func finished(_ task: Int, passed: Bool, output: String = "", byHand: Bool = false, at date: Date = .now, of tasks: [SpecTask]) {
         let old = runs?[task]
-        var run = passed ? TaskRun(state: .done, at: date, byHand: byHand, prompt: old?.prompt ?? prompt, base: old?.base)
-                         : TaskRun(state: .failed, output: output, prompt: old?.prompt ?? prompt, base: old?.base)
+        var run = passed ? TaskRun(state: .done, at: date, byHand: byHand, base: old?.base)
+                         : TaskRun(state: .failed, output: output, base: old?.base)
         (run.session, run.report, run.tokens, run.pushed) = (old?.session, old?.report, old?.tokens, old?.pushed)
         runs = (runs ?? [:]).merging([task: run]) { _, new in new }
         retasked(tasks)
@@ -146,16 +141,10 @@ extension Spec {
         build = !tasks.isEmpty && doneCount(tasks) == tasks.count ? .done : .building
     }
 
-    /// The commit HEAD was on when `task`'s prompt was first copied.
+    /// The commit HEAD was on when `task`'s run first started.
     public mutating func based(_ task: Int, on commit: String) {
         guard runs?[task] != nil, runs?[task]?.base == nil else { return }
         runs?[task]?.base = commit
-    }
-
-    /// The prompt the user ran is no longer the task's prompt.
-    public func promptChanged(_ task: Int, now prompt: String) -> Bool {
-        guard let copied = runs?[task]?.prompt else { return false }
-        return copied != prompt
     }
 
     /// Run in Mel: the task's Claude Code session, kept for Run again.
@@ -210,10 +199,10 @@ extension Spec {
 }
 
 extension SpecTask {
-    /// The line that ties a commit to this task; Check it and Mark done look for it in git.
+    /// The line that ties a commit to this task; Mel looks for it in git after a run.
     public func trailer(slug: String) -> String { "Mel-Task: \(slug)/\(number)" }
 
-    /// Copy prompt (V2-3): short, naming only the passages the task needs; AGENTS.md says where the spec is.
+    /// The task part of a run's prompt: short, naming only the passages the task needs; AGENTS.md says where the spec is.
     public func buildPrompt(slug: String, of total: Int) -> String {
         var lines = ["Task \(number) of \(total) in specs/\(slug).",
                      reads.isEmpty ? "Read AGENTS.md first." : "Read AGENTS.md first, then only: \(reads).",
@@ -229,7 +218,7 @@ extension SpecTask {
     /// (pipes, `&&`, `$(…)`) only part by part, so the Verify line goes into this script (real run 2026-11-27).
     public func checkScript(slug: String) -> String { "specs/\(slug)/.mel/checks/task-\(number).sh" }
 
-    /// Run (V2-17): the Copy prompt plus when to ask and the report's shape (OQ #42: a few lines, no spec files).
+    /// Run: the task's prompt plus when to ask and the report's shape (OQ #42: a few lines, no spec files).
     public func runPrompt(slug: String, of total: Int) -> String {
         let check = verify.isEmpty ? "" : "- Run the check only as `sh \(checkScript(slug: slug))` from the project folder; it runs the command above. Make scripts you write runnable with `chmod +x`. Run the check as its own command, never chained with `&&` or `;`.\n"
         return buildPrompt(slug: slug, of: total) + "\n\nRules for this run:\n" + check + """
@@ -260,15 +249,6 @@ extension SpecTask {
         Fix the code in the task's folders so the check passes. Don't change the tests or the plan. Commit the fix with a Conventional Commits message whose last line is: \(trailer(slug: slug))
         End with the JSON report, as before.
         """
-    }
-
-    /// Copy fix prompt: the failing check and its output.
-    public func fixPrompt(slug: String, of total: Int, output: String) -> String {
-        ["Task \(number) of \(total) in specs/\(slug): the check failed.", verify, output,
-         "Fix the code" + (changes.isEmpty ? "" : " in \(changes.joined(separator: ", "))") + " so the check passes. Don’t change the tests or the plan.",
-         "Commit the fix with a Conventional Commits message whose last line is: \(trailer(slug: slug))"]
-            .filter { !$0.isEmpty }
-            .joined(separator: "\n")
     }
 }
 

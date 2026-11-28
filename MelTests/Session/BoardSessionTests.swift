@@ -450,9 +450,9 @@ final class BoardSessionTests {
         #expect(runner.requests.count == 6)
     }
 
-    // MARK: - Build (V2-3)
+    // MARK: - Build (V2-36)
 
-    @Test func buildCopiesAPromptChecksOnThisMacAndFinishes() async throws {
+    @Test func buildChecksOnThisMacAndFinishes() async throws {
         let (session, _) = try await readyFeature()
         try await session.startBuilding(commitToGit: false, writeAgentsFile: false)
         #expect(session.spec.taskCount == 2)
@@ -460,7 +460,7 @@ final class BoardSessionTests {
         let (store, gifts) = (session.tasks[0], session.tasks[1])
         #expect(session.status(of: gifts) == .waiting("Starts after step 1 is done."))
 
-        session.copyPrompt(of: store)
+        session.spec.started(store.number)
         #expect(session.spec.build == .building)
         #expect(session.status(of: store) == .running)
 
@@ -475,7 +475,7 @@ final class BoardSessionTests {
         #expect(checked.first?.1 == session.spec.project)
         #expect(session.status(of: store) == .failed("BookingTests FAILED"))
 
-        session.copyFixPrompt(of: store)
+        session.spec.started(store.number)
         #expect(session.status(of: store) == .running)
         passes = true
         await session.check(store)
@@ -782,10 +782,9 @@ final class BoardSessionTests {
         try git("commit", "--quiet", "--allow-empty", "-m", "Start")
         try await session.startBuilding(commitToGit: false, writeAgentsFile: false)
         let store = session.tasks[0]
-        session.copyPrompt(of: store)
-        for _ in 0..<100 where session.spec.runs?[1]?.base == nil { try await Task.sleep(for: .milliseconds(20)) }
-        #expect(session.spec.runs?[1]?.base != nil)
-        #expect(session.prompt(of: store).contains(store.trailer(slug: session.spec.folder.lastPathComponent)))
+        session.spec.started(store.number)
+        session.spec.based(store.number, on: try #require(await Git.head(at: repo)))
+        #expect(store.runPrompt(slug: session.spec.folder.lastPathComponent, of: 2).contains(store.trailer(slug: session.spec.folder.lastPathComponent)))
 
         var checks = 0
         app?.runCheck = { _, _ in
@@ -808,7 +807,7 @@ final class BoardSessionTests {
     @Test func planGoesBackToTheBoardAndStartBuildingReturns() async throws {
         let (session, _) = try await readyFeature()
         try await session.startBuilding(commitToGit: false, writeAgentsFile: false)
-        session.copyPrompt(of: session.tasks[0])
+        session.spec.started(1)
         session.reopenPlan()
         #expect(session.spec.stage == .board)
         #expect(session.spec.isReady)

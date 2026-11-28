@@ -5,28 +5,11 @@ import MelStorage
 import MelSystem
 
 extension SpecSession {
-    // MARK: - Build (V2-3)
+    // MARK: - Build (V2-36)
 
     func status(of task: SpecTask) -> TaskStatus { spec.status(of: task, in: steps) }
 
-    func prompt(of task: SpecTask) -> String { task.buildPrompt(slug: slug, of: tasks.count) }
-
-    /// A Tell Mel change made the task differ from the prompt the user ran (V2-13).
-    func promptChanged(_ task: SpecTask) -> Bool { spec.promptChanged(task.number, now: prompt(of: task)) }
-
-    /// Copy prompt: the task's short prompt goes on the clipboard and the task is Running.
-    func copyPrompt(of task: SpecTask) {
-        SystemActions.copy(prompt(of: task))
-        spec.started(task.number, prompt: prompt(of: task))
-        uncommitted.remove(task.number)
-        // The commit to look for the task's own after; outside a repo there is none and nothing is checked.
-        Task {
-            guard let head = await Git.head(at: projectFolder) else { return }
-            spec.based(task.number, on: head)
-        }
-    }
-
-    /// Git has a commit with the task's `Mel-Task:` line since its prompt was copied. True when git
+    /// Git has a commit with the task's `Mel-Task:` line since its run started. True when git
     /// can't tell (no repo, a run from before 0.7): only a known miss holds the task back.
     private func isCommitted(_ task: SpecTask) async -> Bool {
         guard let base = spec.runs?[task.number]?.base else { return true }
@@ -35,14 +18,7 @@ extension SpecSession {
         return found != false
     }
 
-    /// Copy fix prompt: the failed check and its output; the task is Running again.
-    func copyFixPrompt(of task: SpecTask) {
-        guard case .failed(let output) = status(of: task) else { return }
-        SystemActions.copy(task.fixPrompt(slug: slug, of: tasks.count, output: output))
-        spec.started(task.number, prompt: prompt(of: task))
-    }
-
-    /// Check it: Mel runs the task's verify command on this Mac. No agent, no tokens.
+    /// After a run: Mel runs the task's verify command on this Mac. No agent, no tokens.
     func check(_ task: SpecTask) async {
         guard let app, !task.verify.isEmpty, !checking.contains(task.number), tellingTask != task.number else { return }
         checking.insert(task.number)
@@ -52,14 +28,14 @@ extension SpecSession {
         }
         let result = await app.runCheck(task.verify, projectFolder)
         checking.remove(task.number)
-        spec.finished(task.number, passed: result.passed, output: result.output, prompt: prompt(of: task), of: tasks)
+        spec.finished(task.number, passed: result.passed, output: result.output, of: tasks)
         if result.passed { await publish() }
     }
 
-    /// "Mark done without the check": only once the task's commit is there.
+    /// After a run of a task with no check in the plan: done once its commit is there.
     func markDone(_ task: SpecTask) async {
         guard await isCommitted(task) else { return }
-        spec.finished(task.number, passed: true, byHand: true, prompt: prompt(of: task), of: tasks)
+        spec.finished(task.number, passed: true, byHand: true, of: tasks)
         await publish()
     }
 
@@ -87,7 +63,7 @@ extension SpecSession {
         guard work == .idle, let app, !app.isAgentBusy else { return }
         problems[.task(task.number)] = nil
         guard await Git.isRepository(projectFolder) else {
-            problems[.task(task.number)] = "Run needs a git repository in \(projectFolder.lastPathComponent). Copy prompt still works."
+            problems[.task(task.number)] = "Run needs a git repository in \(projectFolder.lastPathComponent)."
             return
         }
         let status = status(of: task)
@@ -110,7 +86,7 @@ extension SpecSession {
             return
         }
         if resume == nil {
-            spec.started(task.number, prompt: prompt(of: task))
+            spec.started(task.number)
             if let head = await Git.head(at: projectFolder) { spec.based(task.number, on: head) }
         } else {
             spec.resumed(task.number)

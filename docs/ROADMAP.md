@@ -172,7 +172,7 @@ Drawn 2026-11-28 (FLOW.md › "V2 · Build, calmer and visual"). One Build compo
 
 | Step | Work |
 |---|---|
-| **11.1 Remove Copy prompt** | Delete the copy-prompt Build: Copy prompt, Check it, Mark done without the check, Copy fix prompt, Prompt changed · Copy again, the Build Tell Mel cards, and their session and `MelSpec` code. |
+| **11.1 Remove Copy prompt** ✓ | Delete the copy-prompt Build: Copy prompt, Check it, Mark done without the check, Copy fix prompt, Prompt changed · Copy again, the Build Tell Mel cards, and their session and `MelSpec` code. |
 | **11.2 Layout and running** | Sidebar 244 pt, toolbar (one primary button: Building… / Build the rest; info popover: branch, tokens, what Claude Code may do). "N of M things work" from the plan's criteria (Swift, by id). Steps as a timeline: the open step a tray of part rows (done, next, waiting), others one line. The running card: 4 steps from tool events, the part's criteria (ticked together when Verify passes), elapsed time, Details, Stop. Mel's column: Up next, How Mel builds, Tell Mel. Scenes question, allow, failed, stopped and dirty in the new layout (V2-18, V2-39, V2-40, V2-21, V2-20). |
 | **11.3 Status line and report** | Build prompt: one plain status line at the start of each step, parsed from the stream; the report's decisions carry up to 3 options. The report card (V2-37): Works now as criteria cards (sentence, WHEN/THEN, id, Passed), Chosen for you chips (another chip fills Tell Mel; Send builds only that part again, a new commit), Not yet, the saved line with Reopen and Details. Fixtures re-recorded. |
 | **11.4 Showcase and merge** | V2-38: criteria grouped by `specs/current/` area, the choices, Before you merge → V2-34, Later → V2-10, Merge into main / Open a pull request, conflict (V2-23). With a GitHub repo the merge card is the pull request: checks running, ready, failed with Let Claude Code fix it, merged (GH-4, GH-5). |
@@ -189,6 +189,7 @@ Later (OQ #52): a macOS notification when a part is ready or Mel needs you.
 **On `main`, not released:**
 
 - Errors show on the card or panel they belong to (R7).
+- Build: Copy prompt and its buttons removed; Mel always runs the tasks (11.1).
 
 **Open follow-ups:**
 

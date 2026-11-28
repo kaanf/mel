@@ -323,11 +323,11 @@ final class EndToEndTests {
         #expect(pushed("main"))
         #expect(session.problems[.push] == nil)
 
-        // Prompts copied into a terminal: the user's branch, one commit per task, marked done.
+        // Each task on the spec branch: one commit per task, then done.
         try git(repo, ["checkout", "--quiet", "-b", session.branch])
         for task in session.tasks {
-            session.copyPrompt(of: task)
-            try await wait("task \(task.number)'s base") { session.spec.runs?[task.number]?.base != nil }
+            session.spec.started(task.number)
+            session.spec.based(task.number, on: try #require(await Git.head(at: repo)))
             try git(repo, ["commit", "--quiet", "--allow-empty", "-m", "feat: task \(task.number)\n\n" + task.trailer(slug: "waitlist")])
             await session.markDone(task)
             #expect(session.spec.runs?[task.number]?.pushed == true)

@@ -445,10 +445,9 @@ enum PreviewData {
     }()
     /// V2-12: Mel is changing the files for a request from task 3.
     static let buildTellingSession = SpecSession.preview(buildingSession.spec, documents: boardDocuments, work: .changing(request: nil, task: 3))
-    /// V2-13: the change touched tasks 1–3 and added task 6 to step 2.
+    /// V2-13: the change added task 6 to step 2.
     static let buildChangedSession: SpecSession = {
         var spec = buildingSession.spec
-        for number in 1...3 { spec.runs?[number]?.prompt = "the prompt before the change" }
         var documents = boardDocuments
         documents[.tasks] = tasksMarkdown.replacingOccurrences(of: "- [ ] 4. Cancel a booking", with: """
             - [ ] 6. Receipt email

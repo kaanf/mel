@@ -200,9 +200,4 @@ extension SpecSession {
         }
         spec.reopen(task.number)
     }
-
-    /// "Open Terminal here": Claude Code in the project, ready for a pasted prompt.
-    func openTerminal() {
-        do { try SystemActions.openInTerminal(command: "claude", in: projectFolder) } catch { problems[place] = error.localizedDescription }
-    }
 }

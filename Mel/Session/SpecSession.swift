@@ -18,7 +18,7 @@ import MelSystem
     private(set) var steps: [BuildStep] = []
     /// Tasks whose check is running now.
     var checking: Set<Int> = []
-    /// Tasks git has no commit for since their prompt was copied, after Check it or Mark done.
+    /// Tasks whose run ended without the commit git should have since it started.
     var uncommitted: Set<Int> = []
     private(set) var stories: [Story] = []
     private var summaries: [DocKind: DocSummary] = [:]

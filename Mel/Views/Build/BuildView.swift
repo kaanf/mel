@@ -12,8 +12,6 @@ struct BuildView: View {
     @AppStorage("showTokens") private var showsTokens = true
     @AppStorage("commitSpec") private var commitsSpec = true
     @AppStorage("writeAgentsFile") private var writesAgentsFile = true
-    @State private var copied: Int?
-    @State private var shownPrompts: Set<Int> = []
     /// Done tasks whose report is open, and running tasks with every step shown.
     @State private var shownReports: Set<Int> = []
     @State private var shownSteps: Set<Int> = []
@@ -43,7 +41,6 @@ struct BuildView: View {
     private var tasks: [SpecTask] { session.tasks }
     private var done: Int { spec.doneCount(tasks) }
     private var allDone: Bool { !tasks.isEmpty && done == tasks.count }
-    private var repo: String { spec.project.lastPathComponent }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -172,23 +169,7 @@ struct BuildView: View {
 
     /// Over Mel's column.
     private var asideHeader: some View {
-        HStack {
-            Spacer(minLength: 0)
-            Button(action: session.openTerminal) {
-                HStack(spacing: Theme.Space.x6) {
-                    Image(systemName: "apple.terminal").font(.system(size: Theme.Size.terminalButtonIcon))
-                    Text("Open Terminal here").textStyle(Theme.Text.callout)
-                }
-                .foregroundStyle(Theme.Colors.label)
-                .padding(.horizontal, Theme.Space.x12)
-                .frame(height: Theme.Size.terminalButton)
-                .background(Theme.Colors.chipFill, in: Capsule())
-                .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .help("Opens Claude Code in \(repo), ready for a pasted prompt")
-        }
-        .padding(.horizontal, Theme.Space.x16)
+        Color.clear
         .frame(height: Theme.Size.columnHeader)
         // Where the title bar was: the whole row moves the window.
         .contentShape(Rectangle())
@@ -660,7 +641,7 @@ struct BuildView: View {
         case .alone:
             return index == 0 && session.steps.count > 1 ? "Every other task builds on it. Run it by itself." : "Run it by itself."
         case .together:
-            return "They change different folders, so they won’t clash. Mel runs one at a time; to run them together, copy each prompt into its own terminal."
+            return "They change different folders, so they won’t clash. Mel runs one at a time."
         case .inOrder:
             let shared = step.tasks.dropFirst().reduce(Set(step.tasks.first?.changes ?? [])) { $0.intersection($1.changes) }.sorted()
             let order = step.tasks.map { "task \($0.number)" }
@@ -714,13 +695,6 @@ struct BuildView: View {
             }
             actions(task, status: status, isChecking: isChecking)
             if let error = session.problems[.task(task.number)] { problem(error) }
-            if copied == task.number, !isChecking {
-                Text("Prompt copied. Paste it into Claude Code in \(repo).")
-                    .textStyle(Theme.Text.captionLoose)
-                    .foregroundStyle(Theme.Colors.success)
-                    .accessibilityAddTraits(.updatesFrequently)
-            }
-            if !locked { promptDisclosure(task, failed: failed) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Theme.Space.x12)
@@ -736,9 +710,6 @@ struct BuildView: View {
 
     @ViewBuilder
     private func actions(_ task: SpecTask, status: TaskStatus, isChecking: Bool) -> some View {
-        let changed = session.promptChanged(task)
-        // V2-12: the check waits while Mel changes the task the request came from.
-        let blocked = session.tellingTask == task.number
         if isChecking {
             Text("Mel is running the check on your Mac…").textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.bodyLabel)
         } else {
@@ -752,16 +723,10 @@ struct BuildView: View {
                     lockedRun("Starts after task \(other.number), which waits for your answer.")
                 } else {
                     VStack(alignment: .leading, spacing: Theme.Space.x4) {
-                        HStack(spacing: Theme.Space.x8) {
-                            Button("Run") { Task { await session.run(task) } }
-                                .buttonStyle(BoardPillStyle(kind: .accent))
-                                .disabled(session.isRunning)
-                                .help("Claude Code builds it here on \(session.branch), then Mel runs the check")
-                            Button("Copy prompt instead") { copy(task) }
-                                .buttonStyle(DesignLinkStyle())
-                                .padding(.horizontal, Theme.Space.x4)
-                                .frame(height: Theme.Size.button)
-                        }
+                        Button("Run") { Task { await session.run(task) } }
+                            .buttonStyle(BoardPillStyle(kind: .accent))
+                            .disabled(session.isRunning)
+                            .help("Claude Code builds it here on \(session.branch), then Mel runs the check")
                         Text("Runs with your Claude Code on \(session.branch).").textStyle(Theme.Text.captionLoose).foregroundStyle(Theme.Colors.secondaryLabel).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -798,23 +763,18 @@ struct BuildView: View {
             case .running where session.spec.runs?[task.number]?.report != nil:
                 if let report = session.spec.runs?[task.number]?.report { endedWithoutCommit(task, report: report) }
             case .running:
+                // A run that ended without its report, as when Mel quit while it ran.
                 VStack(alignment: .leading, spacing: Theme.Space.x6) {
-                    Text(task.verify.isEmpty ? "Running in Claude Code. When it’s finished, mark it done." : "Running in Claude Code. When it says it’s finished, press Check it.")
+                    Text("Not finished. Run again starts it fresh.")
                         .textStyle(Theme.Text.callout)
                         .foregroundStyle(Theme.Colors.bodyLabel)
                         .fixedSize(horizontal: false, vertical: true)
                     FlowLayout(spacing: Theme.Space.x8) {
-                        if !task.verify.isEmpty {
-                            Button("Check it") { check(task) }.buttonStyle(BoardPillStyle(kind: .accent)).disabled(blocked)
-                        }
-                        Button(changed ? "Prompt changed · Copy again" : "Copy again") { copy(task) }.buttonStyle(BoardPillStyle())
-                        Button(task.verify.isEmpty ? "Mark done" : "Mark done without the check") { Task { await session.markDone(task) } }
-                            .buttonStyle(DesignLinkStyle())
-                            .padding(.horizontal, Theme.Space.x4)
-                            .frame(height: Theme.Size.button)
+                        Button("Run again") { Task { await session.run(task) } }
+                            .buttonStyle(BoardPillStyle(kind: .accent))
+                            .disabled(session.isRunning)
                         tellLink(task)
                     }
-                    if blocked, !task.verify.isEmpty { blockedNote("Check it") }
                     if session.uncommitted.contains(task.number) { uncommittedNote(task) }
                 }
             case .failed(let output):
@@ -824,23 +784,12 @@ struct BuildView: View {
                         Text(output).textStyle(Theme.Text.codeCaptionLoose).foregroundStyle(Theme.Colors.bodyLabel).textSelection(.enabled)
                     }
                     FlowLayout(spacing: Theme.Space.x8) {
-                        // A task run in Mel goes on in its session with the check's output (OQ #42).
-                        let inMel = session.spec.runs?[task.number]?.session != nil
-                        if inMel {
-                            Button("Let Claude Code fix it") { Task { await session.run(task) } }
-                                .buttonStyle(BoardPillStyle(kind: .accent))
-                                .disabled(session.isRunning)
-                        }
-                        Button("Copy fix prompt") {
-                            session.copyFixPrompt(of: task)
-                            copied = task.number
-                        }
-                        .buttonStyle(BoardPillStyle(kind: inMel ? .white : .accent))
-                        Button("Check again") { check(task) }.buttonStyle(BoardPillStyle()).disabled(blocked)
+                        // The run's session goes on with the check's output (OQ #42).
+                        Button("Let Claude Code fix it") { Task { await session.run(task) } }
+                            .buttonStyle(BoardPillStyle(kind: .accent))
+                            .disabled(session.isRunning)
                         tellLink(task)
                     }
-                    if changed { promptChangedNote }
-                    if blocked { blockedNote("Check again") }
                     if session.uncommitted.contains(task.number) { uncommittedNote(task) }
                 }
                 .padding(.vertical, Theme.Space.x8)
@@ -850,7 +799,7 @@ struct BuildView: View {
                 VStack(alignment: .leading, spacing: Theme.Space.x8) {
                     HStack(spacing: Theme.Space.x6) {
                         DesignIcon(glyph: .check, size: Theme.Size.doneCheck).foregroundStyle(Theme.Colors.success)
-                        Text(doneText(run, changed: changed))
+                        Text(doneText(run))
                             .textStyle(Theme.Text.callout)
                             .foregroundStyle(Theme.Colors.bodyLabel)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -999,11 +948,10 @@ struct BuildView: View {
         if set.contains(number) { set.remove(number) } else { set.insert(number) }
     }
 
-    private func doneText(_ run: TaskRun, changed: Bool) -> String {
+    private func doneText(_ run: TaskRun) -> String {
         let at = run.at.map { " at " + $0.formatted(date: .omitted, time: .shortened) } ?? ""
-        if changed { return run.byHand ? "Changed after you marked it done." : "Changed after done. Its check passed\(at) for the old version." }
         let pushed = run.pushed == true ? ", pushed" : ""
-        return (run.byHand ? "Marked done by you, no check run" : "Check passed" + at) + pushed
+        return (run.byHand ? "Done, the plan has no check for it" : "Check passed" + at) + pushed
     }
 
     private func tellLink(_ task: SpecTask) -> some View {
@@ -1032,9 +980,6 @@ struct BuildView: View {
                 Button("Run again") { Task { await session.run(task) } }
                     .buttonStyle(BoardPillStyle(kind: .accent))
                     .disabled(session.isRunning || session.tellingTask == task.number)
-                if !task.verify.isEmpty {
-                    Button("Check it") { check(task) }.buttonStyle(BoardPillStyle())
-                }
                 tellLink(task)
             }
             if session.uncommitted.contains(task.number) { uncommittedNote(task) }
@@ -1045,67 +990,10 @@ struct BuildView: View {
     }
 
     private func uncommittedNote(_ task: SpecTask) -> some View {
-        Text("No commit for task \(task.number) yet. When Claude Code is done it commits with “\(task.trailer(slug: spec.folder.lastPathComponent))”; then Mel can check it.")
+        Text("No commit for task \(task.number) yet: the run didn’t commit with “\(task.trailer(slug: spec.folder.lastPathComponent))”. Run it again.")
             .textStyle(Theme.Text.captionLoose)
             .foregroundStyle(Theme.Colors.cautionText)
             .fixedSize(horizontal: false, vertical: true)
-    }
-
-    /// A failed card's buttons are too wide for "Prompt changed · Copy fix prompt" in a narrow column.
-    private var promptChangedNote: some View {
-        Text("Prompt changed since you copied it. The fix prompt has the new version.")
-            .textStyle(Theme.Text.captionLoose)
-            .foregroundStyle(Theme.Colors.likely)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func blockedNote(_ button: String) -> some View {
-        Text("Mel is updating this task. \(button) opens when it’s done.")
-            .textStyle(Theme.Text.captionLoose)
-            .foregroundStyle(Theme.Colors.secondaryLabel)
-    }
-
-    private func promptDisclosure(_ task: SpecTask, failed: Bool) -> some View {
-        let open = shownPrompts.contains(task.number)
-        return VStack(alignment: .leading, spacing: Theme.Space.x8) {
-            Button {
-                if open { shownPrompts.remove(task.number) } else { shownPrompts.insert(task.number) }
-            } label: {
-                HStack(spacing: Theme.Space.x4) {
-                    DesignIcon(glyph: .chevronRight, size: Theme.Size.promptChevron).rotationEffect(.degrees(open ? 90 : 0))
-                    Text(open ? "Hide prompt" : failed ? "Show fix prompt" : "Show prompt").textStyle(Theme.Text.callout)
-                }
-                .foregroundStyle(Theme.Colors.link)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityValue(open ? "Expanded" : "Collapsed")
-            if open {
-                Text(prompt(task, failed: failed))
-                    .textStyle(Theme.Text.codePrompt)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, Theme.Space.x10)
-                    .padding(.horizontal, Theme.Space.x12)
-                    .background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.row))
-            }
-        }
-    }
-
-    private func prompt(_ task: SpecTask, failed: Bool) -> String {
-        let slug = spec.folder.lastPathComponent
-        if failed, case .failed(let output) = session.status(of: task) { return task.fixPrompt(slug: slug, of: tasks.count, output: output) }
-        return task.buildPrompt(slug: slug, of: tasks.count)
-    }
-
-    private func copy(_ task: SpecTask) {
-        session.copyPrompt(of: task)
-        copied = task.number
-    }
-
-    private func check(_ task: SpecTask) {
-        copied = nil
-        Task { await session.check(task) }
     }
 
     private func word(_ status: TaskStatus) -> String {
@@ -1264,7 +1152,7 @@ struct BuildView: View {
                 }
                 VStack(alignment: .leading, spacing: Theme.Space.x6) {
                     Text("Tasks run one at a time").textStyle(Theme.Text.calloutBold)
-                    Text("A task opens when the step before it is done and no other task is running. Tasks in one step change different folders, so you can also run them together, each in its own terminal.")
+                    Text("A task opens when the step before it is done and no other task is running.")
                         .textStyle(Theme.Text.captionLoose)
                         .foregroundStyle(Theme.Colors.secondaryLabel)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1347,7 +1235,7 @@ struct BuildView: View {
     private static let how = [
         "Run builds a task with your Claude Code, here, on the spec’s own branch. You see what it does as it goes.",
         "It may change only the task’s folders, run its check and commit. When it’s done, Mel runs the check on your Mac.",
-        "Passed and committed: the task is Done, its report says what works now and what was decided, and the next ones open. Prefer your terminal? Copy prompt instead, then press Check it.",
+        "Passed and committed: the task is Done, its report says what works now and what was decided, and the next ones open.",
     ]
 
     /// What Start Building did, as Settings › Specs says, and the token total.

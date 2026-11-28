@@ -65,7 +65,7 @@ import MelSystem
     /// A build run's ask on a banner with Allow Once and Deny (OQ #40), and taking it off once answered in Mel.
     @ObservationIgnored var notifyAsk: (_ title: String, _ body: String, _ spec: Spec.ID, _ ask: String) -> Void = { Notifier.ask(title: $0, body: $1, spec: $2.uuidString, ask: $3) }
     @ObservationIgnored var withdrawAsk: (_ ask: String) -> Void = { Notifier.withdraw(ask: $0) }
-    /// V2-3 Check it: a task's verify command in the project folder. Tests replace it.
+    /// A task's verify command in the project folder, after its run. Tests replace it.
     @ObservationIgnored var runCheck: @Sendable (_ command: String, _ folder: URL) async -> Check.Result = { await Check.run($0, in: $1) }
     @ObservationIgnored private var askedForNotifications = false
     /// Found by `scanGitHub`; tests set a fake script.
