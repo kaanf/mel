@@ -12,8 +12,9 @@ Her adım için geçerli:
 | Adım | Durum |
 | --- | --- |
 | R1 · ROADMAP › Status'u ayıklamak | Kabul edildi |
-| R2 · `spec` kendini kaydetsin | Konuşuluyor |
-| R3–R10 | Konuşulmadı |
+| R2 · `spec` kendini kaydetsin | Kabul edildi |
+| R3 · `Git` ve `GitHubCLI` arka planda | Konuşuluyor |
+| R4–R10 | Konuşulmadı |
 
 ## R1 · ROADMAP › Status'u ayıklamak
 
@@ -63,3 +64,30 @@ Sadece üç başlık:
 - Eski Status'taki her paragrafın nereye gittiği belli; hiçbiri kaybolmadı.
 - `CLAUDE.md`'deki yeni kural yerinde.
 - Kodda değişiklik yok.
+
+## R2 · `spec` kendini kaydetsin
+
+### Sorun
+
+`SpecSession` `spec`'i her değiştirdiğinde arkasından elle `persist()` çağırıyor (60 yer). `persist()` iki iş yapar: `app?.update(spec)` ile kenar çubuğuna yeni hali verir ve `store.saveState(spec)` ile `.mel/state.json`'a yazar. Bir çağrı unutulursa hata çıkmaz: kenar çubuğu eski durumu gösterir, uygulama kapanınca değişiklik kaybolur.
+
+### Yapılacak
+
+- `spec` değişince bu iki iş kendiliğinden yapılır: `private(set) var spec: Spec { didSet { persist() } }`.
+- 60 elle `persist()` çağrısı silinir.
+- `persist()` bugünkü gibi `io` zincirinden geçer; durum dosyası, spec dosyalarının yazılmasından sonra kaydedilmeye devam eder.
+
+### Kontrol edildi
+
+- `SpecStore.saveState` kısa aralıktaki çağrıları zaten tek yazmaya birleştiriyor (debounce). Otomatik kayıt diske fazla yazma getirmez.
+- `didSet` `init` içinde çalışmaz; açılışta gereksiz kayıt olmaz. `preview` oturumlarında `store` nil, kayıt zaten yapılmaz.
+
+### Geliştirirken bak
+
+- `spec`'in bilerek kaydedilmeden değiştirildiği bir yer varsa kullanıcıya sor. Bu planı yazarken görülmedi.
+
+### Bitti sayılır
+
+- `SpecSession`'da elle `persist()` çağrısı kalmadı.
+- `BoardSessionTests` ve `EndToEndTests` yeşil.
+- Kullanıcı için davranış değişmedi.
