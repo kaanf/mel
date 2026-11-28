@@ -24,7 +24,10 @@ import MelSystem
     private var summaries: [DocKind: DocSummary] = [:]
     private(set) var liveText: String
     private(set) var activity: [ActivityLine]
-    private(set) var lastError: String?
+    /// Where an error shows: the card or panel of the work it came from (R7).
+    enum Place: Hashable { case plan, tell, task(Int), push, merge, send, projectSpec }
+    /// One error per place; a job starting again clears only its own place.
+    private(set) var problems: [Place: String] = [:]
     private(set) var conflict: DocKind?
     /// Board: the last change's result line, until dismissed or undone.
     private(set) var lastChange: ChangeResult?
@@ -63,6 +66,15 @@ import MelSystem
     var rewriting: DocKind? { if case .rewriting(let kind) = work { kind } else { nil } }
     var isResolving: Bool { work == .resolving }
     var isMerging: Bool { work == .merging }
+    /// The place of what Mel is doing now, for errors that belong to no card: idle is the plan.
+    private var place: Place {
+        switch work {
+        case .idle, .intake, .drafting, .checkingPlan, .changing(request: nil, _): .plan
+        case .changing, .rewriting: .tell
+        case .building(let task): .task(task)
+        case .resolving, .merging: .merge
+        }
+    }
     /// V2-20: Run refused because these files have changes that aren't committed.
     private(set) var blockedRun: BlockedRun?
     struct BlockedRun: Hashable { var task: Int; var files: [String] }
@@ -79,8 +91,6 @@ import MelSystem
     private(set) var snapshots: [DocKind: String] = [:]
     /// DECISIONS.md, newest first.
     private(set) var decisions: [Decision] = []
-    /// GH-4: why the last push or pull request failed, with Push again; nil when it went through.
-    private(set) var pushError: String?
     /// GH-4: the pull request on GitHub now (checks, merged), read when Build shows it.
     private(set) var pullStatus: PullRequestStatus?
     /// Run the rest is going: the open tasks one after another (V2-17).
@@ -143,14 +153,13 @@ import MelSystem
         }
     }
 
-    private init(spec: Spec, documents: [DocKind: String], liveText: String, activity: [ActivityLine], lastError: String?, conflict: DocKind?, snapshots: [DocKind: String], decisions: [Decision]) {
+    private init(spec: Spec, documents: [DocKind: String], liveText: String, activity: [ActivityLine], conflict: DocKind?, snapshots: [DocKind: String], decisions: [Decision]) {
         self.snapshots = snapshots
         self.decisions = decisions
         self.spec = spec
         self.documents = documents
         self.liveText = liveText
         self.activity = activity
-        self.lastError = lastError
         self.conflict = conflict
         self.store = nil
         reparse(from: [:])
@@ -194,7 +203,7 @@ import MelSystem
     /// One run returns every intake question at once. With none to ask, the board starts writing.
     func start() async {
         guard spec.stage == .discovery, !spec.questions.contains(where: { $0.round == .intake }) else { return }
-        lastError = nil
+        problems[.plan] = nil
         guard work == .idle else { return }
         let prompt = await intakePrompt()
         let end = await doing(.intake) { await quickRun(prompt, step: .questions, effort: .low, tools: true) }
@@ -202,7 +211,7 @@ import MelSystem
         switch end {
         case .done(let reply):
             guard let intake = try? Intake.decode(reply, size: spec.size) else {
-                lastError = "Claude Code's reply couldn't be read."
+                problems[.plan] = "Claude Code's reply couldn't be read."
                 return
             }
             if let name = intake.name, spec.name == Spec.untitledName { await rename(to: name) }
@@ -212,7 +221,7 @@ import MelSystem
         case .stopped(.user), .refused:
             break
         case .stopped(let reason):
-            lastError = Self.message(reason)
+            problems[.plan] = Self.message(reason)
             app?.notify("\(spec.name) stopped", Self.message(reason), nil)
         }
     }
@@ -336,14 +345,14 @@ import MelSystem
                           spent: @escaping (Int) -> Void = { _ in }, request: (AppState) -> AgentRequest) async -> RunEnd {
         guard let app else { return .refused }
         guard !app.isAgentBusy else {
-            lastError = "Another spec is running. Wait for it to finish or stop it."
+            problems[place] = "Another spec is running. Wait for it to finish or stop it."
             return .refused
         }
         guard let runner = app.agentRunner() else {
-            lastError = "Claude Code isn't ready. Check Settings."
+            problems[place] = "Claude Code isn't ready. Check Settings."
             return .refused
         }
-        lastError = nil
+        problems[place] = nil
         app.requestNotificationsOnce()
         let request = request(app)
         app.runningSpecID = spec.id
@@ -422,8 +431,9 @@ import MelSystem
         case .task: if let task = runningTask { taskAllowed[task, default: []].formUnion(ask.rules) }
         case .project:
             projectAllowed += ask.rules.filter { !projectAllowed.contains($0) }
+            let place = place
             Task {
-                do { try await app?.allow(ask.rules, in: projectFolder) } catch { lastError = "Couldn’t save the allowed command: \(error.localizedDescription)" }
+                do { try await app?.allow(ask.rules, in: projectFolder) } catch { problems[place] = "Couldn’t save the allowed command: \(error.localizedDescription)" }
             }
         case .once, nil: break
         }
@@ -524,7 +534,7 @@ import MelSystem
     func skipIntake() async {
         guard spec.stage == .discovery else { return }
         await stop()
-        lastError = nil
+        problems[.plan] = nil
         await beginBoard()
     }
 
@@ -763,7 +773,7 @@ import MelSystem
             if reason != .user { app?.notify("\(spec.name) stopped", Self.message(reason), nil) }
             return false
         case .unreadable:
-            lastError = "Claude Code's reply couldn't be read."
+            problems[.plan] = "Claude Code's reply couldn't be read."
             spec.halt(.crashed("Claude Code's reply couldn't be read."), during: .change)
             return false
         }
@@ -777,7 +787,7 @@ import MelSystem
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard spec.stage != .discovery, work == .idle, !text.isEmpty, !spec.written.isEmpty, spec.halted == nil, spec.unplacedChange == nil else { return false }
         let request = task.map { "Found while building task \($0.number) (\($0.title)): " + text } ?? text
-        lastError = nil
+        problems[.tell] = nil
         tellFound = []
         tellReply = ""
         let end = await doing(.changing(request: text, task: task?.number)) {
@@ -796,10 +806,10 @@ import MelSystem
         case .unplaced:
             return true   // V2-7 takes over; Cancel hands the request back
         case .stopped(let reason):
-            if reason != .user { lastError = Self.message(reason) }
+            if reason != .user { problems[.tell] = Self.message(reason) }
             return false
         case .unreadable:
-            lastError = "Claude Code's reply couldn't be read."
+            problems[.tell] = "Claude Code's reply couldn't be read."
             return false
         case .refused:
             return false
@@ -866,7 +876,7 @@ import MelSystem
         guard case .done(let result) = end else {
             // Nothing changes on a stop: the file goes back and the offer stays.
             write(before, for: kind)
-            if case .stopped(let reason) = end, reason != .user { lastError = Self.message(reason) }
+            if case .stopped(let reason) = end, reason != .user { problems[.tell] = Self.message(reason) }
             return
         }
         var texts = [kind: DraftText.file(fromReply: reply.isEmpty ? result : reply, kind: kind)]
@@ -924,7 +934,7 @@ import MelSystem
             spec.unplacedChange = nil
             documents[.requirements] = before
             write(before, for: .requirements)
-            lastError = "Mel couldn't remove what was built on “\(removal.title)”. Nothing was changed."
+            problems[.plan] = "Mel couldn't remove what was built on “\(removal.title)”. Nothing was changed."
             return
         }
         saveSnapshot(.requirements)
@@ -947,9 +957,9 @@ import MelSystem
             spec.removedStories?.removeAll { $0.id == id }
             lastChange?.decision = addDecision(title: "Restored: \(removed.title)", reason: "", source: "You")
         case .stopped(let reason):
-            if reason != .user { lastError = Self.message(reason) }
+            if reason != .user { problems[.plan] = Self.message(reason) }
         case .unreadable:
-            lastError = "Claude Code's reply couldn't be read."
+            problems[.plan] = "Claude Code's reply couldn't be read."
         case .refused:
             break
         }
@@ -969,9 +979,9 @@ import MelSystem
         case .applied:
             await keepEdit(why: why)
         case .stopped(let reason):
-            if reason != .user { lastError = Self.message(reason) }
+            if reason != .user { problems[.plan] = Self.message(reason) }
         case .unreadable:
-            lastError = "Claude Code's reply couldn't be read."
+            problems[.plan] = "Claude Code's reply couldn't be read."
         case .unplaced, .refused:
             break   // an unplaced Update shows V2-7; the banner stays for Keep or Undo
         }
@@ -1022,7 +1032,7 @@ import MelSystem
             guard spec.halted == halt else { return }
         }
         spec.resume()
-        lastError = nil
+        problems[.plan] = nil
         await runBoard()
     }
 
@@ -1055,7 +1065,7 @@ import MelSystem
     private func check() async -> Bool {
         let earlier = spec.analysis?.issues.filter { $0.kind == .contradiction && $0.answer == nil }.map { "- \($0.id) (\($0.location)): \($0.text)" } ?? []
         spec.begin(.check)
-        lastError = nil
+        problems[.plan] = nil
         let values = ["name": spec.name, "approved": text(of: spec.written), "kinds": spec.size.kindsText,
                       "earlier": earlier.isEmpty ? "(none: this is the first check)" : earlier.joined(separator: "\n")]
         switch await quickRun(Prompt.analyze.build(values, language: spec.language), step: .checks, effort: .medium, tools: false) {
@@ -1066,7 +1076,7 @@ import MelSystem
                 spec.checked(result)
             } else {
                 spec.checkFailed()
-                lastError = "Claude Code's reply couldn't be read."
+                problems[.plan] = "Claude Code's reply couldn't be read."
             }
             return true
         case .stopped(let reason):
@@ -1082,12 +1092,12 @@ import MelSystem
     /// "Start Building": writes the task prompts and, as Settings › Specs says, AGENTS.md and the commit.
     func startBuilding(commitToGit: Bool, writeAgentsFile: Bool) async throws {
         guard spec.isReady else { return }
-        lastError = nil
+        problems[.plan] = nil
         do {
             try await finish(commitToGit: commitToGit, writeAgentsFile: writeAgentsFile)
         } catch {
             // Shown in the inbox; without it a failed spec commit looks like nothing happened.
-            lastError = "Couldn't start building: \(error.localizedDescription)"
+            problems[.plan] = "Couldn't start building: \(error.localizedDescription)"
             throw error
         }
         spec.startBuilding()
@@ -1173,9 +1183,9 @@ import MelSystem
         guard gitHubRepo != nil, let cli = app?.gitHubCLI, let base = Git.branch(at: projectFolder), base != branch else { return }
         do {
             try await cli.push(branch: base, in: projectFolder)
-            pushError = nil
+            problems[.push] = nil
         } catch {
-            pushError = "Couldn’t push \(base) to GitHub: \(error.localizedDescription)"
+            problems[.push] = "Couldn’t push \(base) to GitHub: \(error.localizedDescription)"
         }
     }
 
@@ -1187,10 +1197,10 @@ import MelSystem
         do {
             try await cli.push(branch: branch, in: projectFolder)
         } catch {
-            pushError = "Couldn’t push to GitHub: \(error.localizedDescription)"
+            problems[.push] = "Couldn’t push to GitHub: \(error.localizedDescription)"
             return
         }
-        pushError = nil
+        problems[.push] = nil
         spec.pushedDone()
         guard spec.build == .done, spec.pullRequest == nil else { return await refreshPullRequest() }
         let closes = tasks.filter { spec.runs?[$0.number]?.state == .done }.compactMap { spec.issues?[$0.number] }
@@ -1199,7 +1209,7 @@ import MelSystem
             let output = try await cli.createPullRequest(branch: branch, title: title, body: body, in: projectFolder)
             spec.pullRequest = PullRequest(created: output)
         } catch {
-            pushError = "Pushed, but the pull request couldn’t be opened: \(error.localizedDescription)"
+            problems[.push] = "Pushed, but the pull request couldn’t be opened: \(error.localizedDescription)"
             return
         }
         await refreshPullRequest()
@@ -1222,9 +1232,9 @@ import MelSystem
         defer { work = .idle }
         do {
             try await cli.merge(pull.number, auto: auto, in: projectFolder)
-            pushError = nil
+            problems[.push] = nil
         } catch {
-            pushError = "GitHub didn’t merge #\(pull.number): \(error.localizedDescription)"
+            problems[.push] = "GitHub didn’t merge #\(pull.number): \(error.localizedDescription)"
             return
         }
         if auto {
@@ -1263,8 +1273,9 @@ import MelSystem
     /// report goes on the card, its decisions into DECISIONS.md, and Mel runs the check.
     func run(_ task: SpecTask, answer: String? = nil) async {
         guard work == .idle, let app, !app.isAgentBusy else { return }
+        problems[.task(task.number)] = nil
         guard await Git.isRepository(projectFolder) else {
-            lastError = "Run needs a git repository in \(projectFolder.lastPathComponent). Copy prompt still works."
+            problems[.task(task.number)] = "Run needs a git repository in \(projectFolder.lastPathComponent). Copy prompt still works."
             return
         }
         let status = status(of: task)
@@ -1283,7 +1294,7 @@ import MelSystem
             try await Git.switchTo(branch: branch, in: projectFolder)
             if spec.base == nil, let current, current != branch { spec.base = current }
         } catch {
-            lastError = "Couldn’t switch to \(branch): \(error.localizedDescription)"
+            problems[.task(task.number)] = "Couldn’t switch to \(branch): \(error.localizedDescription)"
             return
         }
         if resume == nil {
@@ -1307,7 +1318,7 @@ import MelSystem
                 try await ProjectStore.write(task.verify + "\n", to: projectFolder.appending(path: script))
                 commands = ["sh \(script)"]
             } catch {
-                lastError = "Couldn’t write the task’s check: \(error.localizedDescription)"
+                problems[.task(task.number)] = "Couldn’t write the task’s check: \(error.localizedDescription)"
             }
         }
         projectAllowed = await ProjectStore.readAllowed(project: projectFolder)
@@ -1329,7 +1340,7 @@ import MelSystem
             if task.verify.isEmpty { await markDone(task) } else { await check(task) }
         case .stopped(let reason):
             spec.stopped(task.number)
-            if reason != .user { lastError = Self.message(reason) }
+            if reason != .user { problems[.task(task.number)] = Self.message(reason) }
         case .refused:
             spec.reopen(task.number)
         }
@@ -1384,7 +1395,7 @@ import MelSystem
             await app?.readProjectSpecAreas(of: Project(folder: folder))
             if await Git.isRepository(folder) { try await Git.commit(paths: ["specs/current"], message: "docs: update how the app works today (\(slug))", in: folder) }
         } catch {
-            lastError = "Couldn’t update the project spec: \(error.localizedDescription)"
+            problems[.projectSpec] = "Couldn’t update the project spec: \(error.localizedDescription)"
             return
         }
         projectSpecBefore = before
@@ -1402,7 +1413,7 @@ import MelSystem
             await app?.readProjectSpecAreas(of: Project(folder: folder))
             if await Git.isRepository(folder) { try await Git.commit(paths: ["specs/current"], message: "docs: undo the project spec update (\(slug))", in: folder) }
         } catch {
-            lastError = error.localizedDescription
+            problems[.projectSpec] = error.localizedDescription
             return
         }
         projectSpecBefore = nil
@@ -1436,7 +1447,7 @@ import MelSystem
         let (folder, label) = (projectFolder, IssueDraft.label(slug: slug))
         isSending = true
         defer { isSending = false }
-        lastError = nil
+        problems[.send] = nil
         sendResult = nil
         var created: [String] = []
         do {
@@ -1458,7 +1469,7 @@ import MelSystem
                 }
             }
         } catch {
-            lastError = "Sent \(created.count) of \(drafts.count): \(error.localizedDescription)"
+            problems[.send] = "Sent \(created.count) of \(drafts.count): \(error.localizedDescription)"
         }
         guard !created.isEmpty else { return }
         let place = target == .github ? "GitHub" : "Linear"
@@ -1482,11 +1493,11 @@ import MelSystem
         let (folder, base) = (projectFolder, baseBranch)
         work = .merging
         defer { work = .idle }
-        lastError = nil
+        problems[.merge] = nil
         do {
             let dirty = await Git.uncommitted(in: folder, excluding: melPaths) ?? []
             guard dirty.isEmpty else {
-                lastError = "Commit or put aside your changes first: \(dirty.prefix(3).joined(separator: ", "))\(dirty.count > 3 ? "…" : ""). Nothing was merged."
+                problems[.merge] = "Commit or put aside your changes first: \(dirty.prefix(3).joined(separator: ", "))\(dirty.count > 3 ? "…" : ""). Nothing was merged."
                 return
             }
             let files = try await Git.conflicts(merging: branch, into: base, in: folder)
@@ -1497,7 +1508,7 @@ import MelSystem
             mergeConflict = nil
             try await Git.merge(branch, into: base, in: folder)
         } catch {
-            lastError = "Couldn’t merge into \(base): \(error.localizedDescription)"
+            problems[.merge] = "Couldn’t merge into \(base): \(error.localizedDescription)"
             return
         }
         spec.mergedInto = base
@@ -1514,7 +1525,7 @@ import MelSystem
         do {
             try await Git.startMerge(of: base, on: branch, in: folder)
         } catch {
-            lastError = "Couldn’t start the merge: \(error.localizedDescription)"
+            problems[.merge] = "Couldn’t start the merge: \(error.localizedDescription)"
             return
         }
         let access = BuildAccess(folders: conflict.files, commands: [])
@@ -1534,14 +1545,14 @@ import MelSystem
             return
         }
         try? await Git.abortMerge(in: folder)
-        if case .stopped(let reason) = end, reason != .user { lastError = Self.message(reason) }
-        else if case .done = end { lastError = "Claude Code didn’t finish the merge. Nothing was merged; \(base) and \(branch) are as they were." }
+        if case .stopped(let reason) = end, reason != .user { problems[.merge] = Self.message(reason) }
+        else if case .done = end { problems[.merge] = "Claude Code didn’t finish the merge. Nothing was merged; \(base) and \(branch) are as they were." }
     }
 
     /// "Open in Terminal": the merge started on the spec branch, for the user to resolve and commit;
     /// Merge into main afterwards finds no conflict.
     func openMergeInTerminal() {
-        do { try SystemActions.openInTerminal(command: "git checkout \(branch) && git merge \(baseBranch)", in: projectFolder) } catch { lastError = error.localizedDescription }
+        do { try SystemActions.openInTerminal(command: "git checkout \(branch) && git merge \(baseBranch)", in: projectFolder) } catch { problems[.merge] = error.localizedDescription }
     }
 
     /// V2-18: the user's answer goes into DECISIONS.md, then the task goes on where it stopped.
@@ -1558,7 +1569,7 @@ import MelSystem
             if commit { try await Git.commitAll(message: "chore: my changes before Mel’s task \(task.number)", excluding: melPaths, in: projectFolder) }
             else { try await Git.stash(message: "Mel: before task \(task.number)", excluding: melPaths, in: projectFolder) }
         } catch {
-            lastError = error.localizedDescription
+            problems[.task(task.number)] = error.localizedDescription
             return
         }
         blockedRun = nil
@@ -1572,7 +1583,7 @@ import MelSystem
         do {
             try await Git.stash(message: "Mel: undone task \(task.number)", excluding: melPaths, in: projectFolder)
         } catch {
-            lastError = error.localizedDescription
+            problems[.task(task.number)] = error.localizedDescription
             return
         }
         spec.reopen(task.number)
@@ -1580,7 +1591,7 @@ import MelSystem
 
     /// "Open Terminal here": Claude Code in the project, ready for a pasted prompt.
     func openTerminal() {
-        do { try SystemActions.openInTerminal(command: "claude", in: projectFolder) } catch { lastError = error.localizedDescription }
+        do { try SystemActions.openInTerminal(command: "claude", in: projectFolder) } catch { problems[place] = error.localizedDescription }
     }
 
     // MARK: - Attachments
@@ -1715,10 +1726,10 @@ import MelSystem
 
     private func saveDecisions() {
         guard let store else { return }
-        let decisions = decisions
+        let (decisions, place) = (decisions, place)
         io = Task { [io] in
             await io?.value
-            do { try await store.writeDecisions(decisions) } catch { lastError = error.localizedDescription }
+            do { try await store.writeDecisions(decisions) } catch { problems[place] = error.localizedDescription }
         }
     }
 
@@ -1747,9 +1758,10 @@ import MelSystem
         let text = documents[kind] ?? ""
         snapshots[kind] = text
         guard let store else { return }
+        let place = place
         io = Task { [io] in
             await io?.value
-            do { try await store.saveSnapshot(text, for: kind) } catch { lastError = error.localizedDescription }
+            do { try await store.saveSnapshot(text, for: kind) } catch { problems[place] = error.localizedDescription }
         }
     }
 
@@ -1757,9 +1769,10 @@ import MelSystem
         guard let store else { return }
         saved[kind] = text
         watcher?.noteWritten(text, for: kind)
+        let place = place
         io = Task { [io] in
             await io?.value
-            do { try await store.write(text, for: kind) } catch { lastError = error.localizedDescription }
+            do { try await store.write(text, for: kind) } catch { problems[place] = error.localizedDescription }
         }
     }
 
@@ -1779,13 +1792,13 @@ import MelSystem
         try? await store?.flushState()
     }
 
-    static func preview(_ spec: Spec, documents: [DocKind: String] = [:], liveText: String = "", activity: [ActivityLine] = [], work: Work = .idle, lastError: String? = nil, conflict: DocKind? = nil, snapshots: [DocKind: String] = [:], decisions: [Decision] = [], lastChange: ChangeResult? = nil, blockedRun: BlockedRun? = nil, pullStatus: PullRequestStatus? = nil, pushError: String? = nil, mergeConflict: MergeConflict? = nil, resolveReport: BuildReport? = nil, tellFound: [DocKind] = [], tellDraft: String = "", asks: [PermissionAsk] = []) -> SpecSession {
-        let session = SpecSession(spec: spec, documents: documents, liveText: liveText, activity: activity, lastError: lastError, conflict: conflict, snapshots: snapshots, decisions: decisions)
+    static func preview(_ spec: Spec, documents: [DocKind: String] = [:], liveText: String = "", activity: [ActivityLine] = [], work: Work = .idle, conflict: DocKind? = nil, snapshots: [DocKind: String] = [:], decisions: [Decision] = [], lastChange: ChangeResult? = nil, blockedRun: BlockedRun? = nil, pullStatus: PullRequestStatus? = nil, mergeConflict: MergeConflict? = nil, resolveReport: BuildReport? = nil, tellFound: [DocKind] = [], tellDraft: String = "", asks: [PermissionAsk] = [], problems: [Place: String] = [:]) -> SpecSession {
+        let session = SpecSession(spec: spec, documents: documents, liveText: liveText, activity: activity, conflict: conflict, snapshots: snapshots, decisions: decisions)
         session.work = work
         session.lastChange = lastChange
         session.blockedRun = blockedRun
         session.pullStatus = pullStatus
-        session.pushError = pushError
+        session.problems = problems
         session.mergeConflict = mergeConflict
         session.resolveReport = resolveReport
         session.tellFound = tellFound

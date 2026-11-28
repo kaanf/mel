@@ -60,7 +60,7 @@ final class RealRunTests {
         while !session.spec.isReady, guardCount < 20 {
             guardCount += 1
             if session.spec.halted != nil || session.spec.unplacedChange != nil {
-                note("board stopped: \(session.spec.halted.map { "\($0.reason)" } ?? "unplaced change") · \(session.lastError ?? "")")
+                note("board stopped: \(session.spec.halted.map { "\($0.reason)" } ?? "unplaced change") · \(session.problemText ?? "")")
                 break
             }
             if let card = session.spec.openCards.first {
@@ -95,7 +95,7 @@ final class RealRunTests {
         for _ in 0..<8 {
             let start = Date.now
             await session.runRest()
-            note("run the rest: \(Int(Date.now.timeIntervalSince(start)))s · \(session.lastError ?? "no error")")
+            note("run the rest: \(Int(Date.now.timeIntervalSince(start)))s · \(session.problemText ?? "no error")")
             guard let (task, question) = session.tasks.lazy.compactMap({ task -> (SpecTask, BuildQuestion)? in
                 if case .asking(let question) = session.status(of: task) { (task, question) } else { nil }
             }).first else { break }
@@ -117,7 +117,7 @@ final class RealRunTests {
         await session.refreshProjectSpecChanges()
         note("project spec changes: \(session.projectSpecChanges.map { "\($0.kind) \($0.id) \($0.file)" })")
         await session.updateProjectSpec()
-        note("project spec updated: \(session.spec.projectSpec.map { "\($0)" } ?? "-") · \(session.lastError ?? "no error")")
+        note("project spec updated: \(session.spec.projectSpec.map { "\($0)" } ?? "-") · \(session.problemText ?? "no error")")
         // Merge into main after main moved: the same script added there differently, so it conflicts.
         if session.spec.build == .done, let script = session.tasks.flatMap(\.changes).first(where: { $0.hasPrefix("bin") }) {
             try git(folder, ["checkout", "--quiet", "main"])
@@ -129,15 +129,15 @@ final class RealRunTests {
             try git(folder, ["commit", "--quiet", "-m", "chore: usage placeholder on main"])
             try git(folder, ["checkout", "--quiet", session.branch])
             await session.mergeIntoMain()
-            note("merge: conflict \(session.mergeConflict?.files ?? []) · about \(session.mergeConflict.map { TokenStep.text($0.tokens) } ?? "-") tokens · \(session.lastError ?? "no error")")
+            note("merge: conflict \(session.mergeConflict?.files ?? []) · about \(session.mergeConflict.map { TokenStep.text($0.tokens) } ?? "-") tokens · \(session.problemText ?? "no error")")
             if session.mergeConflict != nil {
                 let before = session.spec.tokens?[.build] ?? 0
                 let start = Date.now
                 await session.resolveConflict()
-                note("resolve: \(Int(Date.now.timeIntervalSince(start)))s · \(TokenStep.text((session.spec.tokens?[.build] ?? 0) - before)) tokens · \(session.lastError ?? "no error") · works \(session.resolveReport?.works ?? []) · refused \(session.resolveReport?.refused ?? [])")
+                note("resolve: \(Int(Date.now.timeIntervalSince(start)))s · \(TokenStep.text((session.spec.tokens?[.build] ?? 0) - before)) tokens · \(session.problemText ?? "no error") · works \(session.resolveReport?.works ?? []) · refused \(session.resolveReport?.refused ?? [])")
                 await session.mergeIntoMain()
             }
-            note("merged into: \(session.spec.mergedInto ?? "-") · \(session.lastError ?? "no error")")
+            note("merged into: \(session.spec.mergedInto ?? "-") · \(session.problemText ?? "no error")")
             if let check = session.tasks.last?.verify, !check.isEmpty {
                 let result = await app.runCheck(check, folder)
                 note("last task's check on main: \(result.passed ? "passed" : "failed\n" + result.output)")
@@ -154,7 +154,7 @@ final class RealRunTests {
     }
 
     private func expectNoError(_ session: SpecSession, _ step: String) throws {
-        if let error = session.lastError { note("\(step) error: \(error)") }
+        if let error = session.problemText { note("\(step) error: \(error)") }
     }
 
     private func output(_ repo: URL, _ arguments: [String]) -> String {
@@ -180,4 +180,9 @@ final class RealRunTests {
         try process.run()
         process.waitUntilExit()
     }
+}
+
+private extension SpecSession {
+    /// Every error the session shows, for the run's notes.
+    var problemText: String? { problems.isEmpty ? nil : problems.map { "\($0.key): \($0.value)" }.sorted().joined(separator: "; ") }
 }

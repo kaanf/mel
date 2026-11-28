@@ -6,6 +6,9 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+### Changed
+- **Errors show where they happened.** A task's error appears on that task's card, a Tell Mel error in the Tell Mel panel, a merge error on the merge card and a project spec error on its card, instead of at the bottom of Build. One error no longer replaces another.
+
 ## [0.14] · 2026-11-28
 
 ### Added

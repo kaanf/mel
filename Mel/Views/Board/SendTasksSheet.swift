@@ -55,7 +55,7 @@ struct SendTasksSheet: View {
                                 .textStyle(Theme.Text.calloutLoose).fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    if let error = session.lastError {
+                    if let error = session.problems[.send] {
                         Text(error).textStyle(Theme.Text.calloutLoose).foregroundStyle(Theme.Colors.cautionText)
                     }
                 }

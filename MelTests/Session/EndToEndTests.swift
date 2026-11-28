@@ -321,7 +321,7 @@ final class EndToEndTests {
         try await session.startBuilding(commitToGit: true, writeAgentsFile: false)
         let pushed = { (branch: String) in FileManager.default.fileExists(atPath: remote.appending(path: "refs/heads/\(branch)").path) }
         #expect(pushed("main"))
-        #expect(session.pushError == nil)
+        #expect(session.problems[.push] == nil)
 
         // Prompts copied into a terminal: the user's branch, one commit per task, marked done.
         try git(repo, ["checkout", "--quiet", "-b", session.branch])
@@ -499,7 +499,7 @@ final class EndToEndTests {
         try await wait("the context run") { script.requests.count == 1 }
         let session = try app.createSpec(name: "Waitlist", idea: "Members join a waitlist.", size: .feature, project: project)
         await session.start()
-        #expect(session.lastError == nil)
+        #expect(session.problems.isEmpty)
         #expect(session.spec.questions.count == 2)
         try await wait("the context") { app.projects.first?.hasContext == true }
         #expect(app.readingContext.isEmpty)
@@ -513,14 +513,14 @@ final class EndToEndTests {
         let running = Task { await first.start() }
         try await wait("the first run") { first.isRunning && script.requests.count == 1 }
         await second.start()
-        #expect(second.lastError != nil)
+        #expect(second.problems[.plan] != nil)
         #expect(!second.isRunning)
         #expect(script.requests.count == 1)
 
         await first.stop()
         await running.value
         #expect(app.runningSpecID == nil)
-        #expect(first.lastError == nil)   // a user Stop isn't an error
+        #expect(first.problems.isEmpty)   // a user Stop isn't an error
     }
 
     @Test func unknownSessionOnResumeRedraftsTheFile() async throws {

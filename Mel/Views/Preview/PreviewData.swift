@@ -509,6 +509,11 @@ enum PreviewData {
         spec.runs?[2] = TaskRun(state: .stopped)
         return SpecSession.preview(spec, documents: boardDocuments)
     }()
+    /// R7: Run again on the stopped task 2 failed; the error shows on its card.
+    static let buildTaskErrorSession: SpecSession = {
+        SpecSession.preview(buildStoppedSession.spec, documents: boardDocuments,
+                            problems: [.task(2): "Couldn’t switch to mel/yoga-studio: Your local changes to androidApp/build.gradle.kts would be overwritten by checkout."])
+    }()
     /// Task 2's run in Mel ended with its report but no commit: the plan didn't fit.
     static let buildNoCommitSession: SpecSession = {
         var spec = buildReportSession.spec
@@ -570,7 +575,7 @@ enum PreviewData {
         spec.pullRequest = PullRequest(number: 14, url: URL(string: "https://github.com/kaanf/yoga-studio-booking/pull/14")!, merged: merged)
         let names = ["build", "test", "lint"]
         let status = PullRequestStatus(state: merged ? .merged : .open, checks: zip(names, checks).map { .init(name: $0, outcome: $1) })
-        return SpecSession.preview(spec, documents: boardDocuments, pullStatus: status, pushError: pushError)
+        return SpecSession.preview(spec, documents: boardDocuments, pullStatus: status, problems: pushError.map { [.push: $0] } ?? [:])
     }
     static let pullRequestChecking = pullRequestSession([.passed, .pending, .passed])
     static let pullRequestReady = pullRequestSession([.passed, .passed, .passed])

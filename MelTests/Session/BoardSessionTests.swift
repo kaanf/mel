@@ -349,7 +349,7 @@ final class BoardSessionTests {
         runner.add([[.done(result: "I changed it.")], [.failed(.timeout)]])
         let unreadable = await session.tell("Add reminders.")
         #expect(!unreadable)
-        #expect(session.lastError != nil)
+        #expect(session.problems[.tell] != nil)
         #expect(session.spec.halted == nil)
         let stopped = await session.tell("Add reminders.")
         #expect(!stopped)
@@ -396,13 +396,25 @@ final class BoardSessionTests {
         #expect(session.decisions.first?.title == "Restored: Gift cards")
     }
 
+    /// R7: an error shows where it came from, and one place's error doesn't clear another's.
+    @Test func errorsStayInTheirPlace() async throws {
+        let (session, runner) = try await readyFeature()
+        runner.add([[.failed(.timeout)]])
+        #expect(!(await session.tell("Add reminders.")))
+        let tellError = try #require(session.problems[.tell])
+        await session.run(session.tasks[0])   // the project isn't a git repository
+        #expect(session.problems[.task(1)]?.contains("git repository") == true)
+        #expect(session.problems[.tell] == tellError)
+        #expect(session.problems[.plan] == nil)
+    }
+
     @Test func failedRemovalPutsTheStoryBack() async throws {
         let (session, runner) = try await readyFeature()
         runner.add([change((.tasks, "no such task", ""))])
         await session.removeStory("2")
         #expect(session.documents[.requirements] == requirements)
         #expect(session.spec.unplacedChange == nil)
-        #expect(session.lastError?.contains("Gift cards") == true)
+        #expect(session.problems[.plan]?.contains("Gift cards") == true)
         #expect(try await onDisk(session, "REQUIREMENTS.md") == requirements)
     }
 
@@ -640,7 +652,7 @@ final class BoardSessionTests {
         await session.stop()
         await running.value
         #expect(session.status(of: store) == .stopped)
-        #expect(session.lastError == nil)
+        #expect(session.problems.isEmpty)
 
         runner.add([[.failed(.user)]])
         await session.run(store)
@@ -735,7 +747,7 @@ final class BoardSessionTests {
         runner.add([[.done(result: works)]])
         await session.resolveConflict()
         #expect(!Git.isMerging(in: repo))
-        #expect(session.lastError?.contains("didn’t finish") == true)
+        #expect(session.problems[.merge]?.contains("didn’t finish") == true)
         #expect(session.mergeConflict != nil)
 
         runner.onRun { _ in Self.commit(repo, "shared.txt", "main and task 2\n", "Merge main") }

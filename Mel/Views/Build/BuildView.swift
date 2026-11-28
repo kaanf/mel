@@ -52,16 +52,15 @@ struct BuildView: View {
                 VStack(alignment: .leading, spacing: Theme.Space.x14) {
                     progress
                     if let blocked = session.blockedRun { blockedBanner(blocked).transition(.drop) }
-                    if let error = session.pushError { pushBanner(error).transition(.drop) }
+                    if let error = session.problems[.push] { pushBanner(error).transition(.drop) }
                     if allDone, spec.projectSpec == nil, !session.projectSpecChanges.isEmpty { projectSpecCard.transition(.drop) }
                     if allDone, spec.projectSpec == .updated, session.projectSpecBefore != nil { projectSpecResult.transition(.drop) }
                     if allDone { builtBanner.transition(.drop) }
                     ForEach(Array(session.steps.enumerated()), id: \.offset) { index, step in
                         stepSection(step, index: index)
                     }
-                    if let error = session.lastError {
-                        Text(error).textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.cautionText)
-                    }
+                    // What belongs to no card on Build (a file Mel couldn't write while idle, Terminal).
+                    if let error = session.problems[.plan] { problem(error) }
                 }
                 .frame(maxWidth: Theme.Size.buildWidth, alignment: .leading)
                 .padding(EdgeInsets(top: Theme.Space.x4, leading: Theme.Space.x20, bottom: Theme.Space.x24, trailing: Theme.Space.x20))
@@ -105,7 +104,7 @@ struct BuildView: View {
         .animation(.board, value: session.runningTask)
         .animation(.board, value: spec.pullRequest)
         .animation(.board, value: session.pullStatus)
-        .animation(.board, value: session.pushError)
+        .animation(.board, value: session.problems)
         .animation(.board, value: session.mergeConflict)
         .animation(.board, value: spec.mergedInto)
         .animation(.board, value: spec.projectSpec)
@@ -373,6 +372,11 @@ struct BuildView: View {
     }
 
     /// A push or the pull request failed (offline, rejected); the tasks stay Done.
+    /// An error in the card or panel it belongs to.
+    private func problem(_ error: String) -> some View {
+        Text(error).textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.cautionText).fixedSize(horizontal: false, vertical: true)
+    }
+
     private func pushBanner(_ error: String) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.x8) {
             Text(error).textStyle(Theme.Text.calloutLoose).foregroundStyle(Theme.Colors.bannerTitle).fixedSize(horizontal: false, vertical: true)
@@ -399,6 +403,7 @@ struct BuildView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(files, id: \.self) { file in projectSpecFile(file, rows: changes.filter { $0.file == file }) }
+            if let error = session.problems[.projectSpec] { problem(error) }
             FlowLayout(spacing: Theme.Space.x10) {
                 Button("Update the project spec") { Task { await session.updateProjectSpec() } }
                     .buttonStyle(BoardPillStyle(kind: .accent, height: Theme.Size.panelButton, padding: Theme.Space.x16, text: Theme.Text.bodyBold))
@@ -472,14 +477,17 @@ struct BuildView: View {
         let changes = session.projectSpecChanges
         let added = changes.count { $0.kind == .added }, changed = changes.count { $0.kind != .added }
         let files = Set(changes.map(\.file)).count
-        return HStack(spacing: Theme.Space.x10) {
-            DoneMark(size: 18)
-            Text("Updated how the app works today: \(added) added, \(changed) changed in \(files) \(files == 1 ? "file" : "files").")
-                .textStyle(Theme.Text.callout)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Undo") { Task { await session.undoProjectSpecUpdate() } }
-                .buttonStyle(DesignLinkStyle())
-                .padding(.horizontal, Theme.Space.x4)
+        return VStack(alignment: .leading, spacing: Theme.Space.x8) {
+            HStack(spacing: Theme.Space.x10) {
+                DoneMark(size: 18)
+                Text("Updated how the app works today: \(added) added, \(changed) changed in \(files) \(files == 1 ? "file" : "files").")
+                    .textStyle(Theme.Text.callout)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button("Undo") { Task { await session.undoProjectSpecUpdate() } }
+                    .buttonStyle(DesignLinkStyle())
+                    .padding(.horizontal, Theme.Space.x4)
+            }
+            if let error = session.problems[.projectSpec] { problem(error) }
         }
         .padding(.vertical, Theme.Space.x10)
         .padding(.horizontal, Theme.Space.x12)
@@ -510,6 +518,7 @@ struct BuildView: View {
                     }
                 }
             }
+            if let error = session.problems[.merge] { problem(error) }
             HStack(spacing: Theme.Space.x8) {
                 if inMel, merged == nil {
                     Button("Merge into \(session.baseBranch)") { Task { await session.mergeIntoMain() } }
@@ -594,6 +603,7 @@ struct BuildView: View {
                         .frame(height: Theme.Size.button)
                 }
             }
+            if let error = session.problems[.merge] { problem(error) }
             Text("Claude Code’s fix comes with a report like a task’s, and you merge after it.")
                 .textStyle(Theme.Text.caption)
                 .foregroundStyle(Theme.Colors.secondaryLabel)
@@ -703,6 +713,7 @@ struct BuildView: View {
                 .background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.row))
             }
             actions(task, status: status, isChecking: isChecking)
+            if let error = session.problems[.task(task.number)] { problem(error) }
             if copied == task.number, !isChecking {
                 Text("Prompt copied. Paste it into Claude Code in \(repo).")
                     .textStyle(Theme.Text.captionLoose)
@@ -1471,6 +1482,11 @@ extension BuildStep {
 
 #Preview("Task stopped") {
     NavigationStack { BuildView(session: PreviewData.buildStoppedSession) }
+        .frame(width: 1036, height: 800)
+}
+
+#Preview("Task error on its card") {
+    NavigationStack { BuildView(session: PreviewData.buildTaskErrorSession) }
         .frame(width: 1036, height: 800)
 }
 

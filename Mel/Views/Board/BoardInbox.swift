@@ -103,7 +103,7 @@ struct BoardInbox: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, Theme.Space.x4)
-        } else if let error = session.lastError {
+        } else if let error = session.problems[.plan] {
             Text(error).textStyle(Theme.Text.calloutLoose).foregroundStyle(Theme.Colors.cautionText)
             HStack(spacing: Theme.Space.x8) {
                 Button("Try Again") { Task { await session.start() } }.buttonStyle(BoardPillStyle())
@@ -258,7 +258,7 @@ struct BoardInbox: View {
         }
         summary.padding(.top, Theme.Space.x4)
         // Start Building failed (the spec's commit, AGENTS.md).
-        if spec.isReady, !session.isRunning, let error = session.lastError {
+        if spec.isReady, !session.isRunning, let error = session.problems[.plan] {
             Text(error).textStyle(Theme.Text.calloutLoose).foregroundStyle(Theme.Colors.cautionText)
         }
     }

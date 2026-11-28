@@ -233,7 +233,7 @@ struct TellPanel: View {
                     if let task { chip(task).padding(EdgeInsets(top: 0, leading: Theme.Space.x20, bottom: Theme.Space.x10, trailing: Theme.Space.x20)) }
                     scopes.padding(EdgeInsets(top: 0, leading: Theme.Space.x20, bottom: Theme.Space.x12, trailing: Theme.Space.x20))
                     composer.padding(.horizontal, Theme.Space.x20)
-                    if let error = session.lastError {
+                    if let error = session.problems[.tell] {
                         Text(error + " Nothing was changed; your words are still here.")
                             .textStyle(Theme.Text.captionLoose)
                             .foregroundStyle(Theme.Colors.cautionText)

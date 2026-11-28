@@ -272,7 +272,7 @@ struct BoardView: View {
             Text(paused ? "Paused" + (halt?.file.map { " while writing \($0.fileName)" } ?? "") : "Claude Code stopped" + (halt?.file.map { " while writing \($0.fileName)" } ?? ""))
                 .textStyle(Theme.Text.bodyBold)
                 .foregroundStyle(Theme.Colors.bannerTitle)
-            Text((paused ? "Mel stopped where you left it." : session.lastError ?? session.haltText ?? "")
+            Text((paused ? "Mel stopped where you left it." : session.problems[.plan] ?? session.haltText ?? "")
                  + " Your answers and the \(finished) finished \(finished == 1 ? "file" : "files") are safe"
                  + (halt?.file.map { "; \($0.fileName) is saved as far as it got." } ?? "."))
                 .textStyle(Theme.Text.calloutLoose)
