@@ -62,6 +62,8 @@ Rule: `MelSpec` stays pure (no I/O, no SwiftUI) so the pipeline is unit-testable
 - The `Mel` scheme runs **all** tests (app + every MelKit test target), so the one `xcodebuild … test` command in CLAUDE.md stays the only command.
 - App targets use synchronized folders (`PBXFileSystemSynchronizedRootGroup`): adding a file never changes `project.pbxproj`. Don't add `.gitkeep` files (each needs a pbxproj exception, otherwise "Multiple commands produce .gitkeep"); a folder shows up with its first real file.
 - Bundle identifier `com.kaanf.mel`. Hardened Runtime on. **No App Sandbox.**
+- No `fixedSize(vertical:)` outside a ScrollView in the split view's columns: AppKit measures a column narrow for the window's minimum, so a long fixed-size text asks for thousands of points and the window grows past the screen. A min height on the root frame is not a fix: the columns pass their minimum to the window themselves, and the clash crashes the app with a layout loop. Every `-screen` fixture shrinks to 400 pt.
+- No window toolbar (`.windowStyle(.hiddenTitleBar)`): in full screen macOS draws the toolbar in a window of its own that SwiftUI can't style. The board and Build draw their own header rows (`Theme.Size.columnHeader`), which move the window.
 
 #### Isolation
 

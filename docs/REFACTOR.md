@@ -11,7 +11,7 @@ Her adım için geçerli:
 
 | Adım | Durum |
 | --- | --- |
-| R1 · ROADMAP › Status'u ayıklamak | Kabul edildi |
+| R1 · ROADMAP › Status'u ayıklamak | Yapıldı |
 | R2 · `spec` kendini kaydetsin | Kabul edildi |
 | R3 · `Git` ve `GitHubCLI` arka planda | Kabul edildi |
 | R4 · Kalan dosya işleri store'larda | Kabul edildi |

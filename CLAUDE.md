@@ -4,7 +4,16 @@ Guidance for coding agents working in this repo.
 
 ## Session start (every session, also after /clear)
 
-Read `docs/ROADMAP.md` › Status (where things stand) and `git log --oneline -15` before doing anything else. Keep the Status section current.
+Read `docs/ROADMAP.md` › Status (where things stand) and `git log --oneline -15` before doing anything else.
+
+Status rules:
+
+- Status is rewritten, never appended to. When work ends, its line is updated or deleted.
+- Only three headings: Latest release, On `main` not released, Open follow-ups. Anything that fits none of them doesn't go in Status.
+- Notable work gets a paragraph in `docs/HISTORY.md` (not read at session start); measurements go to `docs/research/MEASUREMENTS.md`.
+- A lasting lesson goes into the doc it belongs to, not a log.
+- A release empties "On `main`, not released" (it is in `CHANGELOG.md` by then).
+- Status stays under 30 lines. If it doesn't, something is in the wrong place.
 
 ## Project
 
@@ -42,6 +51,7 @@ Performance, speed and the least complexity that works come first. Prefer the si
 - Every change to a written file is a patch. A whole file is rewritten only from "Rewrite FILE".
 - Token budget: no agent run for what Swift can do (scope moves, coverage by ID, guesses).
 - All file writes are atomic.
+- Agents never touch `/Applications/Mel.app` or the `com.kaanf.mel` defaults (the Debug build is `com.kaanf.mel.debug`).
 - Agent CLI flags and output shapes are verified against fixtures in `MelKit/Tests/MelAgentTests/Fixtures/`; update fixtures when a CLI changes.
 
 ## Commits

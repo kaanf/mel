@@ -160,7 +160,7 @@ Mel reaches GitHub through the user's `gh` (found in `/opt/homebrew/bin`, `/usr/
 | Existing empty repo (GH-3) | `git remote add origin <url>`, then a push of the current branch |
 | Push (GH-4) | `git -c credential.helper= -c credential.helper='!<gh> auth git-credential' push --quiet --set-upstream origin <branch>`: the base branch at Start Building, the spec branch after each task done |
 | Pull request | `gh pr create --head mel/<slug> --title <spec> --body <reports>`; the URL it prints gives the number |
-| Checks | `gh pr view N --json state,statusCheckRollup` (check runs: `conclusion`; status contexts: `state`) |
+| Checks | `gh pr view N --json state,statusCheckRollup` (check runs: `conclusion`; status contexts: `state`). Not only the repo's own: apps on the account add checks too (seen: Devin Review) |
 | Merge | `gh pr merge N --squash --delete-branch [--auto]`; gh then checks out the default branch and pulls |
 
 ## Later: Codex
