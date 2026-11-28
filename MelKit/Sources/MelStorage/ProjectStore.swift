@@ -61,14 +61,17 @@ public enum ProjectStore {
     /// whose presence means the project was read).
     public static func allowedFile(project: URL) -> URL { project.appending(path: ".mel/allowed.txt") }
 
+    /// Only whole `Tool(…)` lines: 0.13 saved multi-line commands, whose lines aren't rules.
     public static func readAllowed(project: URL) -> [String] {
-        ((try? String(contentsOf: allowedFile(project: project), encoding: .utf8)) ?? "").split(whereSeparator: \.isNewline).map(String.init)
+        ((try? String(contentsOf: allowedFile(project: project), encoding: .utf8)) ?? "").split(whereSeparator: \.isNewline)
+            .filter { $0.wholeMatch(of: /[A-Z][A-Za-z]*\(.*\)/) != nil }.map(String.init)
     }
 
-    public static func addAllowed(_ rule: String, project: URL) throws {
+    public static func addAllowed(_ new: [String], project: URL) throws {
         let rules = readAllowed(project: project)
-        guard !rules.contains(rule) else { return }
-        try writeAllowed(rules + [rule], project: project)
+        let added = new.filter { !rules.contains($0) }
+        guard !added.isEmpty else { return }
+        try writeAllowed(rules + added, project: project)
     }
 
     public static func removeAllowed(_ rule: String, project: URL) throws {

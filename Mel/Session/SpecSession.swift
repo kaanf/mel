@@ -341,7 +341,7 @@ import MelSystem
     /// this task or project goes through; anything else waits for Allow or Deny on the Build aside or a banner.
     private func ask(_ ask: PermissionAsk, task: Int) async -> Bool {
         if ask.isProtected(root: projectFolder.resolvingSymlinksInPath().path(percentEncoded: false)) { return false }
-        if taskAllowed[task, default: []].contains(ask.rule) || ProjectStore.readAllowed(project: projectFolder).contains(ask.rule) { return true }
+        if ask.isAllowed(by: taskAllowed[task, default: []].union(ProjectStore.readAllowed(project: projectFolder))) { return true }
         asks.append(ask)
         app?.notifyAsk("Task \(task) \(ask.isCommand ? "wants to run a command" : "wants to change a file")", ask.detail, spec.id, ask.id)
         let expiry = Task { [weak self] in
@@ -358,9 +358,9 @@ import MelSystem
         let ask = asks.remove(at: i)
         app?.withdrawAsk(id)
         switch scope {
-        case .task: if let task = runningTask { taskAllowed[task, default: []].insert(ask.rule) }
+        case .task: if let task = runningTask { taskAllowed[task, default: []].formUnion(ask.rules) }
         case .project:
-            do { try app?.allow(ask.rule, in: projectFolder) } catch { lastError = "Couldn’t save the allowed command: \(error.localizedDescription)" }
+            do { try app?.allow(ask.rules, in: projectFolder) } catch { lastError = "Couldn’t save the allowed command: \(error.localizedDescription)" }
         case .once, nil: break
         }
         replies.removeValue(forKey: id)?.resume(returning: scope != nil)

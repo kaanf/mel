@@ -6,6 +6,9 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+### Fixed
+- **Always allow in this project now sticks.** It used to save the exact command, so the next slightly different one (`pnpm test --watch`, another `cat`) asked again, and long multi-line commands could not be read back at all. It now allows the command's start, like `pnpm test` or `mkdir`, for each part of a chained command.
+
 ## [0.13] · 2026-11-28
 
 ### Added

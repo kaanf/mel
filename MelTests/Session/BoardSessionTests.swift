@@ -584,15 +584,22 @@ final class BoardSessionTests {
         for _ in 0..<100 where answers.withLock({ $0.isEmpty }) { try await Task.sleep(for: .milliseconds(20)) }
         #expect(answers.withLock { $0 } == [false, true])
         #expect(session.asks.isEmpty)
-        #expect(ProjectStore.readAllowed(project: repo) == ["Bash(pnpm install)"])
+        #expect(ProjectStore.readAllowed(project: repo) == ["Bash(pnpm install *)"])
         await session.stop()
         await running.value
 
-        runner.onRun(nil)
+        // A variant of the allowed command goes through without asking.
+        let variant = Mutex<Bool?>(nil)
+        runner.onRun { request in
+            guard let ask = request.ask else { return }
+            Task { variant.withLock { $0 = false }; let ok = await ask(PermissionAsk(id: "c", tool: "Bash", detail: "cd web && pnpm install --frozen-lockfile", rule: "Bash(cd web && pnpm install --frozen-lockfile)")); variant.withLock { $0 = ok } }
+        }
         runner.add([[.session("build-2")]])
         let again = Task { await session.run(session.tasks[0]) }
-        for _ in 0..<100 where !runner.hasOpenRun { try await Task.sleep(for: .milliseconds(20)) }
-        #expect(runner.requests.last?.build?.rules == ["Bash(pnpm install)"])
+        for _ in 0..<100 where !runner.hasOpenRun || variant.withLock({ $0 }) != true { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(variant.withLock { $0 } == true)
+        #expect(session.asks.isEmpty)
+        #expect(runner.requests.last?.build?.rules == ["Bash(pnpm install *)"])
         await session.stop()
         await again.value
     }

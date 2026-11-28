@@ -499,8 +499,8 @@ import MelSystem
         return ProjectStore.readAllowed(project: project.folder)
     }
 
-    func allow(_ rule: String, in folder: URL) throws {
-        try ProjectStore.addAllowed(rule, project: folder)
+    func allow(_ rules: [String], in folder: URL) throws {
+        try ProjectStore.addAllowed(rules, project: folder)
         allowedChanges += 1
     }
 

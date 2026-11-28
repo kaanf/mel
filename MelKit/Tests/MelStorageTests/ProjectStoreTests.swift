@@ -22,6 +22,16 @@ final class ProjectStoreTests {
         #expect(ProjectStore.readContext(project: project)?.principles == "# Principles\n\n- Small PRs\n- No new dependencies\n")
     }
 
+    /// OQ #40: lines left by 0.13's multi-line commands aren't read back as rules.
+    @Test func allowedKeepsOnlyWholeRules() throws {
+        let project = try ProjectStore.createProject(name: "Allowed", parent: parent)
+        try FileManager.default.createDirectory(at: project.appending(path: ".mel"), withIntermediateDirectories: true)
+        try "Bash(cd a; python3 - <<'EOF'\nprint(1)\nEOF\nsh x.sh)\nBash(pnpm test *)\n".write(to: ProjectStore.allowedFile(project: project), atomically: true, encoding: .utf8)
+        #expect(ProjectStore.readAllowed(project: project) == ["Bash(pnpm test *)"])
+        try ProjectStore.addAllowed(["Bash(pnpm test *)", "Bash(mkdir *)"], project: project)
+        #expect(ProjectStore.readAllowed(project: project) == ["Bash(pnpm test *)", "Bash(mkdir *)"])
+    }
+
     @Test func emptyFolderIgnoresDotfiles() throws {
         let project = try ProjectStore.createProject(name: "New", parent: parent)
         #expect(ProjectStore.isEmpty(project: project))
