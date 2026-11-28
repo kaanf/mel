@@ -6,6 +6,8 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+## [0.14] · 2026-11-28
+
 ### Added
 - **Project settings.** A project's own settings left the app's Settings window: open them from the project menu at the top of the sidebar (PROJECT Settings…). They hold what Mel knows about the project, how the app works today, what tasks may do while building and the rules every agent follows.
 - **Let a project's tasks run anything.** In a project's settings, Tasks may run anything without asking: a task in that project runs any command and changes any file without a question. Spec files (`specs/` and `.mel/`) stay closed. Off by default, since a task can then also push, delete or install.
@@ -244,7 +246,8 @@ The first build: turn an idea into a four-file Markdown spec (PRODUCT, REQUIREME
 - Library of specs in the sidebar; missing folders can be located again.
 - Signed with Developer ID and notarized by Apple.
 
-[Unreleased]: https://github.com/kaanf/mel/compare/v0.13.1...HEAD
+[Unreleased]: https://github.com/kaanf/mel/compare/v0.14...HEAD
+[0.14]: https://github.com/kaanf/mel/compare/v0.13.1...v0.14
 [0.13.1]: https://github.com/kaanf/mel/compare/v0.13...v0.13.1
 [0.13]: https://github.com/kaanf/mel/compare/v0.12.2...v0.13
 [0.12.2]: https://github.com/kaanf/mel/compare/v0.12.1...v0.12.2
