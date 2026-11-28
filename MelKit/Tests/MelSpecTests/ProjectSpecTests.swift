@@ -22,6 +22,18 @@ struct ProjectSpecTests {
         #expect(ProjectSpec.area(file: "schedule.md", text: area.markdown) == area)
     }
 
+    @Test func criteriaGroupByTheAreaTheyChange() throws {
+        let spec = ProjectSpec(areas: [try #require(ProjectSpec.area(file: "schedule.md", text: schedule))])
+        let criteria = [("1.1", "WHEN a member opens the schedule, THEN it shows 14 days. `Changes B-2.1`"),
+                        ("1.2", "WHEN a member buys a pack, THEN credits are added. `Adds to class-packs.md`"),
+                        ("1.3", "WHEN a class is full, THEN it shows Full. `Keeps B-2.2`"),
+                        ("1.4", "WHEN offline, THEN the last schedule shows."),
+                        ("1.5", "`Removes B-2.9`")]
+        let groups = spec.areas(of: criteria.map { (id: $0.0, text: $0.1) }, other: "More")
+        #expect(groups.map(\.title) == ["Schedule", "Class packs", "More"])
+        #expect(groups.map(\.ids) == [["1.1", "1.3"], ["1.2"], ["1.4"]])
+    }
+
     @Test func scannedAreasAreNumbered() {
         let spec = ProjectSpec.numbered([("booking.md", "Booking", ["WHEN a, THEN b."]), ("schedule.md", "Schedule", ["WHEN c, THEN d.", "WHEN e, THEN f."])])
         #expect(spec.areas.map(\.number) == [1, 2])

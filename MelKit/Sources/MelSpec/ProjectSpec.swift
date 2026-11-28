@@ -108,6 +108,35 @@ public struct ProjectSpec: Hashable, Sendable {
         }
     }
 
+    /// V2-38: a spec's criteria grouped by the area they add to, change or keep, in the order the areas
+    /// first appear; criteria with no tag go last under `other`, removed rules nowhere.
+    public func areas(of criteria: [(id: String, text: String)], other: String) -> [(title: String, ids: [String])] {
+        var groups: [(title: String, ids: [String])] = []
+        var rest: [String] = []
+        for criterion in criteria {
+            let title: String?
+            switch Self.deltas(in: [criterion]).first {
+            case .adds(let file, _):
+                title = areas.first { $0.file == file }?.title ?? Self.title(ofFile: file)
+            case .changes(let id, _), .keeps(let id):
+                title = rule(id)?.area.title
+            case .removes:
+                continue
+            case nil:
+                title = nil
+            }
+            guard let title else { rest.append(criterion.id); continue }
+            if let index = groups.firstIndex(where: { $0.title == title }) { groups[index].ids.append(criterion.id) } else { groups.append((title, [criterion.id])) }
+        }
+        return rest.isEmpty ? groups : groups + [(other, rest)]
+    }
+
+    /// "class-packs.md" → "Class packs".
+    static func title(ofFile file: String) -> String {
+        let words = file.replacingOccurrences(of: ".md", with: "").replacingOccurrences(of: "-", with: " ")
+        return words.prefix(1).uppercased() + words.dropFirst()
+    }
+
     /// "to schedule.md", "Schedule" → "schedule.md".
     static func fileName(_ raw: String) -> String {
         var name = raw.lowercased().replacingOccurrences(of: "to ", with: "")

@@ -30,6 +30,9 @@ struct BuildView: View {
     @State private var showsInfo = false
     /// A report chip picked instead of Mel's choice (V2-37), shown over Tell Mel until Send.
     @State var pendingChoice: PendingChoice?
+    /// V2-38: the parts under the showcase, and the project spec's changes (V2-34) in its place.
+    @State var showsParts = false
+    @State var reviewsProjectSpec = false
     /// The running card's width, for its two columns.
     @State var runningWidth: CGFloat = 0
 
@@ -49,13 +52,19 @@ struct BuildView: View {
             header
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.x20) {
-                    if let blocked = session.blockedRun { blockedBanner(blocked).transition(.drop) }
                     if let error = session.problems[.push] { pushBanner(error).transition(.drop) }
-                    if allDone, spec.projectSpec == nil, !session.projectSpecChanges.isEmpty { projectSpecCard.transition(.drop) }
-                    if allDone, spec.projectSpec == .updated, session.projectSpecBefore != nil { projectSpecResult.transition(.drop) }
-                    if allDone { builtBanner.transition(.drop) }
-                    hero
-                    timeline
+                    if allDone {
+                        if reviewsProjectSpec, spec.projectSpec == nil, !session.projectSpecChanges.isEmpty {
+                            projectSpecCard.transition(.drop)
+                        } else {
+                            if spec.projectSpec == .updated, session.projectSpecBefore != nil { projectSpecResult.transition(.drop) }
+                            showcase
+                        }
+                    } else {
+                        if let blocked = session.blockedRun { blockedBanner(blocked).transition(.drop) }
+                        hero
+                        timeline
+                    }
                     // What belongs to no card on Build (a file Mel couldn't write while idle).
                     if let error = session.problems[.plan] { problem(error) }
                 }
@@ -106,6 +115,8 @@ struct BuildView: View {
         .animation(.board, value: session.runningTask)
         .animation(.board, value: session.asks)
         .animation(.board, value: pendingChoice)
+        .animation(.board, value: showsParts)
+        .animation(.board, value: reviewsProjectSpec)
         .animation(.board, value: spec.pullRequest)
         .animation(.board, value: session.pullStatus)
         .animation(.board, value: session.problems)
@@ -261,16 +272,21 @@ struct BuildView: View {
                         questionCard(task, question)
                     }
                     if session.blockedRun != nil { whyMelWaits }
+                    if allDone {
+                        beforeMerge
+                        laterCard
+                    }
                     if !allDone, session.asks.isEmpty, asking == nil, session.blockedRun == nil {
                         // While a part builds, what comes after it; otherwise only a part that can start now.
                         if let next = upNext, session.runningTask != nil || session.status(of: next) == .ready { upNextCard(next) }
                         howMelBuilds
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(EdgeInsets(top: Theme.Space.x4, leading: Theme.Space.x20, bottom: Theme.Space.x16, trailing: Theme.Space.x20))
             }
         }
-        .frame(maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     var asking: (SpecTask, BuildQuestion)? {
@@ -308,8 +324,8 @@ struct BuildView: View {
         if let pull = spec.pullRequest {
             if pull.merged { return "Merged into main on GitHub" }
             if session.pullStatus?.failed.isEmpty == false { return "A GitHub check failed · nothing merged" }
-            if session.pullStatus?.pending.isEmpty == false { return "Built · GitHub’s checks running" }
-            return "Built · ready to merge"
+            if session.pullStatus?.pending.isEmpty == false { return "GitHub’s checks are running" }
+            return "Ready to merge"
         }
         if let conflict = session.mergeConflict { return "Merge stopped: \(conflict.files.count) \(conflict.files.count == 1 ? "file overlaps" : "files overlap")" }
         if let base = spec.mergedInto { return "Merged into \(base)" }

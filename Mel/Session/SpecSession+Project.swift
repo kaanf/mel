@@ -7,7 +7,8 @@ import MelSystem
 extension SpecSession {
     // MARK: - The project spec (V2-34, OQ #45)
 
-    private var specCriteria: [(id: String, text: String)] {
+    /// The spec's criteria: REQUIREMENTS.md's, or a quick fix's SPEC.md.
+    var specCriteria: [(id: String, text: String)] {
         (blocks[spec.size == .quickFix ? .spec : .requirements] ?? []).compactMap { block -> (id: String, text: String)? in
             if case .criterion(let id, let text) = block { (id, text) } else { nil }
         }
@@ -16,6 +17,7 @@ extension SpecSession {
     /// Reads `specs/current/` off the main actor and works out the changes again.
     func refreshProjectSpecChanges() async {
         let current = await ProjectStore.readProjectSpec(project: projectFolder) ?? ProjectSpec(areas: [])
+        projectSpecNow = current
         projectSpecChanges = current.merging(ProjectSpec.deltas(in: specCriteria)).changes
     }
 

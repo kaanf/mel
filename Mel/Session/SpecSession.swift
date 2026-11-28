@@ -104,6 +104,8 @@ import MelSystem
     var projectSpecBefore: [String: String?]?
     /// What this spec's criteria do to `specs/current/` (V2-34), merged by id on a copy: nothing is written.
     var projectSpecChanges: [ProjectSpec.Change] = []
+    /// `specs/current/` as last read, for the built showcase's areas (V2-38).
+    var projectSpecNow = ProjectSpec(areas: [])
     /// Send tasks (V2-35): a send is going, and what the last one created ("Created 3 GitHub issues (#42 to #44)").
     var isSending = false
     var sendResult: String?

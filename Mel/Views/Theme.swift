@@ -858,6 +858,11 @@ extension Theme.Size {
     static let choiceChip: CGFloat = 28
     static let choiceTag: CGFloat = 22
     static let choiceSend: CGFloat = 26
+    /// "All 6 parts done" and an area's checks.
+    static let badgeCheck: CGFloat = 10
+    static let capCheck: CGFloat = 14
+    /// Merge into main and the pull request's buttons.
+    static let mergeButton: CGFloat = 32
     /// A part row's min height.
     static let partRow: CGFloat = 48
 }
@@ -885,6 +890,8 @@ extension Theme.Elevation {
     static let choiceOther = Theme.Elevation(ring: .ink(0.18), insetRing: true)
     /// The choice card over Tell Mel: ring rgba(0,122,255,0.4) and 0 2 8 0.06.
     static let choiceCard = Theme.Elevation(ring: Theme.Colors.likelyRing, drop: Theme.Drop(y: 2, blur: 8, color: .black.opacity(0.06)))
+    /// Put it into your app and the pull request: ring 0.1 and 0 4 16 0.06.
+    static let mergeCard = Theme.Elevation(ring: .ink(0.1), drop: Theme.Drop(y: 4, blur: 16, color: .black.opacity(0.06)))
     /// The next part's white row.
     static let nextRow = Theme.Elevation(ring: .ink(0.1))
     /// Up next and How Mel builds in Mel's column.
