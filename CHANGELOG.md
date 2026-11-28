@@ -6,6 +6,8 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+## [0.13.1] · 2026-11-28
+
 ### Fixed
 - **Always allow in this project now sticks.** It used to save the exact command, so the next slightly different one (`pnpm test --watch`, another `cat`) asked again, and long multi-line commands could not be read back at all. It now allows the command's start, like `pnpm test` or `mkdir`, for each part of a chained command.
 - **Tasks stop asking to read files.** Claude Code often reads with `cat`, `grep`, `sed -n` or `git status`; each of these asked for permission. Commands that only read now run without asking, and anything that writes (`>`, `sed -i`) still asks.
@@ -235,7 +237,8 @@ The first build: turn an idea into a four-file Markdown spec (PRODUCT, REQUIREME
 - Library of specs in the sidebar; missing folders can be located again.
 - Signed with Developer ID and notarized by Apple.
 
-[Unreleased]: https://github.com/kaanf/mel/compare/v0.13...HEAD
+[Unreleased]: https://github.com/kaanf/mel/compare/v0.13.1...HEAD
+[0.13.1]: https://github.com/kaanf/mel/compare/v0.13...v0.13.1
 [0.13]: https://github.com/kaanf/mel/compare/v0.12.2...v0.13
 [0.12.2]: https://github.com/kaanf/mel/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/kaanf/mel/compare/v0.12...v0.12.1
