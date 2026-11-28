@@ -14,7 +14,8 @@ public enum Notifier {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        content.sound = .default
+        // Mel/Sounds/Mel.caf in the app bundle; without it (tests) the notification is silent.
+        content.sound = UNNotificationSound(named: UNNotificationSoundName("Mel.caf"))
         center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: trigger(at: date)))
     }
 
