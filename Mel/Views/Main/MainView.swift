@@ -89,6 +89,9 @@ struct MainView: View {
             openFile = nil
             if id != nil { isShowingNew = false }
         }
+        // Start and New look for gh themselves; a launch straight into a project needs it for
+        // Send tasks, pushes and pull requests.
+        .task { if state.github == .checking { await state.scanGitHub() } }
         #if DEBUG
         .task { if DebugScreen.current == .diagram { openFile = .doc(.architecture) } }
         #endif

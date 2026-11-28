@@ -6,6 +6,9 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+### Fixed
+- **Send tasks to GitHub Issues works after a restart.** When Mel opened straight into a project, it didn't look for the gh command, so Create issues stayed disabled and building skipped pushing to GitHub and opening the pull request.
+
 ## [0.12.1] · 2026-11-28
 
 ### Fixed
