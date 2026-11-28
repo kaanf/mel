@@ -6,6 +6,9 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+### Added
+- **Let a project's tasks run anything.** Settings › Specs › Tasks may run anything without asking: a task in that project runs any command and changes any file without a question. Spec files (`specs/` and `.mel/`) stay closed. Off by default, since a task can then also push, delete or install.
+
 ## [0.13.1] · 2026-11-28
 
 ### Fixed

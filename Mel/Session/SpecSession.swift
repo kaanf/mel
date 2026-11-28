@@ -341,6 +341,7 @@ import MelSystem
     /// this task or project goes through; anything else waits for Allow or Deny on the Build aside or a banner.
     private func ask(_ ask: PermissionAsk, task: Int) async -> Bool {
         if ask.isProtected(root: projectFolder.resolvingSymlinksInPath().path(percentEncoded: false)) { return false }
+        if app?.allowsAll(in: projectFolder) == true { return true }
         if ask.isAllowed(by: taskAllowed[task, default: []].union(ProjectStore.readAllowed(project: projectFolder))) { return true }
         asks.append(ask)
         app?.notifyAsk("Task \(task) \(ask.isCommand ? "wants to run a command" : "wants to change a file")", ask.detail, spec.id, ask.id)

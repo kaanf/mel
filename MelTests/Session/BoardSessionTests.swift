@@ -602,6 +602,25 @@ final class BoardSessionTests {
         #expect(runner.requests.last?.build?.rules == ["Bash(pnpm install *)"])
         await session.stop()
         await again.value
+
+        // "Tasks may run anything without asking": nothing asks, spec files stay refused.
+        app?.setAllowsAll(true, in: repo)
+        let free = Mutex<[Bool]>([])
+        runner.onRun { request in
+            guard let ask = request.ask else { return }
+            Task {
+                let rm = await ask(PermissionAsk(id: "d", tool: "Bash", detail: "rm -rf build && git push", rule: "Bash(rm -rf build && git push)"))
+                let spec = await ask(PermissionAsk(id: "e", tool: "Edit", detail: "/" + root + "/specs/x/TASKS.md", rule: "Edit(//" + root + "/specs/x/TASKS.md)"))
+                free.withLock { $0 = [rm, spec] }
+            }
+        }
+        runner.add([[.session("build-3")]])
+        let third = Task { await session.run(session.tasks[0]) }
+        for _ in 0..<100 where free.withLock({ $0.isEmpty }) { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(free.withLock { $0 } == [true, false])
+        #expect(session.asks.isEmpty)
+        await session.stop()
+        await third.value
     }
 
     /// V2-21: Stop leaves the task stopped; Run again resumes its session; Undo stashes and it is ready again.

@@ -91,6 +91,7 @@ import MelSystem
     }
     private static let currentProjectKey = "currentProject"
     private static let editorKey = "editorApp"
+    private static let allowsAllKey = "allowAllWhileBuilding"
 
     /// Composition root passes `ClaudeCode()` and `{ AgentRunner(adapter: ClaudeCode(), executable: $0) }`;
     /// tests and previews pass fakes. Restores the project library and scans each project's specs.
@@ -106,6 +107,7 @@ import MelSystem
         })
         projectID = defaults.string(forKey: Self.currentProjectKey).map { URL(filePath: $0).normalizedFolder }
         editor = defaults.string(forKey: Self.editorKey).map { URL(filePath: $0) }
+        allowsAll = Set(defaults.stringArray(forKey: Self.allowsAllKey) ?? [])
         for item in library.load() {
             if item.isMissing {
                 missingFolders.append(item.folder)
@@ -507,6 +509,17 @@ import MelSystem
     func disallow(_ rule: String, in project: Project) throws {
         try ProjectStore.removeAllowed(rule, project: project.folder)
         allowedChanges += 1
+    }
+
+    /// Projects whose tasks run anything without asking; `specs/` and `.mel/` stay refused (user, 2026-11-28).
+    private(set) var allowsAll: Set<String> = []
+
+    func allowsAll(in folder: URL) -> Bool { allowsAll.contains(folder.normalizedFolder.path(percentEncoded: false)) }
+
+    func setAllowsAll(_ on: Bool, in folder: URL) {
+        let path = folder.normalizedFolder.path(percentEncoded: false)
+        if on { allowsAll.insert(path) } else { allowsAll.remove(path) }
+        defaults.set(allowsAll.sorted(), forKey: Self.allowsAllKey)
     }
 
     /// The runner for the detected executable, or nil while Claude Code isn't ready. One per

@@ -180,7 +180,18 @@ struct SpecsSettings: View {
     }
 
     /// OQ #40: what "Always allow in this project" saved; each run of a task may do these without asking.
+    @ViewBuilder
     private func allowed(in project: Project) -> some View {
+        let all = state.allowsAll(in: project.folder)
+        toggle("Tasks may run anything without asking", all ? "Any command and any file, except specs/ and .mel/. A task can also push, delete or install." : "Off: a command or file outside the task’s rules asks first.",
+               Binding(get: { all }, set: { state.setAllowsAll($0, in: project.folder) }))
+        if !all {
+            separator
+            allowedRules(in: project)
+        }
+    }
+
+    private func allowedRules(in project: Project) -> some View {
         let rules = state.allowedRules(of: project)
         return VStack(alignment: .leading, spacing: Theme.Space.x8) {
             Text("Allowed while building").textStyle(Theme.Text.body)
@@ -238,4 +249,10 @@ struct SpecsSettings: View {
 
 #Preview("No project") {
     SpecsSettings().environment(PreviewData.appState([], projects: []))
+}
+
+#Preview("Tasks may run anything") {
+    let state = PreviewData.appState([], contexts: [PreviewData.project.id: PreviewData.context])
+    state.setAllowsAll(true, in: PreviewData.project.folder)
+    return SpecsSettings().environment(state)
 }
