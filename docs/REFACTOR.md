@@ -219,7 +219,7 @@ Adımlar, bu sırayla:
 ### Geliştirirken bak
 
 - `runBoard` adımlar arasında (`draft` bitti, `change` başlamadı) bugün `isRunning`'i kısa bir an `false` yapıyor. `work` da arada `.idle` olur; bugünkü davranış budur, değiştirme.
-- Tek olası davranış farkı: bugün merge sırasında Tell Mel ya da Run'ı kod engellemiyor; 2. adımdan sonra engellenir. Bunu yapmadan önce kullanıcıya göster, onay al.
+- Tek davranış farkı: bugün merge sırasında Tell Mel ya da Run'ı kod engellemiyor; 2. adımdan sonra merge bitene kadar bekler. **Kullanıcı onayladı (2026-11-28)**, ayrıca sorma.
 
 ### Bitti sayılır
 
@@ -298,8 +298,9 @@ private(set) var problems: [Place: String] = [:]
 
 ### Geliştirirken bak
 
-- 45 yazmanın her birinin hangi yere gittiğini çıkar. Yeri açık olmayanları (örneğin `run` içindeki "Another spec is running", "Claude Code isn't ready") kullanıcıya liste halinde göster; bunlar büyük olasılıkla işi başlatan yere (`.plan`, `.tell` ya da `.task(n)`) gider.
-- Task kartındaki hata yeri çizimde yok; `docs/design/v2/`'de benzer bir hata durumu varsa onu kullan, yoksa kullanıcıya göster.
+- **Kullanıcı onayladı (2026-11-28):** hataların ekrandaki yerinin değişmesi ve task kartına hata yeri eklenmesi. Bunlar için ayrıca sorma.
+- 45 yazmanın her birinin hangi yere gittiğini çıkar. Yeri açık olmayanlar (örneğin `run` içindeki "Another spec is running", "Claude Code isn't ready") işi başlatan yere gider: `.plan`, `.tell` ya da `.task(n)`.
+- Task kartındaki hata yeri çizimde yok; `docs/design/v2/`'de benzer bir hata durumu varsa onu kullan, yoksa kartın mevcut tasarımı ve `Theme` token'larıyla kur (Build'deki diğer hata şeritleri gibi).
 - `CHANGELOG.md` › Unreleased'a kullanıcı diliyle bir satır: hatalar artık ilgili kartta ya da panelde görünüyor.
 
 ### Bitti sayılır
