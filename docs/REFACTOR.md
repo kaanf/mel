@@ -16,8 +16,9 @@ Her adım için geçerli:
 | R3 · `Git` ve `GitHubCLI` arka planda | Kabul edildi |
 | R4 · Kalan dosya işleri store'larda | Kabul edildi |
 | R5 · "Mel şu an ne yapıyor" için tek değer | Kabul edildi |
-| R6 · `run(…)`'ı üçe bölmek | Konuşuluyor |
-| R7–R10 | Konuşulmadı |
+| R6 · `run(…)`'ı üçe bölmek | Kabul edildi |
+| R7 · Hatalar yerine göre | Konuşuluyor |
+| R8–R10 | Konuşulmadı |
 
 ## R1 · ROADMAP › Status'u ayıklamak
 
@@ -213,3 +214,37 @@ Adımlar, bu sırayla:
 - Agent run'ı başlatan her yol aynı tek koşula bakıyor.
 - `preview(…)` en az 6 parametre kaybetti.
 - `BoardSessionTests`, `EndToEndTests` yeşil.
+
+## R6 · `run(…)`'ı üçe bölmek
+
+### Sorun
+
+`SpecSession.run(_:step:resume:persist:tools:quick:build:)` (`SpecSession.swift:262–335`) üç farklı türde Claude Code run'ına hizmet ediyor:
+
+| Tür | Çağıranlar | Kendine özgü |
+| --- | --- | --- |
+| Kısa run | intake (`:174`), plan kontrolü (`:1035`) | Konuşma saklanmaz (`persist: false`), kendi efor ayarı (`quick`), kontrolde araç yok |
+| Spec konuşması | `converse` (`:376`) → taslak (`:552`), change (`:650`), rewrite | `spec.conversation` sürdürülür ve oturum id'si kaydedilir; model ve araçlar her turda aynı (OQ #36) |
+| Build run'ı | task (`:1316`), merge çakışması (`:1545`, task 0) | `BuildAccess`, izin soruları (`ask`), 200 adım sınırı, oturum id'si ve token task'ın run'ına yazılır, `denied` toplanır |
+
+Tür, parametre birleşiminden anlaşılıyor. Build bilgisi döngü içinde zorla açılıyor (`build!`, `:288`). Bir türün kuralı değişirken diğer ikisi aynı `switch`'in içinde.
+
+### Yapılacak
+
+- Üç adı açık fonksiyon:
+  - `quickRun(_ prompt:, step:, effort:, tools:)`
+  - `converse(_ prompt:, step:)` (bugünkü sarmal, artık ortak döngüyü doğrudan kullanır)
+  - `buildRun(_ prompt:, task:, access:, resume:)`
+- Ortak kısım tek özel fonksiyonda kalır: `isAgentBusy` / runner kontrolü, `AgentRequest` kurmak, olayları okumak (metin, adım, kullanım, bitti, hata), sonunda açık izin sorularını kapatmak ve runner'ı temizlemek. Türe özgü işler (oturum id'sini nereye yazacağı, adım sınırı, token'ın task'a yazılması) her fonksiyonun içinde ya da ortak döngüye verilen küçük bir kapanışta durur.
+- `build!` ve `(task:access:)` tuple'ı kalmaz.
+- R5'teki `work` bu fonksiyonlarda değil, onları çağıran işlerde (taslak, change, task …) ayarlanır.
+
+### İsim notu
+
+Kullanıcıya anlatırken kısa run için `ask` dendi; kodda `ask(_:task:)` zaten izin soruları için kullanılıyor. Karışmasın diye adı `quickRun`.
+
+### Bitti sayılır
+
+- `run(_:step:resume:persist:tools:quick:build:)` yok; her çağıran türünü fonksiyon adıyla söylüyor.
+- `SpecSession`'da `!` ile zorla açma yok.
+- `BoardSessionTests`, `EndToEndTests` (`featureBuildsInMel` dahil) yeşil.
