@@ -276,7 +276,7 @@ final class EndToEndTests {
         await session.mergeIntoMain()
         #expect(session.spec.mergedInto == "main")
         #expect(Git.branch(at: repo) == "main")
-        #expect(!Git.hasBranch("mel/waitlist", in: repo))
+        #expect(!(await Git.hasBranch("mel/waitlist", in: repo)))
         #expect(script.requests.count == 7)
     }
 

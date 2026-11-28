@@ -158,6 +158,43 @@ extension Spec {
         return copied != prompt
     }
 
+    /// Run in Mel: the task's Claude Code session, kept for Run again.
+    public mutating func opened(_ task: Int, session: String) {
+        runs?[task]?.session = session
+    }
+
+    /// A build run's tokens, added to the task's.
+    public mutating func spent(_ tokens: Int, on task: Int) {
+        let total = (runs?[task]?.tokens ?? 0) + tokens
+        runs?[task]?.tokens = total
+    }
+
+    /// GH-4: every done task's commit is on GitHub.
+    public mutating func pushedDone() {
+        for (task, run) in runs ?? [:] where run.state == .done { runs?[task]?.pushed = true }
+    }
+
+    /// Run again on a stopped, failed or asking task: the same session goes on, the question is gone.
+    public mutating func resumed(_ task: Int) {
+        runs?[task]?.state = .running
+        runs?[task]?.question = nil
+    }
+
+    /// The run stopped on a question for the user (V2-18).
+    public mutating func asked(_ task: Int, _ question: BuildQuestion?) {
+        runs?[task]?.question = question
+    }
+
+    /// What the run said it did.
+    public mutating func reported(_ task: Int, _ report: BuildReport) {
+        runs?[task]?.report = report
+    }
+
+    /// A run in Mel was stopped; its changes wait for Keep or Undo (V2-21).
+    public mutating func stopped(_ task: Int) {
+        runs?[task]?.state = .stopped
+    }
+
     /// Reopen on a done task.
     public mutating func reopen(_ task: Int) {
         runs?[task] = nil

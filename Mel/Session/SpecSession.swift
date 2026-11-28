@@ -6,7 +6,8 @@ import MelStorage
 import MelSystem
 
 @Observable final class SpecSession {
-    private(set) var spec: Spec
+    /// Every change goes to the sidebar and `.mel/state.json` by itself.
+    private(set) var spec: Spec { didSet { persist() } }
     private(set) var documents: [DocKind: String] { didSet { reparse(from: oldValue) } }
     /// What the views read from the files, parsed once per change of a file rather than on every view
     /// pass (a 60 KB REQUIREMENTS.md takes ~5 ms; the board read it several times a pass).
@@ -42,6 +43,8 @@ import MelSystem
     @ObservationIgnored private var replies: [PermissionAsk.ID: CheckedContinuation<Bool, Never>] = [:]
     /// "Allow for this task": rules for the task's later asks and runs, until Mel quits.
     @ObservationIgnored private var taskAllowed: [Int: Set<String>] = [:]
+    /// "Always in this project": read once when a build run starts, so an ask doesn't go to disk.
+    @ObservationIgnored private var projectAllowed: [String] = []
     /// Text of each file as Mel last wrote it (`.mel/approved/`), for the edit banner's Update and Undo.
     private(set) var snapshots: [DocKind: String] = [:]
     /// DECISIONS.md, newest first.
@@ -171,7 +174,7 @@ import MelSystem
     func start() async {
         guard spec.stage == .discovery, !spec.questions.contains(where: { $0.round == .intake }) else { return }
         lastError = nil
-        let end = await run(intakePrompt, step: .questions, resume: nil, persist: false, quick: .low)
+        let end = await run(await intakePrompt(), step: .questions, resume: nil, persist: false, quick: .low)
         guard spec.stage == .discovery else { return }
         switch end {
         case .done(let reply):
@@ -182,7 +185,6 @@ import MelSystem
             if let name = intake.name, spec.name == Spec.untitledName { await rename(to: name) }
             spec.coverage = intake.coverage
             spec.questions = Self.unique(intake.questions, after: [])
-            persist()
             if currentQuestion == nil { await beginBoard() }
         case .stopped(.user), .refused:
             break
@@ -204,16 +206,15 @@ import MelSystem
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name != spec.name else { return }
         spec.name = name
-        persist()
     }
 
     /// Intake named an untitled spec: before any file is written, its folder takes the name.
     private func rename(to name: String) async {
         await flush()
         watcher = nil
-        if let folder = try? app?.rename(spec.id, to: name) {
-            spec.folder = folder
+        if let folder = try? await app?.rename(spec.id, to: name) {
             store = SpecStore(folder: folder)
+            spec.folder = folder
         }
         spec.name = name
         watch()
@@ -285,11 +286,9 @@ import MelSystem
                 loop: for try await event in runner.run(request) {
                     switch event {
                     case .session(let id) where build != nil:
-                        spec.runs?[build!.task]?.session = id
-                        persist()
+                        spec.opened(build!.task, session: id)
                     case .session(let id) where persistSession:
                         if spec.conversation == nil { spec.conversation = Conversation(id: id) } else { spec.conversation?.id = id }
-                        persist()
                     case .session, .rateLimit:
                         break
                     case .text(let text):
@@ -306,11 +305,7 @@ import MelSystem
                         denied += list
                     case .usage(let tokens):
                         spec.addTokens(tokens, to: step)
-                        if let build {
-                            let total = (spec.runs?[build.task]?.tokens ?? 0) + tokens
-                            spec.runs?[build.task]?.tokens = total
-                        }
-                        persist()
+                        if let build { spec.spent(tokens, on: build.task) }
                     case .done(let result):
                         end = .done(result)
                         break loop
@@ -342,7 +337,7 @@ import MelSystem
     private func ask(_ ask: PermissionAsk, task: Int) async -> Bool {
         if ask.isProtected(root: projectFolder.resolvingSymlinksInPath().path(percentEncoded: false)) { return false }
         if app?.allowsAll(in: projectFolder) == true { return true }
-        if ask.isAllowed(by: taskAllowed[task, default: []].union(ProjectStore.readAllowed(project: projectFolder))) { return true }
+        if ask.isAllowed(by: taskAllowed[task, default: []].union(projectAllowed)) { return true }
         asks.append(ask)
         app?.notifyAsk("Task \(task) \(ask.isCommand ? "wants to run a command" : "wants to change a file")", ask.detail, spec.id, ask.id)
         let expiry = Task { [weak self] in
@@ -361,7 +356,10 @@ import MelSystem
         switch scope {
         case .task: if let task = runningTask { taskAllowed[task, default: []].formUnion(ask.rules) }
         case .project:
-            do { try app?.allow(ask.rules, in: projectFolder) } catch { lastError = "Couldn’t save the allowed command: \(error.localizedDescription)" }
+            projectAllowed += ask.rules.filter { !projectAllowed.contains($0) }
+            Task {
+                do { try await app?.allow(ask.rules, in: projectFolder) } catch { lastError = "Couldn’t save the allowed command: \(error.localizedDescription)" }
+            }
         case .once, nil: break
         }
         replies.removeValue(forKey: id)?.resume(returning: scope != nil)
@@ -459,7 +457,7 @@ import MelSystem
 
     /// A written file the user changed becomes `edited`; the files built on it wait for Update or Keep.
     private func markEdited(_ kind: DocKind) {
-        if spec.editedOnBoard(kind) { persist() }
+        spec.editedOnBoard(kind)
     }
 
     // MARK: - Board (V2.md §0)
@@ -469,7 +467,6 @@ import MelSystem
         guard let card = spec.intakeCard else { return }
         spec.answer(card: card.id, answer)
         if let question = spec.questions.first(where: { $0.id == card.id }) { cover(question) }
-        persist()
         if spec.intakeCard == nil { await beginBoard() }
     }
 
@@ -487,7 +484,6 @@ import MelSystem
             addDecision(title: q.title, reason: q.answerText ?? "", source: "Intake Q\(n + 1)")
         }
         spec.startBoard()
-        persist()
         await runBoard()
     }
 
@@ -498,20 +494,17 @@ import MelSystem
         if answer != .agentDecides, let card, let text = card.answerText {
             addDecision(title: card.text, reason: text, source: card.disagrees ? "You settled a conflict" : "Your answer")
         }
-        persist()
         await runBoard()
     }
 
     /// Change on an answered card.
     func reopenCard(_ id: String) {
         spec.reopen(card: id)
-        persist()
     }
 
     /// "Write it now": open cards become guesses and the next file starts.
     func writeNow() async {
         spec.writeNow()
-        persist()
         await runBoard()
     }
 
@@ -529,7 +522,6 @@ import MelSystem
             case .change: went = await applyAnswers()
             case .check: went = await check()
             }
-            persist()
             guard went else { return }
             ran = true
         }
@@ -548,7 +540,6 @@ import MelSystem
         reply = partial
         liveText = partial
         activity = []
-        persist()
         let end = await converse(prompt, step: step)
         draftKind = nil
         liveText = ""
@@ -565,7 +556,7 @@ import MelSystem
             documents[kind] = partial
             write(partial, for: kind)
         }
-        var values = promptValues(drafting: kind)
+        var values = await promptValues(drafting: kind)
         if partial.isEmpty { values["approved"] = filesText(spec.size.files.prefix { $0 != kind }.filter(spec.written.contains)) }
         let prompt = partial.isEmpty
             ? Prompt(drafting: kind).build(values, fillGaps: spec.fillGaps, whenThen: spec.whenThen ?? true, language: spec.language)
@@ -580,8 +571,9 @@ import MelSystem
             write(final, for: kind)
             saveSnapshot(kind)
             spec.conversation?.saw([kind: final])
+            let today = await todayQuestions(final, kind: kind)
             let asked = DraftText.questions(in: full, kind: kind).map { $0.with(id: "\(kind.rawValue)-\($0.id)") } + OpenQuestion.parse(final, kind: kind).map(Question.init)
-                + todayQuestions(final, kind: kind)
+                + today
             spec.drafted(kind, asked: Self.unique(asked, after: spec.questions.filter { $0.answer != nil || $0.shapes != kind }))
             return true
         case .stopped(let reason):
@@ -636,7 +628,7 @@ import MelSystem
         let written = only.map { [$0] }.flatMap { $0.allSatisfy(spec.written.contains) ? $0 : nil } ?? spec.written
         guard !written.isEmpty else { return .refused }
         trimConversation()
-        var values = promptValues(drafting: written[0])
+        var values = await promptValues(drafting: written[0])
         values["reading"] = attachments.isEmpty
             ? "Everything you need is in this conversation. Do not read files or call tools."
             : "You may open the attachments below with Read. Everything else you need is in this conversation."
@@ -742,11 +734,9 @@ import MelSystem
             spec.attachments += attachments
         }
         let end = await change([request], attachments: attachments, answers: false, only: only)
-        defer { persist() }
         switch end {
         case .applied:
             lastChange?.decision = addDecision(title: Self.title(text), reason: request, source: "Tell Mel")
-            persist()
             await runBoard()
             return true
         case .unplaced:
@@ -774,7 +764,6 @@ import MelSystem
         lastChange = nil
         refreshChecks()
         if spec.stage == .done { spec.retasked(tasks) }
-        persist()
     }
 
     func dismissChange() {
@@ -797,7 +786,6 @@ import MelSystem
         lastChange = change
         refreshChecks()
         if spec.stage == .done { spec.retasked(tasks) }
-        persist()
     }
 
     /// Dictate (V2-24): macOS speech-to-text into the focused box.
@@ -809,7 +797,7 @@ import MelSystem
         guard var unplaced = spec.unplacedChange, let kind = unplaced.files.first, !isRunning else { return }
         let before = documents[kind] ?? ""
         trimConversation()
-        var values = promptValues(drafting: kind)
+        var values = await promptValues(drafting: kind)
         values["file"] = kind.fileName
         values["instruction"] = unplaced.request
         values["current"] = filesText([kind])
@@ -827,7 +815,6 @@ import MelSystem
             // Nothing changes on a stop: the file goes back and the offer stays.
             write(before, for: kind)
             if case .stopped(let reason) = end, reason != .user { lastError = Self.message(reason) }
-            persist()
             return
         }
         var texts = [kind: DraftText.file(fromReply: reply.isEmpty ? result : reply, kind: kind)]
@@ -843,7 +830,6 @@ import MelSystem
         }
         install(texts, line: "Rewrote \(kind.fileName)", spent: spent)
         lastChange?.decision = addDecision(title: "Rewrote \(kind.fileName)", reason: unplaced.request, source: "You chose a full rewrite")
-        persist()
         await runBoard()
     }
 
@@ -853,7 +839,6 @@ import MelSystem
         guard let unplaced = spec.unplacedChange, !isRunning else { return "" }
         spec.unplacedChange = nil
         if unplaced.answers { spec.changed() }
-        persist()
         await runBoard()
         return unplaced.answers ? "" : unplaced.request
     }
@@ -867,7 +852,6 @@ import MelSystem
         write(moved, for: .requirements)
         saveSnapshot(.requirements)
         refreshChecks()
-        persist()
     }
 
     /// What Remove… on a story card would take with it.
@@ -889,7 +873,6 @@ import MelSystem
             documents[.requirements] = before
             write(before, for: .requirements)
             lastError = "Mel couldn't remove what was built on “\(removal.title)”. Nothing was changed."
-            persist()
             return
         }
         saveSnapshot(.requirements)
@@ -900,7 +883,6 @@ import MelSystem
         lastChange = result
         spec.removedStories = (spec.removedStories ?? []) + [RemovedStory(id: id, title: removal.title, section: removal.section)]
         refreshChecks()
-        persist()
         await runBoard()
     }
 
@@ -919,7 +901,6 @@ import MelSystem
         case .refused:
             break
         }
-        persist()
         await runBoard()
     }
 
@@ -942,7 +923,6 @@ import MelSystem
         case .unplaced, .refused:
             break   // an unplaced Update shows V2-7; the banner stays for Keep or Undo
         }
-        persist()
     }
 
     /// "Keep them as they are" (and Done when nothing was built on the edit).
@@ -952,7 +932,6 @@ import MelSystem
         edited.forEach(saveSnapshot)
         spec.settleEdit()
         if !why.isEmpty { addDecision(title: "Edited \(edited.map(\.fileName).joined(separator: ", "))", reason: why, source: "You") }
-        persist()
         await runBoard()
     }
 
@@ -965,7 +944,6 @@ import MelSystem
             write(text, for: kind)
         }
         spec.settleEdit()
-        persist()
         await runBoard()
     }
 
@@ -993,7 +971,6 @@ import MelSystem
         }
         spec.resume()
         lastError = nil
-        persist()
         await runBoard()
     }
 
@@ -1013,14 +990,12 @@ import MelSystem
     /// "Finish it myself": the cut-off file counts as written; the board goes on after the user's edit.
     func finishBoardByHand() {
         spec.finishByHand()
-        persist()
     }
 
     /// "Check again": looks for contradictions once more, on request (OQ #33).
     func checkAgain() async {
         guard spec.stage == .board, !isRunning, spec.halted == nil, spec.size.hasAnalyze, spec.written == spec.size.files else { return }
         _ = await check()
-        persist()
         await runBoard()
     }
 
@@ -1029,7 +1004,6 @@ import MelSystem
         let earlier = spec.analysis?.issues.filter { $0.kind == .contradiction && $0.answer == nil }.map { "- \($0.id) (\($0.location)): \($0.text)" } ?? []
         spec.begin(.check)
         lastError = nil
-        persist()
         let values = ["name": spec.name, "approved": text(of: spec.written), "kinds": spec.size.kindsText,
                       "earlier": earlier.isEmpty ? "(none: this is the first check)" : earlier.joined(separator: "\n")]
         switch await run(Prompt.analyze.build(values, language: spec.language), step: .checks, resume: nil, persist: false, tools: false, quick: .medium) {
@@ -1066,7 +1040,6 @@ import MelSystem
         }
         spec.startBuilding()
         spec.taskCount = tasks.count
-        persist()
         await pushBase()
     }
 
@@ -1084,13 +1057,10 @@ import MelSystem
         SystemActions.copy(prompt(of: task))
         spec.started(task.number, prompt: prompt(of: task))
         uncommitted.remove(task.number)
-        persist()
         // The commit to look for the task's own after; outside a repo there is none and nothing is checked.
-        let folder = projectFolder
         Task {
-            guard let head = await Task.detached(operation: { Git.head(at: folder) }).value else { return }
+            guard let head = await Git.head(at: projectFolder) else { return }
             spec.based(task.number, on: head)
-            persist()
         }
     }
 
@@ -1098,8 +1068,7 @@ import MelSystem
     /// can't tell (no repo, a run from before 0.7): only a known miss holds the task back.
     private func isCommitted(_ task: SpecTask) async -> Bool {
         guard let base = spec.runs?[task.number]?.base else { return true }
-        let (trailer, folder) = (task.trailer(slug: slug), projectFolder)
-        let found = await Task.detached { Git.hasCommit(with: trailer, since: base, in: folder) }.value
+        let found = await Git.hasCommit(with: task.trailer(slug: slug), since: base, in: projectFolder)
         if found == false { uncommitted.insert(task.number) } else { uncommitted.remove(task.number) }
         return found != false
     }
@@ -1109,7 +1078,6 @@ import MelSystem
         guard case .failed(let output) = status(of: task) else { return }
         SystemActions.copy(task.fixPrompt(slug: slug, of: tasks.count, output: output))
         spec.started(task.number, prompt: prompt(of: task))
-        persist()
     }
 
     /// Check it: Mel runs the task's verify command on this Mac. No agent, no tokens.
@@ -1123,7 +1091,6 @@ import MelSystem
         let result = await app.runCheck(task.verify, projectFolder)
         checking.remove(task.number)
         spec.finished(task.number, passed: result.passed, output: result.output, prompt: prompt(of: task), of: tasks)
-        persist()
         if result.passed { await publish() }
     }
 
@@ -1131,19 +1098,16 @@ import MelSystem
     func markDone(_ task: SpecTask) async {
         guard await isCommitted(task) else { return }
         spec.finished(task.number, passed: true, byHand: true, prompt: prompt(of: task), of: tasks)
-        persist()
         await publish()
     }
 
     func reopen(_ task: SpecTask) {
         spec.reopen(task.number)
-        persist()
     }
 
     /// "Start over" on the built banner: every task back to the start.
     func startOver() {
         spec.startOver()
-        persist()
     }
 
     // MARK: - GitHub (GH-4, OQ #44)
@@ -1155,9 +1119,8 @@ import MelSystem
     /// pull request has a base (a new repo has none).
     private func pushBase() async {
         guard gitHubRepo != nil, let cli = app?.gitHubCLI, let base = Git.branch(at: projectFolder), base != branch else { return }
-        let folder = projectFolder
         do {
-            try await Task.detached { try cli.push(branch: base, in: folder) }.value
+            try await cli.push(branch: base, in: projectFolder)
             pushError = nil
         } catch {
             pushError = "Couldn’t push \(base) to GitHub: \(error.localizedDescription)"
@@ -1168,24 +1131,21 @@ import MelSystem
     /// last task is done Mel opens the pull request. Also Push again.
     func publish() async {
         guard gitHubRepo != nil, let cli = app?.gitHubCLI, spec.pullRequest?.merged != true else { return }
-        let (folder, branch) = (projectFolder, branch)
-        guard await Task.detached(operation: { Git.hasBranch(branch, in: folder) }).value else { return }
+        guard await Git.hasBranch(branch, in: projectFolder) else { return }
         do {
-            try await Task.detached { try cli.push(branch: branch, in: folder) }.value
+            try await cli.push(branch: branch, in: projectFolder)
         } catch {
             pushError = "Couldn’t push to GitHub: \(error.localizedDescription)"
             return
         }
         pushError = nil
-        for task in tasks where spec.runs?[task.number]?.state == .done { spec.runs?[task.number]?.pushed = true }
-        persist()
+        spec.pushedDone()
         guard spec.build == .done, spec.pullRequest == nil else { return await refreshPullRequest() }
         let closes = tasks.filter { spec.runs?[$0.number]?.state == .done }.compactMap { spec.issues?[$0.number] }
         let (title, body) = (spec.name, PullRequest.body(slug: slug, reports: tasks.compactMap { spec.runs?[$0.number]?.report }, closes: closes))
         do {
-            let output = try await Task.detached { try cli.createPullRequest(branch: branch, title: title, body: body, in: folder) }.value
+            let output = try await cli.createPullRequest(branch: branch, title: title, body: body, in: projectFolder)
             spec.pullRequest = PullRequest(created: output)
-            persist()
         } catch {
             pushError = "Pushed, but the pull request couldn’t be opened: \(error.localizedDescription)"
             return
@@ -1196,8 +1156,7 @@ import MelSystem
     /// GH-4: GitHub's checks and whether the pull request was merged (by Mel's Merge when checks pass, or on GitHub).
     func refreshPullRequest() async {
         guard let pull = spec.pullRequest, !pull.merged, let cli = app?.gitHubCLI else { return }
-        let folder = projectFolder
-        guard let json = try? await Task.detached(operation: { try cli.pullRequest(pull.number, in: folder) }).value,
+        guard let json = try? await cli.pullRequest(pull.number, in: projectFolder),
               let status = try? PullRequestStatus.parse(json: json) else { return }
         pullStatus = status
         if status.state == .merged { merged() }
@@ -1207,11 +1166,10 @@ import MelSystem
     /// this Mac back on an up-to-date default branch.
     func mergePullRequest(auto: Bool) async {
         guard let pull = spec.pullRequest, !pull.merged, let cli = app?.gitHubCLI, !isMerging else { return }
-        let folder = projectFolder
         isMerging = true
         defer { isMerging = false }
         do {
-            try await Task.detached { try cli.merge(pull.number, auto: auto, in: folder) }.value
+            try await cli.merge(pull.number, auto: auto, in: projectFolder)
             pushError = nil
         } catch {
             pushError = "GitHub didn’t merge #\(pull.number): \(error.localizedDescription)"
@@ -1219,7 +1177,6 @@ import MelSystem
         }
         if auto {
             spec.pullRequest?.autoMerge = true
-            persist()
             await refreshPullRequest()
         } else {
             merged()
@@ -1229,7 +1186,6 @@ import MelSystem
     private func merged() {
         spec.pullRequest?.merged = true
         pullStatus = pullStatus.map { PullRequestStatus(state: .merged, checks: $0.checks) }
-        persist()
     }
 
     func openPullRequest() {
@@ -1240,7 +1196,6 @@ import MelSystem
     /// ‹ Plan: the board with the finished plan (V2-10).
     func reopenPlan() {
         spec.reopenPlan()
-        persist()
     }
 
     // MARK: - Run in Mel (V2-17, OQ #39–42)
@@ -1256,16 +1211,15 @@ import MelSystem
     /// report goes on the card, its decisions into DECISIONS.md, and Mel runs the check.
     func run(_ task: SpecTask, answer: String? = nil) async {
         guard runningTask == nil, let app, !app.isAgentBusy else { return }
-        let (folder, excluded, branch) = (projectFolder, melPaths, branch)
-        guard Git.isRepository(folder) else {
-            lastError = "Run needs a git repository in \(folder.lastPathComponent). Copy prompt still works."
+        guard await Git.isRepository(projectFolder) else {
+            lastError = "Run needs a git repository in \(projectFolder.lastPathComponent). Copy prompt still works."
             return
         }
         let status = status(of: task)
         let goesOn: Bool = switch status { case .stopped, .asking, .failed: true; default: false }
         let resume = goesOn ? spec.runs?[task.number]?.session : nil
         if resume == nil {
-            let files = await Task.detached { Git.uncommitted(in: folder, excluding: excluded) }.value ?? []
+            let files = await Git.uncommitted(in: projectFolder, excluding: melPaths) ?? []
             guard files.isEmpty else {
                 blockedRun = BlockedRun(task: task.number, files: files)
                 return
@@ -1273,11 +1227,8 @@ import MelSystem
         }
         blockedRun = nil
         do {
-            let current = try await Task.detached { () throws -> String? in
-                let current = Git.branch(at: folder)
-                try Git.switchTo(branch: branch, in: folder)
-                return current
-            }.value
+            let current = Git.branch(at: projectFolder)
+            try await Git.switchTo(branch: branch, in: projectFolder)
             if spec.base == nil, let current, current != branch { spec.base = current }
         } catch {
             lastError = "Couldn’t switch to \(branch): \(error.localizedDescription)"
@@ -1285,16 +1236,14 @@ import MelSystem
         }
         if resume == nil {
             spec.started(task.number, prompt: prompt(of: task))
-            if let head = await Task.detached(operation: { Git.head(at: folder) }).value { spec.based(task.number, on: head) }
+            if let head = await Git.head(at: projectFolder) { spec.based(task.number, on: head) }
         } else {
-            spec.runs?[task.number]?.state = .running
-            spec.runs?[task.number]?.question = nil
+            spec.resumed(task.number)
         }
         uncommitted.remove(task.number)
         runningTask = task.number
         activity = []
         denied = []
-        persist()
         let failed: String? = if case .failed(let output) = status { output } else { nil }
         let prompt = resume == nil ? task.runPrompt(slug: slug, of: tasks.count)
             : answer.map(task.answerPrompt) ?? failed.map { task.fixRunPrompt(slug: slug, output: $0) } ?? "Go on with task \(task.number) from where you stopped; your changes are still there. End with the JSON object, as before."
@@ -1302,41 +1251,35 @@ import MelSystem
         var commands: [String] = []
         if !task.verify.isEmpty {
             let script = task.checkScript(slug: slug)
-            let url = projectFolder.appending(path: script)
             do {
-                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try Data((task.verify + "\n").utf8).write(to: url, options: .atomic)
+                try await ProjectStore.write(task.verify + "\n", to: projectFolder.appending(path: script))
                 commands = ["sh \(script)"]
             } catch {
                 lastError = "Couldn’t write the task’s check: \(error.localizedDescription)"
             }
         }
-        let access = BuildAccess(folders: task.changes, commands: commands,
-                                 rules: ProjectStore.readAllowed(project: projectFolder) + (taskAllowed[task.number] ?? []).sorted())
+        projectAllowed = await ProjectStore.readAllowed(project: projectFolder)
+        let access = BuildAccess(folders: task.changes, commands: commands, rules: projectAllowed + (taskAllowed[task.number] ?? []).sorted())
         let end = await run(prompt, step: .build, resume: resume, persist: true, build: (task.number, access))
         runningTask = nil
         switch end {
         case .done(let reply) where BuildQuestion.parse(reply) != nil && BuildReport.parse(reply) == nil:
             // V2-18: it stops on a question; the answer goes on in the same session.
-            spec.runs?[task.number]?.question = BuildQuestion.parse(reply)
-            persist()
+            spec.asked(task.number, BuildQuestion.parse(reply))
             app.notify("Task \(task.number) asks a question", spec.name, nil)
         case .done(let reply):
             var report = BuildReport.parse(reply) ?? BuildReport(works: [], notDone: ["Claude Code didn’t say what it did. Show the changed files to see."])
             if report.refused.isEmpty { report.refused = denied }
-            spec.runs?[task.number]?.report = report
+            spec.reported(task.number, report)
             for decision in report.decisions {
                 _ = addDecision(title: decision.title, reason: decision.why + (decision.instead.isEmpty ? "" : " Instead: \(decision.instead)"), source: "Task \(task.number), while building")
             }
-            persist()
             if task.verify.isEmpty { await markDone(task) } else { await check(task) }
         case .stopped(let reason):
-            spec.runs?[task.number]?.state = .stopped
+            spec.stopped(task.number)
             if reason != .user { lastError = Self.message(reason) }
-            persist()
         case .refused:
-            spec.runs?[task.number] = nil
-            persist()
+            spec.reopen(task.number)
         }
     }
 
@@ -1371,27 +1314,23 @@ import MelSystem
 
     /// Reads `specs/current/` off the main actor and works out the changes again.
     func refreshProjectSpecChanges() async {
-        let (folder, criteria) = (projectFolder, specCriteria)
-        projectSpecChanges = await Task.detached {
-            (ProjectStore.readProjectSpec(project: folder) ?? ProjectSpec(areas: [])).merging(ProjectSpec.deltas(in: criteria)).changes
-        }.value
+        let current = await ProjectStore.readProjectSpec(project: projectFolder) ?? ProjectSpec(areas: [])
+        projectSpecChanges = current.merging(ProjectSpec.deltas(in: specCriteria)).changes
     }
 
     /// "Update the project spec": the deltas go into `specs/current/` by id (Swift, no tokens) and are
     /// committed on the branch the tasks are on, so they merge with them; with GitHub they are pushed.
     func updateProjectSpec() async {
-        let (folder, slug, criteria) = (projectFolder, slug, specCriteria)
-        let current = projectSpec ?? ProjectSpec(areas: [])
-        let (merged, changes) = current.merging(ProjectSpec.deltas(in: criteria))
+        let folder = projectFolder
+        let current = await ProjectStore.readProjectSpec(project: folder) ?? ProjectSpec(areas: [])
+        let (merged, changes) = current.merging(ProjectSpec.deltas(in: specCriteria))
         guard !changes.isEmpty else { return }
         let files = Set(changes.map(\.file))
-        let currentFolder = ProjectStore.projectSpecFolder(project: folder)
-        let before = Dictionary(uniqueKeysWithValues: files.map { ($0, try? String(contentsOf: currentFolder.appending(path: $0), encoding: .utf8)) })
+        let before = await ProjectStore.readProjectSpecFiles(files, project: folder)
         do {
-            try await Task.detached {
-                try ProjectStore.writeProjectSpec(merged, files: files, project: folder)
-                if Git.isRepository(folder) { try Git.commit(paths: ["specs/current"], message: "docs: update how the app works today (\(slug))", in: folder) }
-            }.value
+            try await ProjectStore.writeProjectSpec(merged, files: files, project: folder)
+            await app?.readProjectSpecAreas(of: Project(folder: folder))
+            if await Git.isRepository(folder) { try await Git.commit(paths: ["specs/current"], message: "docs: update how the app works today (\(slug))", in: folder) }
         } catch {
             lastError = "Couldn’t update the project spec: \(error.localizedDescription)"
             return
@@ -1399,33 +1338,29 @@ import MelSystem
         projectSpecBefore = before
         spec.projectSpec = .updated
         projectSpecChanges = changes
-        persist()
         await publish()
     }
 
     /// Undo on the result line: the files back as they were, as one more commit.
     func undoProjectSpecUpdate() async {
         guard let before = projectSpecBefore else { return }
-        let (folder, slug) = (projectFolder, slug)
+        let folder = projectFolder
         do {
-            try await Task.detached {
-                try ProjectStore.restoreProjectSpec(before, project: folder)
-                if Git.isRepository(folder) { try Git.commit(paths: ["specs/current"], message: "docs: undo the project spec update (\(slug))", in: folder) }
-            }.value
+            try await ProjectStore.restoreProjectSpec(before, project: folder)
+            await app?.readProjectSpecAreas(of: Project(folder: folder))
+            if await Git.isRepository(folder) { try await Git.commit(paths: ["specs/current"], message: "docs: undo the project spec update (\(slug))", in: folder) }
         } catch {
             lastError = error.localizedDescription
             return
         }
         projectSpecBefore = nil
         spec.projectSpec = nil
-        persist()
         await publish()
     }
 
     /// "Not now": the card folds into a link on the built banner.
     func projectSpecLater(_ later: Bool = true) {
         spec.projectSpec = later ? .later : nil
-        persist()
     }
 
     // MARK: - Send tasks (V2-35, OQ #47)
@@ -1457,9 +1392,9 @@ import MelSystem
             case .github:
                 guard let cli = app.gitHubCLI else { return }
                 let milestones = Set(drafts.compactMap(\.milestone))
-                await Task.detached { cli.prepareIssues(label: label, milestones: milestones, in: folder) }.value
+                await cli.prepareIssues(label: label, milestones: milestones, in: folder)
                 for draft in drafts {
-                    let issue = try await Task.detached { try cli.createIssue(title: draft.title, body: draft.body, label: label, milestone: draft.milestone, in: folder) }.value
+                    let issue = try await cli.createIssue(title: draft.title, body: draft.body, label: label, milestone: draft.milestone, in: folder)
                     record(issue, for: draft.task, in: &created)
                 }
             case .linear:
@@ -1481,7 +1416,6 @@ import MelSystem
     private func record(_ issue: String, for task: Int, in created: inout [String]) {
         spec.issues = (spec.issues ?? [:]).merging([task: issue]) { _, new in new }
         created.append(issue)
-        persist()
     }
 
     // MARK: - Merge into main (V2-22, V2-23)
@@ -1493,35 +1427,29 @@ import MelSystem
     /// shows its files (V2-23); otherwise `base` gets the tasks' commits and the spec branch goes.
     func mergeIntoMain() async {
         guard spec.build == .done, spec.mergedInto == nil, !isMerging, !isRunning else { return }
-        let (folder, branch, base, excluded) = (projectFolder, branch, baseBranch, melPaths)
+        let (folder, base) = (projectFolder, baseBranch)
         isMerging = true
         defer { isMerging = false }
         lastError = nil
         do {
-            let result = try await Task.detached { () throws -> (dirty: [String], conflict: MergeConflict?) in
-                let dirty = Git.uncommitted(in: folder, excluding: excluded) ?? []
-                guard dirty.isEmpty else { return (dirty, nil) }
-                let files = try Git.conflicts(merging: branch, into: base, in: folder)
-                guard files.isEmpty else {
-                    let bytes = files.reduce(0) { $0 + ((try? FileManager.default.attributesOfItem(atPath: folder.appending(path: $1).path(percentEncoded: false))[.size] as? Int) ?? 0) }
-                    return ([], MergeConflict(files: files, tokens: ConflictRun.tokens(fileBytes: bytes)))
-                }
-                try Git.merge(branch, into: base, in: folder)
-                return ([], nil)
-            }.value
-            if !result.dirty.isEmpty {
-                lastError = "Commit or put aside your changes first: \(result.dirty.prefix(3).joined(separator: ", "))\(result.dirty.count > 3 ? "…" : ""). Nothing was merged."
+            let dirty = await Git.uncommitted(in: folder, excluding: melPaths) ?? []
+            guard dirty.isEmpty else {
+                lastError = "Commit or put aside your changes first: \(dirty.prefix(3).joined(separator: ", "))\(dirty.count > 3 ? "…" : ""). Nothing was merged."
                 return
             }
-            mergeConflict = result.conflict
-            guard result.conflict == nil else { return }
+            let files = try await Git.conflicts(merging: branch, into: base, in: folder)
+            guard files.isEmpty else {
+                mergeConflict = MergeConflict(files: files, tokens: ConflictRun.tokens(fileBytes: await ProjectStore.bytes(of: files, project: folder)))
+                return
+            }
+            mergeConflict = nil
+            try await Git.merge(branch, into: base, in: folder)
         } catch {
             lastError = "Couldn’t merge into \(base): \(error.localizedDescription)"
             return
         }
         spec.mergedInto = base
         resolveReport = nil
-        persist()
     }
 
     func cancelMerge() { mergeConflict = nil }
@@ -1530,21 +1458,22 @@ import MelSystem
     /// files and commits the merge, with a report. A run that doesn't finish puts both branches back.
     func resolveConflict() async {
         guard let conflict = mergeConflict, runningTask == nil, !isRunning else { return }
-        let (folder, branch, base) = (projectFolder, branch, baseBranch)
+        let (folder, base) = (projectFolder, baseBranch)
         do {
-            try await Task.detached { try Git.startMerge(of: base, on: branch, in: folder) }.value
+            try await Git.startMerge(of: base, on: branch, in: folder)
         } catch {
             lastError = "Couldn’t start the merge: \(error.localizedDescription)"
             return
         }
         let access = BuildAccess(folders: conflict.files, commands: [])
+        projectAllowed = await ProjectStore.readAllowed(project: folder)
         activity = []
         denied = []
         isResolving = true
         // Task 0: the merge belongs to no task; its tokens count toward building.
         let end = await run(ConflictRun.prompt(base: base, branch: branch, files: conflict.files), step: .build, resume: nil, persist: true, build: (0, access))
         isResolving = false
-        let unfinished = await Task.detached { Git.isMerging(in: folder) }.value
+        let unfinished = Git.isMerging(in: folder)
         if case .done(let reply) = end, !unfinished {
             let report = BuildReport.parse(reply) ?? BuildReport()
             for decision in report.decisions {
@@ -1554,7 +1483,7 @@ import MelSystem
             mergeConflict = nil
             return
         }
-        try? await Task.detached { try Git.abortMerge(in: folder) }.value
+        try? await Git.abortMerge(in: folder)
         if case .stopped(let reason) = end, reason != .user { lastError = Self.message(reason) }
         else if case .done = end { lastError = "Claude Code didn’t finish the merge. Nothing was merged; \(base) and \(branch) are as they were." }
     }
@@ -1575,12 +1504,9 @@ import MelSystem
     /// V2-20: "Commit them, then run" or "Put them aside, then run".
     func clearBlockedRun(commit: Bool) async {
         guard let blocked = blockedRun, let task = tasks.first(where: { $0.number == blocked.task }) else { return }
-        let (folder, excluded, number) = (projectFolder, melPaths, task.number)
         do {
-            try await Task.detached {
-                if commit { try Git.commitAll(message: "chore: my changes before Mel’s task \(number)", excluding: excluded, in: folder) }
-                else { try Git.stash(message: "Mel: before task \(number)", excluding: excluded, in: folder) }
-            }.value
+            if commit { try await Git.commitAll(message: "chore: my changes before Mel’s task \(task.number)", excluding: melPaths, in: projectFolder) }
+            else { try await Git.stash(message: "Mel: before task \(task.number)", excluding: melPaths, in: projectFolder) }
         } catch {
             lastError = error.localizedDescription
             return
@@ -1593,15 +1519,13 @@ import MelSystem
 
     /// V2-21 Undo: the stopped task's changes go into a stash (never deleted) and it is ready again.
     func undoStopped(_ task: SpecTask) async {
-        let (folder, excluded, number) = (projectFolder, melPaths, task.number)
         do {
-            try await Task.detached { try Git.stash(message: "Mel: undone task \(number)", excluding: excluded, in: folder) }.value
+            try await Git.stash(message: "Mel: undone task \(task.number)", excluding: melPaths, in: projectFolder)
         } catch {
             lastError = error.localizedDescription
             return
         }
-        spec.runs?[task.number] = nil
-        persist()
+        spec.reopen(task.number)
     }
 
     /// "Open Terminal here": Claude Code in the project, ready for a pasted prompt.
@@ -1614,19 +1538,16 @@ import MelSystem
     func attach(_ files: [URL]) async throws {
         guard let store else { return }
         for file in files { spec.attachments.append(try await store.attach(copying: file)) }
-        persist()
     }
 
     func attachLog(_ text: String) async throws {
         guard let store else { return }
         spec.attachments.append(try await store.attachLog(text))
-        persist()
     }
 
     func removeAttachment(_ attachment: Attachment) async throws {
         try await store?.remove(attachment)
         spec.attachments.removeAll { $0 == attachment }
-        persist()
     }
 
     // MARK: - Handoff and system actions
@@ -1639,7 +1560,6 @@ import MelSystem
     func setBuild(_ state: BuildState?) {
         guard spec.stage == .done else { return }
         spec.build = state
-        persist()
     }
 
     /// Writes `prompts/task-NN.md`.
@@ -1649,9 +1569,7 @@ import MelSystem
     }
 
     /// "Write AGENTS.md": adds or updates Mel's marked block only.
-    private func writeAgentsMD() throws {
-        let url = projectFolder.appending(path: "AGENTS.md")
-        let existing = try? String(contentsOf: url, encoding: .utf8)
+    private func writeAgentsMD() async throws {
         let files = spec.size.files.map(\.fileName).joined(separator: ", ")
         let context = FileManager.default.fileExists(atPath: ProjectStore.contextFolder(project: projectFolder).path)
             ? "Read the project context in `.mel/project/` (product, tech, structure, principles) first. " : ""
@@ -1660,29 +1578,27 @@ import MelSystem
 
         \(context)The spec is in `specs/\(slug)/` (\(files), DECISIONS.md). \(spec.size == .quickFix ? "" : "Work one task at a time from `specs/\(slug)/prompts/`. ")Read DECISIONS.md before changing behavior. Mel writes these files; propose changes instead of editing them.
         """
-        try Data(AgentsFile.merge(existing: existing, block: block).utf8).write(to: url, options: .atomic)
+        try await ProjectStore.writeAgentsFile(block: block, project: projectFolder)
     }
 
     /// Writes the task prompts and, if asked, AGENTS.md; then commits `specs/<slug>/` (minus `.mel/`),
     /// `.mel/project/` and AGENTS.md.
     private func finish(commitToGit: Bool, writeAgentsFile: Bool) async throws {
         _ = try await writeTaskPrompts()
-        if writeAgentsFile { try writeAgentsMD() }
+        if writeAgentsFile { try await writeAgentsMD() }
         guard commitToGit else { return }
-        let (project, slug, message) = (projectFolder, slug, "Add spec for \(spec.name)")
-        try await Task.detached {
-            if !Git.isRepository(project) { try Git.initRepository(project) }
-            let agents = writeAgentsFile ? ["AGENTS.md"] : []
-            try Git.commit(paths: Git.specPaths(slug: slug, project: project) + agents, message: message, in: project)
-        }.value
+        let project = projectFolder
+        if !(await Git.isRepository(project)) { try await Git.initRepository(project) }
+        let agents = writeAgentsFile ? ["AGENTS.md"] : []
+        try await Git.commit(paths: Git.specPaths(slug: slug, project: project) + agents, message: "Add spec for \(spec.name)", in: project)
     }
 
     var canCommit: Bool { Git.isAvailable }
 
     // MARK: - Prompt text
 
-    private var intakePrompt: String {
-        var values = promptValues(drafting: spec.size.files[0])
+    private func intakePrompt() async -> String {
+        var values = await promptValues(drafting: spec.size.files[0])
         values["size"] = spec.size == .product ? "Product" : spec.size.boardLabel
         values["topics"] = spec.size.topics.map { "- \($0)" }.joined(separator: "\n")
         values["count"] = String(spec.size.intakeQuestions)
@@ -1692,19 +1608,18 @@ import MelSystem
 
     /// The values every prompt shares. In a running conversation the project context and the idea
     /// are already in it.
-    /// The project spec (`specs/current/`), read when a prompt or the merge needs it. Small files.
-    var projectSpec: ProjectSpec? { ProjectStore.readProjectSpec(project: spec.project) }
-
     /// V2-31: the cards for criteria that change a project spec rule.
-    private func todayQuestions(_ text: String, kind: DocKind) -> [Question] {
-        guard kind == .requirements || kind == .spec, let today = projectSpec else { return [] }
+    private func todayQuestions(_ text: String, kind: DocKind) async -> [Question] {
+        guard kind == .requirements || kind == .spec, let today = await ProjectStore.readProjectSpec(project: projectFolder) else { return [] }
         let criteria = MarkdownParser.blocks(text).compactMap { block -> (id: String, text: String)? in
             if case .criterion(let id, let text) = block { (id, text) } else { nil }
         }
         return Spec.todayQuestions(criteria: criteria, file: kind, today: today)
     }
 
-    private func promptValues(drafting kind: DocKind) -> [String: String] {
+    /// The project spec (`specs/current/`) is read for each prompt; small files.
+    private func promptValues(drafting kind: DocKind) async -> [String: String] {
+        let today = await ProjectStore.readProjectSpec(project: projectFolder)
         let project = app?.contexts[Project(folder: spec.project).id]?.promptText
         let attachments = spec.attachments.map { "- specs/\(slug)/.mel/attachments/\($0.fileName)" }
         let held = spec.conversation == nil ? nil : "(earlier in this conversation)"
@@ -1712,7 +1627,7 @@ import MelSystem
                 "project": held ?? project ?? "(no project context yet)",
                 "attachments": attachments.isEmpty ? "(none)" : attachments.joined(separator: "\n"),
                 "answers": spec.answersText, "decide": spec.decideText, "steps": kind.stepsText,
-                "today": projectSpec.flatMap { $0.areas.isEmpty ? nil : $0.promptText(about: spec.idea + "\n" + spec.answersText) }
+                "today": today.flatMap { $0.areas.isEmpty ? nil : $0.promptText(about: spec.idea + "\n" + spec.answersText) }
                     ?? "(No rules yet: specs/current/ is empty or missing.)"]
     }
 

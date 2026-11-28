@@ -52,15 +52,15 @@ struct RealGitHubTests {
         try "done\n".write(to: folder.appending(path: "task-1.txt"), atomically: true, encoding: .utf8)
         try git(folder, ["add", "-A"])
         try git(folder, ["commit", "--quiet", "-m", "feat: task 1\n\nMel-Task: real-test/1"])
-        try await Task.detached { try cli.push(branch: "mel/real-test", in: folder) }.value
+        try await cli.push(branch: "mel/real-test", in: folder)
         let report = BuildReport(works: ["task-1.txt says done."], decisions: [.init(title: "A text file", why: "Smallest change.", instead: "Nothing")])
-        let output = try await Task.detached { try cli.createPullRequest(branch: "mel/real-test", title: "Real test", body: PullRequest.body(slug: "real-test", reports: [report]), in: folder) }.value
+        let output = try await cli.createPullRequest(branch: "mel/real-test", title: "Real test", body: PullRequest.body(slug: "real-test", reports: [report]), in: folder)
         let pull = try #require(PullRequest(created: output), "gh pr create printed: \(output)")
         #expect(pull.url.absoluteString.hasPrefix("https://github.com/\(login)/\(name)/pull/"))
 
         var status = PullRequestStatus(state: .open, checks: [])
         for _ in 0..<40 {
-            let json = try await Task.detached { try cli.pullRequest(pull.number, in: folder) }.value
+            let json = try await cli.pullRequest(pull.number, in: folder)
             status = try PullRequestStatus.parse(json: json)
             if !status.checks.isEmpty, status.pending.isEmpty { break }
             try await Task.sleep(for: .seconds(6))
@@ -71,8 +71,8 @@ struct RealGitHubTests {
         #expect(status.failed.isEmpty)
 
         // GH-5: squashed, the branch deleted, this Mac on an up-to-date main.
-        try await Task.detached { try cli.merge(pull.number, auto: false, in: folder) }.value
-        let merged = try PullRequestStatus.parse(json: try await Task.detached { try cli.pullRequest(pull.number, in: folder) }.value)
+        try await cli.merge(pull.number, auto: false, in: folder)
+        let merged = try PullRequestStatus.parse(json: try await cli.pullRequest(pull.number, in: folder))
         #expect(merged.state == .merged)
         #expect(Git.branch(at: folder) == "main")
         #expect(FileManager.default.fileExists(atPath: folder.appending(path: "task-1.txt").path))

@@ -82,7 +82,8 @@ final class RealRunTests {
         note("  e.g. \(criteria.prefix(2))")
         let diagrams = MarkdownParser.blocks(session.documents[.architecture] ?? "").compactMap { block -> String? in if case .diagram(let text) = block { text } else { nil } }
         note("diagrams: \(diagrams.count), drawn \(diagrams.count { Flowchart.parse($0) != nil })")
-        note("project spec: \(ProjectStore.readProjectSpec(project: folder).map { "\($0.areas.count) areas, \($0.areas.reduce(0) { $0 + $1.rules.count }) rules" } ?? "none")")
+        let projectSpec = await ProjectStore.readProjectSpec(project: folder)
+        note("project spec: \(projectSpec.map { "\($0.areas.count) areas, \($0.areas.reduce(0) { $0 + $1.rules.count }) rules" } ?? "none")")
         note("plan ready: \(session.spec.isReady) · check \(session.spec.analyze)")
         note("spec tokens: " + session.spec.tokenSteps.map { "\($0.step.title) \(TokenStep.text($0.tokens))" }.joined(separator: ", ") + " · total \(TokenStep.text(session.spec.tokenTotal))")
         try #require(session.spec.isReady)

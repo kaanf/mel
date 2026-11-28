@@ -272,7 +272,7 @@ final class BoardSessionTests {
         let file = repo.appending(path: "specs/current/booking.md")
         #expect(try String(contentsOf: file, encoding: .utf8).contains("- B-1.1 WHEN a member taps Book, THE APP SHALL reserve a spot."))
         #expect(session.spec.projectSpec == .updated)
-        #expect(Git.uncommitted(in: repo, excluding: [".mel", "specs/" + session.spec.folder.lastPathComponent])?.isEmpty == true)
+        #expect(await Git.uncommitted(in: repo, excluding: [".mel", "specs/" + session.spec.folder.lastPathComponent])?.isEmpty == true)
         #expect(runner.requests.count == runs)
 
         await session.undoProjectSpecUpdate()
@@ -584,7 +584,7 @@ final class BoardSessionTests {
         for _ in 0..<100 where answers.withLock({ $0.isEmpty }) { try await Task.sleep(for: .milliseconds(20)) }
         #expect(answers.withLock { $0 } == [false, true])
         #expect(session.asks.isEmpty)
-        #expect(ProjectStore.readAllowed(project: repo) == ["Bash(pnpm install *)"])
+        #expect(await ProjectStore.readAllowed(project: repo) == ["Bash(pnpm install *)"])
         await session.stop()
         await running.value
 
@@ -709,7 +709,7 @@ final class BoardSessionTests {
         #expect(runner.requests.count == before + 1)
         #expect(session.spec.mergedInto == "main")
         #expect(Git.branch(at: repo) == "main")
-        #expect(!Git.hasBranch(session.branch, in: repo))
+        #expect(!(await Git.hasBranch(session.branch, in: repo)))
         #expect(try String(contentsOf: repo.appending(path: "shared.txt"), encoding: .utf8) == "task 2\n")
     }
 

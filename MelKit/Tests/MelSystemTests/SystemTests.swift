@@ -23,7 +23,7 @@ struct SystemActionsTests {
 }
 
 struct NotifierTests {
-    @Test func futureDateSchedulesPastOrNilShowsNow() throws {
+    @Test func futureDateSchedulesPastOrNilShowsNow() async throws {
         let reset = Date.now.addingTimeInterval(3600)
         let trigger = try #require(Notifier.trigger(at: reset))
         let next = try #require(trigger.nextTriggerDate())
@@ -50,40 +50,40 @@ struct GitTests {
 
     func cleanUp() { try? FileManager.default.removeItem(at: folder) }
 
-    @Test func initAndCommitOnlyGivenPaths() throws {
+    @Test func initAndCommitOnlyGivenPaths() async throws {
         defer { cleanUp() }
-        #expect(!Git.isRepository(folder))
-        try Git.initRepository(folder)
-        #expect(Git.isRepository(folder))
-        try Git.run(["config", "user.name", "Mel Tests"], in: folder)
-        try Git.run(["config", "user.email", "tests@example.com"], in: folder)
+        #expect(!(await Git.isRepository(folder)))
+        try await Git.initRepository(folder)
+        #expect(await Git.isRepository(folder))
+        try await Git.run(["config", "user.name", "Mel Tests"], in: folder)
+        try await Git.run(["config", "user.email", "tests@example.com"], in: folder)
 
         let specs = folder.appendingPathComponent("specs")
         try FileManager.default.createDirectory(at: specs, withIntermediateDirectories: true)
         try "# Product\n".write(to: specs.appendingPathComponent("PRODUCT.md"), atomically: true, encoding: .utf8)
         try "scratch\n".write(to: folder.appendingPathComponent("notes.txt"), atomically: true, encoding: .utf8)
 
-        try Git.commit(paths: ["specs"], message: "Add spec", in: folder)
+        try await Git.commit(paths: ["specs"], message: "Add spec", in: folder)
 
-        #expect(try Git.run(["log", "--format=%s"], in: folder) == "Add spec\n")
-        #expect(try Git.run(["ls-files"], in: folder) == "specs/PRODUCT.md\n")
+        #expect(try await Git.run(["log", "--format=%s"], in: folder) == "Add spec\n")
+        #expect(try await Git.run(["ls-files"], in: folder) == "specs/PRODUCT.md\n")
     }
 
-    @Test func specCommitSkipsMelStateAndRepeatsQuietly() throws {
+    @Test func specCommitSkipsMelStateAndRepeatsQuietly() async throws {
         defer { cleanUp() }
-        try Git.initRepository(folder)
-        try Git.run(["config", "user.name", "Mel Tests"], in: folder)
-        try Git.run(["config", "user.email", "tests@example.com"], in: folder)
+        try await Git.initRepository(folder)
+        try await Git.run(["config", "user.name", "Mel Tests"], in: folder)
+        try await Git.run(["config", "user.email", "tests@example.com"], in: folder)
         let state = folder.appendingPathComponent("specs/timer/.mel")
         try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
         try "{}".write(to: state.appendingPathComponent("state.json"), atomically: true, encoding: .utf8)
         try "# Tasks\n".write(to: folder.appendingPathComponent("specs/timer/TASKS.md"), atomically: true, encoding: .utf8)
 
-        try Git.commit(paths: Git.specPaths(slug: "timer", project: folder), message: "Add spec", in: folder)
-        try Git.commit(paths: Git.specPaths(slug: "timer", project: folder), message: "Again", in: folder)
+        try await Git.commit(paths: Git.specPaths(slug: "timer", project: folder), message: "Add spec", in: folder)
+        try await Git.commit(paths: Git.specPaths(slug: "timer", project: folder), message: "Again", in: folder)
 
-        #expect(try Git.run(["log", "--format=%s"], in: folder) == "Add spec\n")
-        #expect(try Git.run(["ls-files"], in: folder) == "specs/timer/TASKS.md\n")
+        #expect(try await Git.run(["log", "--format=%s"], in: folder) == "Add spec\n")
+        #expect(try await Git.run(["ls-files"], in: folder) == "specs/timer/TASKS.md\n")
     }
 
     func write(_ text: String, _ path: String) throws {
@@ -92,75 +92,75 @@ struct GitTests {
         try text.write(to: url, atomically: true, encoding: .utf8)
     }
 
-    @Test func aTaskIsFoundByItsTrailerAfterTheCopy() throws {
+    @Test func aTaskIsFoundByItsTrailerAfterTheCopy() async throws {
         defer { cleanUp() }
-        #expect(Git.head(at: folder) == nil)
-        try Git.initRepository(folder)
-        try Git.run(["config", "user.name", "Mel Tests"], in: folder)
-        try Git.run(["config", "user.email", "tests@example.com"], in: folder)
+        #expect(await Git.head(at: folder) == nil)
+        try await Git.initRepository(folder)
+        try await Git.run(["config", "user.name", "Mel Tests"], in: folder)
+        try await Git.run(["config", "user.email", "tests@example.com"], in: folder)
         try write("a\n", "a.txt")
-        try Git.commit(paths: ["."], message: "feat: old\n\nMel-Task: yoga/3", in: folder)
-        let base = try #require(Git.head(at: folder))
+        try await Git.commit(paths: ["."], message: "feat: old\n\nMel-Task: yoga/3", in: folder)
+        let base = try #require(await Git.head(at: folder))
 
-        #expect(Git.hasCommit(with: "Mel-Task: yoga/3", since: base, in: folder) == false)   // before the copy
+        #expect(await Git.hasCommit(with: "Mel-Task: yoga/3", since: base, in: folder) == false)   // before the copy
         try write("b\n", "a.txt")
-        try Git.commit(paths: ["."], message: "feat(booking): local store\n\nMel-Task: yoga/30", in: folder)
-        #expect(Git.hasCommit(with: "Mel-Task: yoga/3", since: base, in: folder) == false)
+        try await Git.commit(paths: ["."], message: "feat(booking): local store\n\nMel-Task: yoga/30", in: folder)
+        #expect(await Git.hasCommit(with: "Mel-Task: yoga/3", since: base, in: folder) == false)
         try write("c\n", "a.txt")
-        try Git.commit(paths: ["."], message: "feat(payments): checkout\n\nMel-Task: yoga/3", in: folder)
-        #expect(Git.hasCommit(with: "Mel-Task: yoga/3", since: base, in: folder) == true)
-        #expect(Git.hasCommit(with: "Mel-Task: yoga/3", since: "0000000", in: folder) == nil)
+        try await Git.commit(paths: ["."], message: "feat(payments): checkout\n\nMel-Task: yoga/3", in: folder)
+        #expect(await Git.hasCommit(with: "Mel-Task: yoga/3", since: base, in: folder) == true)
+        #expect(await Git.hasCommit(with: "Mel-Task: yoga/3", since: "0000000", in: folder) == nil)
     }
 
     /// V2-17 / V2-20: the spec's branch, what blocks Run (not the spec's own folder), commit or stash.
-    @Test func buildRunBranchAndUncommittedChanges() throws {
+    @Test func buildRunBranchAndUncommittedChanges() async throws {
         defer { cleanUp() }
-        try Git.initRepository(folder)
-        try Git.run(["config", "user.name", "Mel Tests"], in: folder)
-        try Git.run(["config", "user.email", "tests@example.com"], in: folder)
+        try await Git.initRepository(folder)
+        try await Git.run(["config", "user.name", "Mel Tests"], in: folder)
+        try await Git.run(["config", "user.email", "tests@example.com"], in: folder)
         try write("a\n", "a.txt")
-        try Git.commit(paths: ["."], message: "init", in: folder)
+        try await Git.commit(paths: ["."], message: "init", in: folder)
 
-        try Git.switchTo(branch: "mel/yoga", in: folder)
+        try await Git.switchTo(branch: "mel/yoga", in: folder)
         #expect(Git.branch(at: folder) == "mel/yoga")
-        try Git.switchTo(branch: "mel/yoga", in: folder)   // again: stays
+        try await Git.switchTo(branch: "mel/yoga", in: folder)   // again: stays
 
         try write("{}", "specs/yoga/.mel/state.json")
-        #expect(Git.uncommitted(in: folder, excluding: ["specs/yoga"]) == [])
+        #expect(await Git.uncommitted(in: folder, excluding: ["specs/yoga"]) == [])
         try write("b\n", "a.txt")
         try write("new\n", "src/new.txt")
-        #expect(Git.uncommitted(in: folder, excluding: ["specs/yoga"])?.sorted() == ["a.txt", "src/new.txt"])
+        #expect(await Git.uncommitted(in: folder, excluding: ["specs/yoga"])?.sorted() == ["a.txt", "src/new.txt"])
 
-        try Git.stash(message: "Mel: before task 1", excluding: ["specs/yoga"], in: folder)
-        #expect(Git.uncommitted(in: folder, excluding: ["specs/yoga"]) == [])
-        #expect(try Git.run(["stash", "list"], in: folder).contains("Mel: before task 1"))
+        try await Git.stash(message: "Mel: before task 1", excluding: ["specs/yoga"], in: folder)
+        #expect(await Git.uncommitted(in: folder, excluding: ["specs/yoga"]) == [])
+        #expect(try await Git.run(["stash", "list"], in: folder).contains("Mel: before task 1"))
 
         try write("c\n", "a.txt")
-        try Git.commitAll(message: "chore: my changes", excluding: ["specs/yoga"], in: folder)
-        #expect(Git.uncommitted(in: folder, excluding: ["specs/yoga"]) == [])
-        #expect(try Git.run(["ls-files"], in: folder) == "a.txt\n")
+        try await Git.commitAll(message: "chore: my changes", excluding: ["specs/yoga"], in: folder)
+        #expect(await Git.uncommitted(in: folder, excluding: ["specs/yoga"]) == [])
+        #expect(try await Git.run(["ls-files"], in: folder) == "a.txt\n")
     }
 
-    @Test func v2SpecCommitTakesOneSpecAndProjectContext() throws {
+    @Test func v2SpecCommitTakesOneSpecAndProjectContext() async throws {
         defer { cleanUp() }
-        try Git.initRepository(folder)
-        try Git.run(["config", "user.name", "Mel Tests"], in: folder)
-        try Git.run(["config", "user.email", "tests@example.com"], in: folder)
+        try await Git.initRepository(folder)
+        try await Git.run(["config", "user.name", "Mel Tests"], in: folder)
+        try await Git.run(["config", "user.email", "tests@example.com"], in: folder)
         try write("# Requirements\n", "specs/breaks/REQUIREMENTS.md")
         try write("{}", "specs/breaks/.mel/state.json")
         try write("# Spec\n", "specs/other/SPEC.md")
 
         // No .mel/project yet (A3 skipped): the commit still works.
-        try Git.commit(paths: Git.specPaths(slug: "breaks", project: folder), message: "Add spec", in: folder)
-        #expect(try Git.run(["ls-files"], in: folder) == "specs/breaks/REQUIREMENTS.md\n")
+        try await Git.commit(paths: Git.specPaths(slug: "breaks", project: folder), message: "Add spec", in: folder)
+        #expect(try await Git.run(["ls-files"], in: folder) == "specs/breaks/REQUIREMENTS.md\n")
 
         try write("# Tech\n", ".mel/project/tech.md")
         #expect(Git.specPaths(slug: "breaks", project: folder).last == ".mel/project")
-        try Git.commit(paths: Git.specPaths(slug: "breaks", project: folder), message: "Context", in: folder)
-        #expect(try Git.run(["ls-files"], in: folder) == ".mel/project/tech.md\nspecs/breaks/REQUIREMENTS.md\n")
+        try await Git.commit(paths: Git.specPaths(slug: "breaks", project: folder), message: "Context", in: folder)
+        #expect(try await Git.run(["ls-files"], in: folder) == ".mel/project/tech.md\nspecs/breaks/REQUIREMENTS.md\n")
     }
 
-    @Test func repositoriesOneLevelDeep() throws {
+    @Test func repositoriesOneLevelDeep() async throws {
         defer { cleanUp() }
         try FileManager.default.createDirectory(at: folder.appending(path: "b-app/.git"), withIntermediateDirectories: true)
         try write("gitdir: /elsewhere\n", "a-worktree/.git")
@@ -169,11 +169,11 @@ struct GitTests {
         try FileManager.default.createDirectory(at: folder.appending(path: ".hidden/.git"), withIntermediateDirectories: true)
         try write("", "file.txt")
 
-        #expect(Git.repositories(in: folder).map(\.url.lastPathComponent) == ["a-worktree", "b-app"])
-        #expect(Git.repositories(in: folder.appending(path: "missing")).isEmpty)
+        #expect(await Git.repositories(in: folder).map(\.url.lastPathComponent) == ["a-worktree", "b-app"])
+        #expect(await Git.repositories(in: folder.appending(path: "missing")).isEmpty)
     }
 
-    @Test func repositoryLanguageAndModified() throws {
+    @Test func repositoryLanguageAndModified() async throws {
         defer { cleanUp() }
         try write("ref: refs/heads/main\n", "web/.git/HEAD")
         try write("{}", "web/package.json")
@@ -185,39 +185,39 @@ struct GitTests {
         try FileManager.default.createDirectory(at: folder.appending(path: "plain/.git"), withIntermediateDirectories: true)
         try write("", "plain/notes.md")
 
-        let repos = Git.repositories(in: folder)
+        let repos = await Git.repositories(in: folder)
         #expect(repos.map(\.language) == [nil, "TypeScript"])
         #expect(repos.map(\.modified) == [nil, then])
 
         try write("", "web/.git/index")             // index wins over HEAD
-        #expect(try #require(Git.repositories(in: folder).last?.modified) > then)
+        #expect(try #require(await Git.repositories(in: folder).last?.modified) > then)
     }
 
-    @Test func branchAndFileCount() throws {
+    @Test func branchAndFileCount() async throws {
         defer { cleanUp() }
         #expect(Git.branch(at: folder) == nil)
-        #expect(Git.fileCount(at: folder) == nil)
-        try Git.run(["init", "--quiet", "--initial-branch", "feature/a3"], in: folder)
+        #expect(await Git.fileCount(at: folder) == nil)
+        try await Git.run(["init", "--quiet", "--initial-branch", "feature/a3"], in: folder)
         #expect(Git.branch(at: folder) == "feature/a3")
-        #expect(Git.fileCount(at: folder) == 0)
+        #expect(await Git.fileCount(at: folder) == 0)
 
         try write("a", "one.txt")
         try write("b", "dir/two words.txt")
         try write("c", "untracked.txt")
-        try Git.run(["add", "one.txt", "dir"], in: folder)
-        #expect(Git.fileCount(at: folder) == 2)
+        try await Git.run(["add", "one.txt", "dir"], in: folder)
+        #expect(await Git.fileCount(at: folder) == 2)
 
-        try Git.run(["config", "user.name", "Mel Tests"], in: folder)
-        try Git.run(["config", "user.email", "tests@example.com"], in: folder)
-        try Git.run(["commit", "--quiet", "-m", "x"], in: folder)
-        try Git.run(["checkout", "--quiet", "--detach"], in: folder)
+        try await Git.run(["config", "user.name", "Mel Tests"], in: folder)
+        try await Git.run(["config", "user.email", "tests@example.com"], in: folder)
+        try await Git.run(["commit", "--quiet", "-m", "x"], in: folder)
+        try await Git.run(["checkout", "--quiet", "--detach"], in: folder)
         #expect(Git.branch(at: folder) == nil)
 
         // A worktree's .git is a file pointing at its git dir.
         let worktree = folder.appending(path: "wt")
-        try Git.run(["worktree", "add", "--quiet", "-b", "side", worktree.path], in: folder)
+        try await Git.run(["worktree", "add", "--quiet", "-b", "side", worktree.path], in: folder)
         #expect(Git.branch(at: worktree) == "side")
-        #expect(Git.repositories(in: folder).first { $0.url.lastPathComponent == "wt" }?.modified != nil)
+        #expect(await Git.repositories(in: folder).first { $0.url.lastPathComponent == "wt" }?.modified != nil)
     }
 
     @Test(arguments: [
@@ -229,8 +229,8 @@ struct GitTests {
         #expect(Git.language(rootFiles: Set(files)) == language)
     }
 
-    @Test func failureCarriesGitOutput() throws {
+    @Test func failureCarriesGitOutput() async throws {
         defer { cleanUp() }
-        #expect(throws: Git.Failure.self) { try Git.commit(paths: ["specs"], message: "x", in: folder) }
+        await #expect(throws: Git.Failure.self) { try await Git.commit(paths: ["specs"], message: "x", in: folder) }
     }
 }

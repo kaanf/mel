@@ -1,6 +1,7 @@
 import Foundation
 
-/// Plain `git` calls. Synchronous: call off the main actor.
+/// Plain `git` calls. Those that start a process are async and run off the caller's actor; the few
+/// that read a small file in `.git` stay synchronous.
 public enum Git {
     public struct Failure: LocalizedError {
         public var output: String
@@ -22,12 +23,12 @@ public enum Git {
         return process.terminationStatus == 0
     }()
 
-    public static func isRepository(_ url: URL) -> Bool {
-        (try? run(["rev-parse", "--is-inside-work-tree"], in: url))?.hasPrefix("true") == true
+    @concurrent public static func isRepository(_ url: URL) async -> Bool {
+        (try? await run(["rev-parse", "--is-inside-work-tree"], in: url))?.hasPrefix("true") == true
     }
 
-    public static func initRepository(_ url: URL) throws {
-        try run(["init", "--quiet"], in: url)
+    @concurrent public static func initRepository(_ url: URL) async throws {
+        try await run(["init", "--quiet"], in: url)
     }
 
     /// What the v2 handoff commits: `specs/<slug>/` without its `.mel/` state, plus `.mel/project/`
@@ -47,7 +48,7 @@ public enum Git {
 
     /// A2: folders one level under `folder` that contain `.git` (a directory, or a file for worktrees), by name.
     /// Reads only each repo's root listing and two timestamps: no git process, no file walk.
-    public static func repositories(in folder: URL) -> [Repository] {
+    @concurrent public static func repositories(in folder: URL) async -> [Repository] {
         let manager = FileManager.default
         let children = (try? manager.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)) ?? []
@@ -73,9 +74,9 @@ public enum Git {
         return String(head.dropFirst(prefix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// A3: number of tracked files (`git ls-files -z`, one process); nil when git fails. Call off the main actor.
-    public static func fileCount(at repo: URL) -> Int? {
-        guard let output = try? run(["ls-files", "-z"], in: repo) else { return nil }
+    /// A3: number of tracked files (`git ls-files -z`, one process); nil when git fails.
+    @concurrent public static func fileCount(at repo: URL) async -> Int? {
+        guard let output = try? await run(["ls-files", "-z"], in: repo) else { return nil }
         return output.utf8.count(where: { $0 == 0 })
     }
 
@@ -104,22 +105,22 @@ public enum Git {
 
     /// Commits exactly `paths` (relative to `directory`, pathspecs allowed), leaving anything else the user
     /// staged alone. No-op when they have no changes, so finishing a spec twice doesn't fail.
-    public static func commit(paths: [String], message: String, in directory: URL) throws {
-        try run(["add", "--"] + paths, in: directory)
-        guard (try? run(["diff", "--cached", "--quiet", "--"] + paths, in: directory)) == nil else { return }
-        try run(["commit", "--quiet", "-m", message, "--"] + paths, in: directory)
+    @concurrent public static func commit(paths: [String], message: String, in directory: URL) async throws {
+        try await run(["add", "--"] + paths, in: directory)
+        guard (try? await run(["diff", "--cached", "--quiet", "--"] + paths, in: directory)) == nil else { return }
+        try await run(["commit", "--quiet", "-m", message, "--"] + paths, in: directory)
     }
 
     /// The commit HEAD points to; nil outside a repo or before the first commit.
-    public static func head(at repo: URL) -> String? {
-        (try? run(["rev-parse", "--verify", "--quiet", "HEAD"], in: repo))?.trimmingCharacters(in: .whitespacesAndNewlines)
+    @concurrent public static func head(at repo: URL) async -> String? {
+        (try? await run(["rev-parse", "--verify", "--quiet", "HEAD"], in: repo))?.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// V2-3: whether a commit after `commit` has the line `trailer` in its message (a task's
     /// `Mel-Task: slug/3`). Nil when git can't tell (not a repo, unknown commit).
-    public static func hasCommit(with trailer: String, since commit: String, in repo: URL) -> Bool? {
+    @concurrent public static func hasCommit(with trailer: String, since commit: String, in repo: URL) async -> Bool? {
         let pattern = "^" + NSRegularExpression.escapedPattern(for: trailer) + "$"
-        guard let found = try? run(["log", "\(commit)..HEAD", "--extended-regexp", "--grep=\(pattern)", "--format=%H", "-n", "1"], in: repo) else { return nil }
+        guard let found = try? await run(["log", "\(commit)..HEAD", "--extended-regexp", "--grep=\(pattern)", "--format=%H", "-n", "1"], in: repo) else { return nil }
         return !found.isEmpty
     }
 
@@ -131,38 +132,38 @@ public enum Git {
     }
 
     /// Changes that aren't committed, outside `excluded`: Run won't start over them (V2-20). Nil outside a repo.
-    public static func uncommitted(in repo: URL, excluding excluded: [String]) -> [String]? {
-        guard let status = try? run(["status", "--porcelain", "--untracked-files=all"] + pathspec(excluding: excluded), in: repo) else { return nil }
+    @concurrent public static func uncommitted(in repo: URL, excluding excluded: [String]) async -> [String]? {
+        guard let status = try? await run(["status", "--porcelain", "--untracked-files=all"] + pathspec(excluding: excluded), in: repo) else { return nil }
         return status.split(whereSeparator: \.isNewline).map { String($0.dropFirst(3)) }
     }
 
     /// The spec's branch, made from HEAD the first time.
-    public static func switchTo(branch: String, in repo: URL) throws {
-        if (try? run(["rev-parse", "--verify", "--quiet", "refs/heads/\(branch)"], in: repo)) != nil {
-            if Self.branch(at: repo) != branch { try run(["checkout", "--quiet", branch], in: repo) }
+    @concurrent public static func switchTo(branch: String, in repo: URL) async throws {
+        if await hasBranch(branch, in: repo) {
+            if Self.branch(at: repo) != branch { try await run(["checkout", "--quiet", branch], in: repo) }
         } else {
-            try run(["checkout", "--quiet", "-b", branch], in: repo)
+            try await run(["checkout", "--quiet", "-b", branch], in: repo)
         }
     }
 
     /// "Commit them, then run": everything outside `excluded`, as one commit.
-    public static func commitAll(message: String, excluding excluded: [String], in repo: URL) throws {
-        try run(["add", "--all"] + pathspec(excluding: excluded), in: repo)
-        try run(["commit", "--quiet", "-m", message], in: repo)
+    @concurrent public static func commitAll(message: String, excluding excluded: [String], in repo: URL) async throws {
+        try await run(["add", "--all"] + pathspec(excluding: excluded), in: repo)
+        try await run(["commit", "--quiet", "-m", message], in: repo)
     }
 
     /// "Put them aside" and Undo after Stop: a stash the user can get back, never a delete.
-    public static func stash(message: String, excluding excluded: [String], in repo: URL) throws {
-        try run(["stash", "push", "--include-untracked", "--quiet", "-m", message] + pathspec(excluding: excluded), in: repo)
+    @concurrent public static func stash(message: String, excluding excluded: [String], in repo: URL) async throws {
+        try await run(["stash", "push", "--include-untracked", "--quiet", "-m", message] + pathspec(excluding: excluded), in: repo)
     }
 
     // MARK: Merge into main (V2-22, V2-23)
 
     /// The files merging `branch` into `base` would conflict on, worked out without touching the
     /// working tree (`git merge-tree`). Empty when it merges cleanly.
-    public static func conflicts(merging branch: String, into base: String, in repo: URL) throws -> [String] {
+    @concurrent public static func conflicts(merging branch: String, into base: String, in repo: URL) async throws -> [String] {
         do {
-            _ = try run(["merge-tree", "--write-tree", "--name-only", "--no-messages", base, branch], in: repo)
+            _ = try await run(["merge-tree", "--write-tree", "--name-only", "--no-messages", base, branch], in: repo)
             return []
         } catch let failure as Failure {
             // Exit 1: the tree's id, then one conflicted file per line. Anything else is a real error.
@@ -174,17 +175,17 @@ public enum Git {
 
     /// Merge into main: `base` checked out, `branch` merged in (a fast-forward when `base` hasn't
     /// moved), and the merged branch deleted.
-    public static func merge(_ branch: String, into base: String, in repo: URL) throws {
-        try run(["checkout", "--quiet", base], in: repo)
-        try run(["merge", "--quiet", "--no-edit", branch], in: repo)
-        try run(["branch", "--quiet", "-d", branch], in: repo)
+    @concurrent public static func merge(_ branch: String, into base: String, in repo: URL) async throws {
+        try await run(["checkout", "--quiet", base], in: repo)
+        try await run(["merge", "--quiet", "--no-edit", branch], in: repo)
+        try await run(["branch", "--quiet", "-d", branch], in: repo)
     }
 
     /// "Let Claude Code resolve it": on `branch`, `base` merged in with its conflicts left in the files.
-    public static func startMerge(of base: String, on branch: String, in repo: URL) throws {
-        try switchTo(branch: branch, in: repo)
+    @concurrent public static func startMerge(of base: String, on branch: String, in repo: URL) async throws {
+        try await switchTo(branch: branch, in: repo)
         do {
-            try run(["merge", "--no-edit", base], in: repo)
+            try await run(["merge", "--no-edit", base], in: repo)
         } catch where isMerging(in: repo) {
             // Stopped on its conflicts, as meant.
         }
@@ -196,12 +197,13 @@ public enum Git {
     }
 
     /// A merge the resolve run didn't finish goes back: both branches as they were.
-    public static func abortMerge(in repo: URL) throws {
-        try run(["merge", "--abort"], in: repo)
+    @concurrent public static func abortMerge(in repo: URL) async throws {
+        try await run(["merge", "--abort"], in: repo)
     }
 
+    /// The one place a git process runs.
     @discardableResult
-    static func run(_ arguments: [String], in directory: URL) throws -> String {
+    @concurrent static func run(_ arguments: [String], in directory: URL) async throws -> String {
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments

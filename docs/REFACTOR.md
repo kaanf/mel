@@ -12,13 +12,13 @@ Her adım için geçerli:
 | Adım | Durum |
 | --- | --- |
 | R1 · ROADMAP › Status'u ayıklamak | Yapıldı |
-| R2 · `spec` kendini kaydetsin | Kabul edildi |
-| R3 · `Git` ve `GitHubCLI` arka planda | Kabul edildi |
-| R4 · Kalan dosya işleri store'larda | Kabul edildi |
+| R2 · `spec` kendini kaydetsin | Yapıldı |
+| R3 · `Git` ve `GitHubCLI` arka planda | Yapıldı |
+| R4 · Kalan dosya işleri store'larda | Yapıldı |
 | R5 · "Mel şu an ne yapıyor" için tek değer | Kabul edildi |
 | R6 · `run(…)`'ı üçe bölmek | Kabul edildi |
 | R7 · Hatalar yerine göre | Kabul edildi |
-| R8 · Task durumu yalnızca `MelSpec`'ten değişsin | Kabul edildi |
+| R8 · Task durumu yalnızca `MelSpec`'ten değişsin | Yapıldı |
 | R9 · `Spec`'in build alanlarını gruplamak | Beklemede, yapılmayacak |
 | R10 · `SpecSession`'ı dosyalara bölmek | Kabul edildi |
 

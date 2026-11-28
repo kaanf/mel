@@ -47,6 +47,11 @@ import MelSystem
     private(set) var loadingGitHubRepos = false
     /// Each project's GitHub repo, `owner/name` from its `origin`; nil when it has none.
     private(set) var remotes: [Project.ID: String] = [:]
+    /// Read from disk when a project is added and whenever Mel changes them, so views never go to disk:
+    /// each project's "Always in this project" rules (`.mel/allowed.txt`) and its number of areas in
+    /// `specs/current/` (none without the folder).
+    private(set) var allowed: [Project.ID: [String]] = [:]
+    private(set) var projectSpecAreaCounts: [Project.ID: Int] = [:]
     /// Settings › Specs › Open files in: the app for Open in Editor; nil is the Mac's default for Markdown.
     var editor: URL? {
         didSet { defaults.set(editor?.path(percentEncoded: false), forKey: Self.editorKey) }
@@ -139,7 +144,7 @@ import MelSystem
     /// V2-0: git repos in `~/Developer`, read off the main actor.
     func findRepositories() async {
         let folder = developerFolder
-        let found = await Task.detached { Git.repositories(in: folder) }.value
+        let found = await Git.repositories(in: folder)
         foundRepositories = found.map { FoundRepository(url: $0.url, language: $0.language, modified: $0.modified) }
     }
 
@@ -179,6 +184,8 @@ import MelSystem
         contextErrors[project.id] = nil
         branches[project.id] = nil
         remotes[project.id] = nil
+        allowed[project.id] = nil
+        projectSpecAreaCounts[project.id] = nil
         if projectID == project.id { projectID = nil }
         saveLibrary()
     }
@@ -189,13 +196,13 @@ import MelSystem
         guard !readingContext.contains(project.id) else { return }
         contextErrors[project.id] = nil
         let folder = project.folder
-        guard !ProjectStore.isEmpty(project: folder) else { contextErrors[project.id] = "There is no code in this folder yet."; return }
+        guard !(await ProjectStore.isEmpty(project: folder)) else { contextErrors[project.id] = "There is no code in this folder yet."; return }
         guard let runner = agentRunner() else { contextErrors[project.id] = "Claude Code isn't ready."; return }
         readingContext.insert(project.id)
         defer { readingContext.remove(project.id) }
         let mode = "Read the code in this folder first: the README, the build files and the main source folders."
         // The first project spec comes from the same reading (OQ #45); once it exists Mel keeps it.
-        let needsAreas = ProjectStore.readProjectSpec(project: folder) == nil
+        let needsAreas = await ProjectStore.readProjectSpec(project: folder) == nil
         let areas = needsAreas ? Self.areasRequest : ""
         // Reading and summing up the project: Haiku's job, at low effort (research 2026-11-27).
         let request = AgentRequest(prompt: Prompt.project.build(["mode": mode, "areas": areas]), workingDirectory: folder, persistSession: false, model: .haiku, effort: .low)
@@ -214,12 +221,11 @@ import MelSystem
             return
         }
         do {
-            try await Task.detached {
-                try ProjectStore.writeContext(context, project: folder)
-                if needsAreas, !context.areas.isEmpty {
-                    try ProjectStore.writeProjectSpec(ProjectSpec.numbered(context.areas.map { ($0.file, $0.title, $0.rules) }), project: folder)
-                }
-            }.value
+            try await ProjectStore.writeContext(context, project: folder)
+            if needsAreas, !context.areas.isEmpty {
+                try await ProjectStore.writeProjectSpec(ProjectSpec.numbered(context.areas.map { ($0.file, $0.title, $0.rules) }), project: folder)
+                await readProjectSpecAreas(of: project)
+            }
         } catch {
             contextErrors[project.id] = error.localizedDescription
             return
@@ -257,19 +263,27 @@ import MelSystem
     }
 
     /// Settings › Specs "Add Rule" and a rule's remove button.
-    func addRule(_ rule: String, to project: Project) throws {
-        try ProjectStore.addRule(rule, project: project.folder)
-        contexts[project.id] = ProjectStore.readContext(project: project.folder)
+    func addRule(_ rule: String, to project: Project) async throws {
+        contexts[project.id] = try await ProjectStore.addRule(rule, project: project.folder)
         if let i = projects.firstIndex(where: { $0.id == project.id }) { projects[i].hasContext = true }
     }
 
-    func removeRule(_ rule: String, from project: Project) throws {
-        try ProjectStore.removeRule(rule, project: project.folder)
-        contexts[project.id] = ProjectStore.readContext(project: project.folder)
+    func removeRule(_ rule: String, from project: Project) async throws {
+        contexts[project.id] = try await ProjectStore.removeRule(rule, project: project.folder)
     }
 
     /// Settings › Specs "How the app works today": the number of areas in `specs/current/`; nil without it.
-    func projectSpecAreas(of project: Project) -> Int? { ProjectStore.readProjectSpec(project: project.folder)?.areas.count }
+    func projectSpecAreas(of project: Project) -> Int? { projectSpecAreaCounts[project.id] }
+
+    private func readProjectFiles(of project: Project) async {
+        allowed[project.id] = await ProjectStore.readAllowed(project: project.folder)
+        await readProjectSpecAreas(of: project)
+    }
+
+    /// After Mel writes `specs/current/`.
+    func readProjectSpecAreas(of project: Project) async {
+        projectSpecAreaCounts[project.id] = await ProjectStore.readProjectSpec(project: project.folder)?.areas.count
+    }
 
     func showProjectSpec(of project: Project) {
         SystemActions.showInFinder(ProjectStore.projectSpecFolder(project: project.folder))
@@ -315,13 +329,13 @@ import MelSystem
 
     /// Intake's name for an untitled spec: renames its folder, and the project folder too when
     /// it was made for this spec this launch. Returns the spec's new folder.
-    func rename(_ id: Spec.ID, to name: String) throws -> URL {
+    func rename(_ id: Spec.ID, to name: String) async throws -> URL {
         guard let i = specs.firstIndex(where: { $0.id == id }) else { throw CocoaError(.fileNoSuchFile) }
         let old = Project(folder: specs[i].project)
         var project = old
         if ideaProjects.contains(old.id), specs(in: old).count == 1, let p = projects.firstIndex(where: { $0.id == old.id }) {
             let folder = SpecStore.freeFolder(name: name, in: old.folder.deletingLastPathComponent())
-            try FileManager.default.moveItem(at: old.folder, to: folder)
+            try await ProjectStore.move(old.folder, to: folder)
             projects[p].folder = folder.normalizedFolder
             project = projects[p]
             ideaProjects.remove(old.id)
@@ -329,12 +343,14 @@ import MelSystem
             contexts[project.id] = contexts.removeValue(forKey: old.id)
             branches[project.id] = branches.removeValue(forKey: old.id)
             remotes[project.id] = remotes.removeValue(forKey: old.id)
+            allowed[project.id] = allowed.removeValue(forKey: old.id)
+            projectSpecAreaCounts[project.id] = projectSpecAreaCounts.removeValue(forKey: old.id)
             if projectID == old.id { projectID = project.id }
             saveLibrary()
         }
         let current = SpecStore.specFolder(slug: specs[i].folder.lastPathComponent, project: project.folder)
         let folder = SpecStore.freeFolder(name: name, in: current.deletingLastPathComponent())
-        try FileManager.default.moveItem(at: current, to: folder)
+        try await ProjectStore.move(current, to: folder)
         specs[i].name = name
         specs[i].folder = folder
         return folder
@@ -358,7 +374,7 @@ import MelSystem
     /// Moves the whole project folder, code included, to the Trash and drops it from the list.
     func trashProject(_ project: Project) async throws {
         let folder = project.folder
-        try await Task.detached { try FileManager.default.trashItem(at: folder, resultingItemURL: nil) }.value
+        try await ProjectStore.trash(folder)
         removeProject(project)
     }
 
@@ -379,7 +395,7 @@ import MelSystem
         let cli = GitHubCLI(executable: executable)
         gitHubCLI = cli
         if case .signingIn = github { return }
-        if let login = await Task.detached(operation: { cli.login() }).value {
+        if let login = await cli.login() {
             github = .signedIn(login)
             await loadGitHubRepos()
         } else {
@@ -392,7 +408,7 @@ import MelSystem
         guard let cli = gitHubCLI, !loadingGitHubRepos else { return }
         loadingGitHubRepos = true
         defer { loadingGitHubRepos = false }
-        guard let json = try? await Task.detached(operation: { try cli.repos() }).value else { return }
+        guard let json = try? await cli.repos() else { return }
         githubRepos = (try? GitHubRepo.list(json: json)) ?? []
     }
 
@@ -430,11 +446,7 @@ import MelSystem
         guard !FileManager.default.fileExists(atPath: folder.path) else {
             throw CocoaError(.fileWriteFileExists, userInfo: [NSLocalizedDescriptionKey: "~/Developer/\(repo.name) already exists. Drop that folder on the window to use it."])
         }
-        let (name, parent) = (repo.nameWithOwner, developerFolder)
-        try await Task.detached {
-            try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
-            try cli.clone(name, to: folder)
-        }.value
+        try await cli.clone(repo.nameWithOwner, to: folder)
         return try startProject(folder)
     }
 
@@ -442,7 +454,7 @@ import MelSystem
     func createRepo(for project: Project, name: String, isPrivate: Bool) async throws {
         guard let cli = gitHubCLI else { throw CocoaError(.featureUnsupported) }
         let folder = project.folder
-        remotes[project.id] = try await Task.detached { try cli.create(name: name, isPrivate: isPrivate, from: folder) }.value
+        remotes[project.id] = try await cli.create(name: name, isPrivate: isPrivate, from: folder)
         branches[project.id] = Git.branch(at: folder)
     }
 
@@ -450,7 +462,7 @@ import MelSystem
     func connectRepo(_ repo: GitHubRepo, to project: Project) async throws {
         guard let cli = gitHubCLI else { throw CocoaError(.featureUnsupported) }
         let (folder, url) = (project.folder, repo.url)
-        try await Task.detached { try cli.connect(url, to: folder) }.value
+        try await cli.connect(url, to: folder)
         remotes[project.id] = repo.nameWithOwner
         branches[project.id] = Git.branch(at: folder)
     }
@@ -492,23 +504,15 @@ import MelSystem
 
     // MARK: Allowed while building (OQ #40)
 
-    /// Bumped on every change, so Settings › Specs reads `.mel/allowed.txt` again.
-    private var allowedChanges = 0
-
     /// "Always in this project", as Claude Code rules.
-    func allowedRules(of project: Project) -> [String] {
-        _ = allowedChanges
-        return ProjectStore.readAllowed(project: project.folder)
+    func allowedRules(of project: Project) -> [String] { allowed[project.id] ?? [] }
+
+    func allow(_ rules: [String], in folder: URL) async throws {
+        allowed[Project(folder: folder).id] = try await ProjectStore.addAllowed(rules, project: folder)
     }
 
-    func allow(_ rules: [String], in folder: URL) throws {
-        try ProjectStore.addAllowed(rules, project: folder)
-        allowedChanges += 1
-    }
-
-    func disallow(_ rule: String, in project: Project) throws {
-        try ProjectStore.removeAllowed(rule, project: project.folder)
-        allowedChanges += 1
+    func disallow(_ rule: String, in project: Project) async throws {
+        allowed[project.id] = try await ProjectStore.removeAllowed(rule, project: project.folder)
     }
 
     /// Projects whose tasks run anything without asking; `specs/` and `.mel/` stay refused (user, 2026-11-28).
@@ -549,6 +553,7 @@ import MelSystem
         contexts[project.id] = context
         branches[project.id] = Git.branch(at: folder)
         remotes[project.id] = Git.origin(at: folder).flatMap(gitHubName(remote:))
+        Task { await readProjectFiles(of: project) }
         for var spec in SpecStore.scan(project: project.folder) where !specs.contains(where: { $0.id == spec.id }) {
             // A board that was working when Mel quit waits for Resume: nothing runs on launch.
             if spec.halted == nil, let step = spec.nextStep { spec.halt(.user, during: step) }

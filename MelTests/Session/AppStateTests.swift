@@ -75,7 +75,7 @@ struct AppStateTests {
         #expect(ModelStep(.requirements) == .productFiles)
     }
 
-    @Test func ideaSpecsGoUnderDeveloperAndTakeIntakesName() throws {
+    @Test func ideaSpecsGoUnderDeveloperAndTakeIntakesName() async throws {
         let app = AppState(adapter: ClaudeCode(), makeRunner: { _ in fatalError() }, defaults: UserDefaults(suiteName: "mel-app-\(UUID().uuidString)")!)
         app.developerFolder = folder.appending(path: "Developer", directoryHint: .isDirectory)
         let first = try app.createSpec(name: Spec.untitledName, idea: "Climbing gym.", size: .product, project: nil)
@@ -84,7 +84,7 @@ struct AppStateTests {
         #expect(first.spec.project.deletingLastPathComponent().lastPathComponent == "Developer")
 
         // The idea's project folder moves with the spec; the other project stays.
-        let folder = try app.rename(second.spec.id, to: "Bakery Orders")
+        let folder = try await app.rename(second.spec.id, to: "Bakery Orders")
         #expect(folder.path.hasSuffix("/Developer/bakery-orders/specs/bakery-orders"))
         #expect(FileManager.default.fileExists(atPath: folder.appending(path: ".mel/state.json").path))
         #expect(app.projects.map(\.name) == ["untitled-spec", "bakery-orders"])
@@ -93,12 +93,12 @@ struct AppStateTests {
 
         // A spec in a project the user added keeps the project folder.
         let added = try app.createSpec(name: Spec.untitledName, idea: "Fix.", size: .feature, project: app.projects[1])
-        let renamed = try app.rename(added.spec.id, to: "Bakery Orders")
+        let renamed = try await app.rename(added.spec.id, to: "Bakery Orders")
         #expect(renamed.path.hasSuffix("/bakery-orders/specs/bakery-orders-2"))
         #expect(app.projects.map(\.name) == ["untitled-spec", "bakery-orders"])
     }
 
-    @Test func currentProjectIsRememberedAndRulesAreEdited() throws {
+    @Test func currentProjectIsRememberedAndRulesAreEdited() async throws {
         let defaults = UserDefaults(suiteName: "mel-app-\(UUID().uuidString)")!
         let app = AppState(adapter: ClaudeCode(), makeRunner: { _ in fatalError() }, defaults: defaults)
         var projects: [Project] = []
@@ -111,10 +111,10 @@ struct AppStateTests {
         app.projectID = projects[1].id
         #expect(AppState(adapter: ClaudeCode(), makeRunner: { _ in fatalError() }, defaults: defaults).currentProject?.name == "bakery")
 
-        try app.addRule("No new dependency without a reason.", to: projects[1])
-        try app.addRule("Every check gets a test.", to: projects[1])
+        try await app.addRule("No new dependency without a reason.", to: projects[1])
+        try await app.addRule("Every check gets a test.", to: projects[1])
         #expect(app.contexts[projects[1].id]?.rules == ["No new dependency without a reason.", "Every check gets a test."])
-        try app.removeRule("No new dependency without a reason.", from: projects[1])
+        try await app.removeRule("No new dependency without a reason.", from: projects[1])
         #expect(app.contexts[projects[1].id]?.rules == ["Every check gets a test."])
 
         app.removeProject(projects[1])

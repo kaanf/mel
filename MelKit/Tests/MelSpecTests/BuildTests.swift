@@ -159,4 +159,54 @@ struct BuildTests {
         #expect(spec.status(of: tasks[0], in: BuildStep.steps(tasks)) == .asking(question!))
         #expect(tasks[0].answerPrompt("The last schedule").contains("My answer: The last schedule"))
     }
+
+    @Test func aRunInMelKeepsItsSessionAndAddsUpTokens() {
+        var spec = yoga
+        spec.opened(1, session: "nothing to open")
+        #expect(spec.runs == nil)
+        spec.started(1, prompt: "p")
+        spec.opened(1, session: "build-1")
+        spec.spent(1_000, on: 1)
+        spec.spent(500, on: 1)
+        #expect(spec.runs?[1]?.session == "build-1")
+        #expect(spec.runs?[1]?.tokens == 1_500)
+        #expect(spec.runs?[1]?.state == .running)
+    }
+
+    @Test func aStoppedRunKeepsWhatItDid() {
+        var spec = yoga
+        spec.started(1, prompt: "p")
+        spec.opened(1, session: "build-1")
+        spec.spent(800, on: 1)
+        spec.reported(1, BuildReport(works: ["Members can book."]))
+        spec.stopped(1)
+        #expect(spec.runs?[1]?.state == .stopped)
+        #expect(spec.runs?[1]?.session == "build-1")
+        #expect(spec.runs?[1]?.tokens == 800)
+        #expect(spec.runs?[1]?.report?.works == ["Members can book."])
+        #expect(spec.runs?[1]?.prompt == "p")
+    }
+
+    @Test func aQuestionIsAskedAndGoneWhenTheRunResumes() {
+        var spec = yoga
+        spec.started(1, prompt: "p")
+        let question = BuildQuestion(title: "Offline?", why: "", options: [])
+        spec.asked(1, question)
+        #expect(spec.status(of: tasks[0], in: BuildStep.steps(tasks)) == .asking(question))
+        spec.stopped(1)
+        spec.resumed(1)
+        #expect(spec.runs?[1]?.state == .running)
+        #expect(spec.runs?[1]?.question == nil)
+        #expect(spec.runs?[1]?.prompt == "p")
+    }
+
+    @Test func onlyDoneTasksArePushed() {
+        var spec = yoga
+        spec.started(1, prompt: "p")
+        spec.started(2, prompt: "p")
+        spec.finished(1, passed: true, prompt: "p", of: tasks)
+        spec.pushedDone()
+        #expect(spec.runs?[1]?.pushed == true)
+        #expect(spec.runs?[2]?.pushed == nil)
+    }
 }

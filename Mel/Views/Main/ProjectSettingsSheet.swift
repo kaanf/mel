@@ -65,7 +65,7 @@ struct ProjectSettingsSheet: View {
                 HStack(alignment: .top, spacing: Theme.Space.x8) {
                     Text(rule).textStyle(Theme.Text.calloutLoose).frame(maxWidth: .infinity, alignment: .leading)
                     Button {
-                        do { try state.removeRule(rule, from: project) } catch { self.error = error.localizedDescription }
+                        Task { do { try await state.removeRule(rule, from: project) } catch { self.error = error.localizedDescription } }
                     } label: {
                         DesignIcon(glyph: .close, size: Theme.Size.readyCheck, weight: 2)
                             .foregroundStyle(Theme.Colors.secondaryLabel)
@@ -127,7 +127,7 @@ struct ProjectSettingsSheet: View {
                 HStack(alignment: .top, spacing: Theme.Space.x8) {
                     Text(AllowedRule.label(rule)).textStyle(Theme.Text.codeCaptionLoose).frame(maxWidth: .infinity, alignment: .leading)
                     Button {
-                        do { try state.disallow(rule, in: project) } catch { self.error = error.localizedDescription }
+                        Task { do { try await state.disallow(rule, in: project) } catch { self.error = error.localizedDescription } }
                     } label: {
                         DesignIcon(glyph: .close, size: Theme.Size.readyCheck, weight: 2)
                             .foregroundStyle(Theme.Colors.secondaryLabel)
@@ -155,7 +155,7 @@ struct ProjectSettingsSheet: View {
         let rule = (newRule ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         newRule = nil
         guard !rule.isEmpty else { return }
-        do { try state.addRule(rule, to: project) } catch { self.error = error.localizedDescription }
+        Task { do { try await state.addRule(rule, to: project) } catch { self.error = error.localizedDescription } }
     }
 }
 
