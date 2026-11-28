@@ -527,8 +527,8 @@ import MelSystem
         var values = promptValues(drafting: kind)
         if partial.isEmpty { values["approved"] = filesText(spec.size.files.prefix { $0 != kind }.filter(spec.written.contains)) }
         let prompt = partial.isEmpty
-            ? Prompt(drafting: kind).build(values, fillGaps: spec.fillGaps, language: spec.language)
-            : Prompt.continue.build(["file": kind.fileName, "partial": partial], language: spec.language)
+            ? Prompt(drafting: kind).build(values, fillGaps: spec.fillGaps, whenThen: spec.whenThen ?? true, language: spec.language)
+            : Prompt.continue.build(["file": kind.fileName, "partial": partial], whenThen: spec.whenThen ?? true, language: spec.language)
         switch await stream(kind, prompt: prompt, step: TokenStep(file: kind), from: partial) {
         case .stopped(.sessionNotFound):
             return await draftOnBoard(kind, fresh: true)
@@ -606,7 +606,7 @@ import MelSystem
         let spent = spec.tokens?[.changes] ?? 0
         activity = []
         lastChange = nil
-        let end = await converse(Prompt.change.build(values, fillGaps: spec.fillGaps, language: spec.language), step: .changes)
+        let end = await converse(Prompt.change.build(values, fillGaps: spec.fillGaps, whenThen: spec.whenThen ?? true, language: spec.language), step: .changes)
         switch end {
         case .done(let reply):
             // Edits that weren't put in place: the conversation's idea of these files is wrong now.
@@ -777,7 +777,7 @@ import MelSystem
         rewriting = kind
         telling = unplaced.request
         defer { rewriting = nil; telling = nil }
-        let end = await stream(kind, prompt: Prompt.rewrite.build(values, fillGaps: spec.fillGaps, language: spec.language), step: .changes)
+        let end = await stream(kind, prompt: Prompt.rewrite.build(values, fillGaps: spec.fillGaps, whenThen: spec.whenThen ?? true, language: spec.language), step: .changes)
         if case .stopped(.sessionNotFound) = end {
             write(before, for: kind)
             return await rewriteUnplaced()

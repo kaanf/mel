@@ -55,6 +55,13 @@ struct PromptTests {
         #expect(!off.contains("[!ASSUMPTION]"))
     }
 
+    @Test func whenThenOffAsksForEARS() {
+        let off = Prompt.spec.build([:], whenThen: false, language: .turkish)
+        #expect(off.contains("THE APP SHALL"))
+        #expect(off.range(of: "## Criteria format")!.lowerBound < off.range(of: "## Language")!.lowerBound)
+        #expect(!Prompt.spec.build([:]).contains("## Criteria format"))
+    }
+
     @Test func languageIsAppendedOnlyWhenSet() {
         let turkish = Prompt.intake.build([:], language: .turkish)
         #expect(turkish.contains("Write everything the user reads in Turkish"))

@@ -302,11 +302,11 @@ public enum MarkdownParser {
             return .task(id: id.map(String.init) ?? "", text: String(text), done: done, covers: [])
         }
         // Criterion: `<n>.<m> WHEN …, THEN …` (OQ #48), or EARS with SHALL from before 0.12; a bug fix's
-        // `<n> WHEN …` (SPEC.md › What should happen).
+        // `<n> WHEN …` (SPEC.md › What should happen), or EARS with When / Then off.
         if let id = leadingID(item), item.dropFirst(id.count).first == " " {
             let text = item.dropFirst(id.count + 1)
             if id.contains("."), text.contains("SHALL") || text.contains(" THEN ") { return .criterion(id: String(id), text: String(text)) }
-            if text.hasPrefix("WHEN ") { return .criterion(id: String(id), text: String(text)) }
+            if text.hasPrefix("WHEN ") || text.contains("SHALL") { return .criterion(id: String(id), text: String(text)) }
         }
         // Quality requirement: `Q<n> …`.
         let q = item.dropFirst().prefix(while: \.isNumber)

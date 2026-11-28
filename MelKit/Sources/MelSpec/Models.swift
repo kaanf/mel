@@ -16,6 +16,8 @@ public struct Spec: Codable, Identifiable, Hashable, Sendable {
     public var analysis: AnalyzeResult?
     /// B1 "Let Mel fill small gaps". Off: no assumptions; gaps become open questions.
     public var fillGaps: Bool
+    /// Settings › Specs "Write criteria as When / Then" when the spec was made; false asks for EARS. Nil (before 0.12.1) is on.
+    public var whenThen: Bool?
     /// What the agent writes in (A1, Settings); nil for specs made before 0.4, written in the idea's language.
     public var language: SpecLanguage?
     /// Board: the agent stopped; nothing runs until the user resumes.
@@ -46,7 +48,7 @@ public struct Spec: Codable, Identifiable, Hashable, Sendable {
     public var conversation: Conversation?
 
     /// A new spec starts with the intake questions and every file of its size waiting.
-    public init(id: UUID = UUID(), name: String, idea: String, size: SpecSize = .product, folder: URL, stage: Stage = .discovery, docs: [DocKind: DocStatus]? = nil, questions: [Question] = [], coverage: [CoverageItem] = [], attachments: [Attachment] = [], analyze: AnalyzeStatus = .locked, analysis: AnalyzeResult? = nil, fillGaps: Bool = true, language: SpecLanguage? = nil) {
+    public init(id: UUID = UUID(), name: String, idea: String, size: SpecSize = .product, folder: URL, stage: Stage = .discovery, docs: [DocKind: DocStatus]? = nil, questions: [Question] = [], coverage: [CoverageItem] = [], attachments: [Attachment] = [], analyze: AnalyzeStatus = .locked, analysis: AnalyzeResult? = nil, fillGaps: Bool = true, whenThen: Bool = true, language: SpecLanguage? = nil) {
         self.id = id
         self.name = name
         self.idea = idea
@@ -60,6 +62,7 @@ public struct Spec: Codable, Identifiable, Hashable, Sendable {
         self.analyze = analyze
         self.analysis = analysis
         self.fillGaps = fillGaps
+        self.whenThen = whenThen ? nil : false
         self.language = language
     }
 

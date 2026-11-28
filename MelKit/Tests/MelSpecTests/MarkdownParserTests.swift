@@ -36,7 +36,7 @@ struct MarkdownParserTests {
         ])
     }
 
-    /// OQ #48: WHEN … THEN … criteria, wrapped or not; a bug fix's numbered `1 WHEN …`; EARS still read.
+    /// OQ #48: WHEN … THEN … criteria, wrapped or not; a bug fix's numbered `1 WHEN …`; EARS still read (When / Then off).
     @Test func whenThenCriteria() {
         let blocks = MarkdownParser.blocks("""
             - 1.1 WHEN a member books a class with free spots,
@@ -44,6 +44,7 @@ struct MarkdownParserTests {
             - Q1 WHEN the schedule opens, THEN it appears in under 1 second.
             - 1 WHEN a member cancels late, THEN the credit is kept.
             - 2.1 WHEN a member pays, THE APP SHALL email the gift card.
+            - 2 IF the card is declined, THE APP SHALL keep the booking open.
             - 1 apple
             """)
         #expect(blocks == [
@@ -51,6 +52,7 @@ struct MarkdownParserTests {
             .criterion(id: "Q1", text: "WHEN the schedule opens, THEN it appears in under 1 second."),
             .criterion(id: "1", text: "WHEN a member cancels late, THEN the credit is kept."),
             .criterion(id: "2.1", text: "WHEN a member pays, THE APP SHALL email the gift card."),
+            .criterion(id: "2", text: "IF the card is declined, THE APP SHALL keep the booking open."),
             .listItem("1 apple"),
         ])
     }

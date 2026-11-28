@@ -16,6 +16,7 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 - **Diagrams.** A mermaid flowchart in a spec file is drawn in the Formatted view, with what the spec changes in blue and what it adds in green.
 - **Split suggestion.** An idea that describes two separate features is offered as two specs on New.
 - **A model for each step.** Settings › Agents lets you pick the model for questions, the product files, ARCHITECTURE.md, TASKS.md, checks, Tell Mel changes and building.
+- **Two new switches in Settings › Specs.** Write criteria as When / Then (turn it off for classic EARS, WHEN … THE APP SHALL …) and Suggest splitting big requests.
 
 ### Changed
 - **Criteria read WHEN … THEN ….** New specs write every acceptance criterion as one WHEN … THEN … sentence, shown with small WHEN / THEN labels.

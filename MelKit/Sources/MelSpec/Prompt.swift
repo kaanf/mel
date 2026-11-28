@@ -3,7 +3,8 @@ import Foundation
 /// Prompt templates bundled from `Prompts/*.md`, filled by plain `{{placeholder}}` replacement.
 /// Drafting, change and rewrite prompts share the rules through `{{rules}}`, which `build` fills itself:
 /// `rules.md`, or `rules-no-gaps.md` when the user turned "Let Mel fill small gaps" off.
-/// With a `language`, `language.md` is appended so every prompt of a spec writes in it.
+/// With a `language`, `language.md` is appended so every prompt of a spec writes in it; with
+/// `whenThen` off, `ears.md` asks for EARS criteria instead (Settings › Specs, OQ #48).
 public enum Prompt: String, CaseIterable, Sendable {
     case project, intake
     case product, requirements, experience, architecture, tasks, spec
@@ -19,7 +20,7 @@ public enum Prompt: String, CaseIterable, Sendable {
 
     /// The template with each `{{key}}` replaced by `values[key]` in one pass, so values that
     /// contain `{{…}}` themselves are left alone. Unknown keys stay as written.
-    public func build(_ values: [String: String], fillGaps: Bool = true, language: SpecLanguage? = nil) -> String {
+    public func build(_ values: [String: String], fillGaps: Bool = true, whenThen: Bool = true, language: SpecLanguage? = nil) -> String {
         let values = values.merging(["rules": Self.load(fillGaps ? "rules" : "rules-no-gaps")]) { mine, _ in mine }
         var output = ""
         var rest = Self.load(rawValue)[...]
@@ -29,6 +30,7 @@ public enum Prompt: String, CaseIterable, Sendable {
             rest = rest[close.upperBound...]
         }
         output += rest
+        if !whenThen { output += "\n\n" + Self.load("ears") }
         guard let language else { return output }
         return output + "\n\n" + Self.load("language").replacing("{{language}}", with: language.promptName)
     }

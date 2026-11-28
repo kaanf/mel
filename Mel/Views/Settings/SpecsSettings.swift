@@ -8,6 +8,8 @@ struct SpecsSettings: View {
     @Environment(AppState.self) private var state
     @AppStorage("showSidebarFiles") private var showsSidebarFiles = false
     @AppStorage("fillGaps") private var fillsGaps = true
+    @AppStorage("whenThen") private var writesWhenThen = true
+    @AppStorage("suggestSplit") private var suggestsSplit = true
     @AppStorage("showTokens") private var showsTokens = true
     @AppStorage("writeAgentsFile") private var writesAgentsFile = true
     @AppStorage("commitSpec") private var commitsSpec = true
@@ -34,6 +36,10 @@ struct SpecsSettings: View {
             }
             group("Writing a spec") {
                 toggle("Let Mel guess small details", "Each guess is listed on the board so you can check it.", $fillsGaps)
+                separator
+                toggle("Write criteria as When / Then", writesWhenThen ? "WHEN the situation, THEN what must be true. Checks and tests are written from them." : "Off: classic EARS, WHEN … THE APP SHALL …. For new specs.", $writesWhenThen)
+                separator
+                toggle("Suggest splitting big requests", "An idea with two separate features is offered as two specs on New.", $suggestsSplit)
                 separator
                 toggle("Show token use on the board", "A small total in the board toolbar. Click it to see each step.", $showsTokens)
                 separator

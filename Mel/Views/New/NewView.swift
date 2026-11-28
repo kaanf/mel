@@ -7,6 +7,8 @@ import MelSpec
 struct NewView: View {
     @Environment(AppState.self) private var state
     @AppStorage("fillGaps") private var fillsGaps = true
+    @AppStorage("whenThen") private var writesWhenThen = true
+    @AppStorage("suggestSplit") private var suggestsSplit = true
     @State var idea = ""
     /// The size the user picked on the chip; nil while Mel's guess stands.
     @State private var size: SpecSize?
@@ -38,7 +40,7 @@ struct NewView: View {
     private var planned: SpecSize { size ?? SpecSize.guess(from: idea, hasProject: project != nil) }
     private var canStart: Bool { !text.isEmpty && state.agent.isReady }
     /// V2-30: a feature or technical change that reads like two (Swift, no tokens).
-    private var parts: [String]? { planned == .feature || planned == .technical ? SpecSize.splitParts(of: text) : nil }
+    private var parts: [String]? { suggestsSplit && (planned == .feature || planned == .technical) ? SpecSize.splitParts(of: text) : nil }
 
     var body: some View {
         ScrollView {
@@ -293,11 +295,11 @@ struct NewView: View {
             // V2-30 Split: the second spec waits under Needs you with its words; the first is planned now.
             var name = name, idea = text
             if split == true, let parts {
-                _ = try state.createSpec(name: SpecSize.splitName(parts[1]), idea: parts[1], size: planned, project: project, fillGaps: fillsGaps, files: [])
+                _ = try state.createSpec(name: SpecSize.splitName(parts[1]), idea: parts[1], size: planned, project: project, fillGaps: fillsGaps, whenThen: writesWhenThen, files: [])
                 (name, idea) = (SpecSize.splitName(parts[0]), parts[0])
             }
             // A new product gets its own folder; a feature or a fix goes into the project.
-            _ = try state.createSpec(name: name, idea: idea, size: planned, project: planned == .product ? nil : project, fillGaps: fillsGaps, files: files)
+            _ = try state.createSpec(name: name, idea: idea, size: planned, project: planned == .product ? nil : project, fillGaps: fillsGaps, whenThen: writesWhenThen, files: files)
             onStart()
         } catch {
             self.error = error.localizedDescription
@@ -366,7 +368,7 @@ struct NewView: View {
                 defer { isCreating = false }
                 isNaming = false
                 do {
-                    _ = try state.createSpec(name: name, idea: text, size: planned, project: nil, fillGaps: fillsGaps, files: files)
+                    _ = try state.createSpec(name: name, idea: text, size: planned, project: nil, fillGaps: fillsGaps, whenThen: writesWhenThen, files: files)
                 } catch {
                     self.error = error.localizedDescription
                     return
@@ -388,7 +390,7 @@ struct NewView: View {
                 do {
                     let project = try await state.cloneProject(repo)
                     isNaming = false
-                    _ = try state.createSpec(name: name, idea: text, size: planned, project: project, fillGaps: fillsGaps, files: files)
+                    _ = try state.createSpec(name: name, idea: text, size: planned, project: project, fillGaps: fillsGaps, whenThen: writesWhenThen, files: files)
                     onStart()
                 } catch {
                     isNaming = false
