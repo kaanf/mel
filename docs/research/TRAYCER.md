@@ -82,7 +82,7 @@ The mess is not in the small. It is in two files that hold everything and in sta
 
 Their repo is not a model to copy (the GUI's own rules file is 507 lines; a lint run needs 9 GB). Three habits are worth taking:
 
-1. **A component owns how it looks; a call site only places it.** Enforced by lint: a `px-3` on a `<Button>` is an error whose fix is a new size variant. Mel has the tokens (`Theme.swift`) but not the rule; `BuildView` builds cards from raw stacks and paddings.
+1. **A component owns how it looks; a call site only places it.** Enforced by lint: a `px-3` on a `<Button>` is an error whose fix is a new size variant. Mel mostly works this way already (`DesignButton`, `AccentPill`, `StateChip`, the `.surface` modifier). What is left is small: `BuildView` spells out the same banner (fill, elevation, radius) at four call sites instead of naming it once.
 2. **One seam per kind of change.** Server data only through query hooks, UI state only in stores, a command is one function called by both the palette and the button. Mel's seam for spec state should be `MelSpec` methods (C6) and one place that saves (C5).
 3. **A written list of slop they keep finding** (`AGENTS.md` › "Slop the sweep keeps finding"): state no one reads, a wrapper around one call, a comment that narrates history. Cheap to keep, and it stops the same review twice.
 
