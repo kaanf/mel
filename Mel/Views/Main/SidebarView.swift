@@ -24,6 +24,8 @@ struct SidebarView: View {
     @State private var trashing: Project?
     /// GH-3: the project being connected to GitHub.
     @State private var connecting: Project?
+    /// The project whose Project Settings… sheet is open.
+    @State private var configuring: Project?
 
     private var project: Project? { state.currentProject }
     private var specs: [Spec] { project.map(state.specs) ?? [] }
@@ -99,6 +101,7 @@ struct SidebarView: View {
             Text("The whole folder goes to the Trash, code and specs included: \(project.folder.path). You can put it back from the Trash.")
         }
         .sheet(item: $connecting) { ConnectRepoSheet(project: $0) }
+        .sheet(item: $configuring) { ProjectSettingsSheet(project: $0) }
         .alert("Something Went Wrong", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
         } message: {
             Text(error ?? "")
@@ -130,6 +133,7 @@ struct SidebarView: View {
             Divider()
             Button("Add Project…") { isAdding = true }
             if let project {
+                Button("\(project.name) Settings…") { configuring = project }
                 if let repo = state.remotes[project.id] {
                     Button("Open \(repo) on GitHub") { state.openOnGitHub(project) }
                 } else {

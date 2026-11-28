@@ -20,7 +20,7 @@ As a user, I want the defaults in one place, so that Mel does not ask me the sam
 
 - 2.1 Settings › Agents SHALL show Claude Code's status, location and account state, let the user choose the executable, add and remove search paths, and scan again.
 - 2.2 Settings › Specs SHALL hold: Show spec files in the sidebar (off), Open files in (the Mac's default app, or one that opens Markdown), Let Mel guess small details (on), Show token use on the board (on), Spec language, Write AGENTS.md (on) and Commit the spec to Git (on).
-- 2.3 Settings › Specs SHALL show what Mel knows about the current project, with Show Files and Read Again, and the project's rules with Add Rule and a remove button per rule.
+- 2.3 Project settings SHALL live apart from the app's Settings, in "PROJECT Settings…" on the sidebar's project menu: what Mel knows about the project (Show Files, Read Again), how the app works today (`specs/current/`), "Tasks may run anything without asking" and the commands allowed while building, and the project's rules with Add Rule and a remove button per rule.
 - 2.4 Settings › General SHALL show the version, "Check for Updates…" and "Automatically check for updates".
 
 ## 3. Start with a project

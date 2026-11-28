@@ -37,3 +37,39 @@ func settingsValue(_ text: String, @ViewBuilder items: () -> some View) -> some 
     .menuIndicator(.hidden)
     .fixedSize()
 }
+
+/// A titled box of rows (V2-6).
+func settingsGroup(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+    VStack(alignment: .leading, spacing: Theme.Space.x6) {
+        Text(title)
+            .textStyle(Theme.Text.calloutBold)
+            .foregroundStyle(Theme.Colors.secondaryLabel)
+            .padding(.leading, Theme.Space.x4)
+            .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 0) { content() }
+            .surface(Theme.Colors.background, .fileChip, in: RoundedRectangle(cornerRadius: Theme.Radius.box))
+    }
+}
+
+var settingsSeparator: some View {
+    Rectangle().fill(Theme.Colors.separatorLight).frame(height: Theme.Size.hairline)
+}
+
+func settingsToggle(_ label: String, _ note: String, _ isOn: Binding<Bool>) -> some View {
+    settingsRow(label, note) {
+        Toggle(label, isOn: isOn).toggleStyle(DesignSwitchStyle(offFill: Theme.Colors.settingsSwitchOff)).labelsHidden()
+    }
+}
+
+func settingsButton(_ title: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+        Text(title)
+            .textStyle(Theme.Text.callout)
+            .foregroundStyle(Theme.Colors.label)
+            .padding(.horizontal, Theme.Space.x10)
+            .frame(height: Theme.Size.buttonMini)
+            .surface(Theme.Colors.background, .settingsButton, in: RoundedRectangle(cornerRadius: Theme.Radius.code))
+            .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.code))
+    }
+    .buttonStyle(.plain)
+}
