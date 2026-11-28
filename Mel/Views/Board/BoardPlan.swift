@@ -283,9 +283,7 @@ struct BoardPlan: View {
         if phases.isEmpty {
             Text("The roadmap appears here once TASKS.md is written.").textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.secondaryLabel)
         } else {
-            let criteria = Dictionary((session.blocks[.requirements] ?? []).compactMap { block -> (String, String)? in
-                if case .criterion(let id, let text) = block { (id, ProjectSpec.tag(of: text)?.text ?? text) } else { nil }
-            }, uniquingKeysWith: { first, _ in first })
+            let criteria = session.criteria
             let tasks = phases.flatMap(\.tasks)
             let covered = Set(tasks.flatMap(\.covers))
             let later = stories.filter { !$0.isFirst && covered.isDisjoint(with: $0.criteria) }

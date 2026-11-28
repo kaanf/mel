@@ -803,55 +803,88 @@ extension Theme.Elevation {
     static let settingsButton = Theme.Elevation(ring: .ink(0.18))
 }
 
-// MARK: - V2-3 Build (design/v2/V2-3-Ready.dc.html)
+// MARK: - Build (design/v2/V2-36-Build-Calm.dc.html)
 
 extension Theme.Colors {
-    /// rgba(215,0,21,0.05) · a failed check's output box.
-    static let failedFill = Color(hex: 0xD70015, opacity: 0.05, dark: 0xFF453A, darkOpacity: 0.085)
-    /// rgba(215,0,21,0.3) · its inset ring.
-    static let failedRing = Color(hex: 0xD70015, opacity: 0.3, dark: 0xFF453A, darkOpacity: 0.51)
+    /// #FFF7ED · "You have changes Mel didn't make" and the merge overlap.
+    static let buildAlertFill = Color(hex: 0xFFF7ED, dark: 0x33281A)
+    /// #5C2700 · their title.
+    static let buildAlertTitle = Color(hex: 0x5C2700, dark: 0xFFC98A)
+    /// #C25E00 · a stopped or failed part: its dot and bar.
+    static let stopped = Color(hex: 0xC25E00, dark: 0xFF9F0A)
+    /// #8A4B00 · "Stopped", "A check failed".
+    static let stoppedText = Color(hex: 0x8A4B00, dark: 0xFFC266)
+    /// rgba(178,80,0,0.45) · their card's inset ring.
+    static let stoppedRing = Color(hex: 0xB25000, opacity: 0.45, dark: 0xFF9F0A, darkOpacity: 0.6)
+    /// #E5E5EA · the timeline's rail.
+    static let railLine = Color(hex: 0xE5E5EA, dark: 0x3A3A3C)
+    /// rgba(36,138,61,0.35) · the rail under a done step.
+    static let railDone = Color(hex: 0x248A3D, opacity: 0.35, dark: 0x30D158, darkOpacity: 0.5)
 }
 
 extension Theme.Text {
-    /// 14/19 bold · "Step 1".
-    static let stepTitle = Theme.TextStyle(size: 14, weight: .bold, lineHeight: 19)
-    /// 11/16 · the aside's closing line.
-    static let captionTall = Theme.TextStyle(size: 11, weight: .regular, lineHeight: 16)
+    /// 22/28 bold, −0.01 em · "4 of 9 things work".
+    static let buildHero = Theme.TextStyle(size: 22, weight: .bold, lineHeight: 28, tracking: -0.22)
+    /// 18/23 bold · the large card's part name.
+    static let partTitle = Theme.TextStyle(size: 18, weight: .bold, lineHeight: 23)
+    /// 16/21 bold · a question or Allow card's title in Mel's column.
+    static let askTitle = Theme.TextStyle(size: 16, weight: .bold, lineHeight: 21)
 }
 
 extension Theme.Size {
-    /// The steps column's max width.
-    static let buildWidth: CGFloat = 820
-    /// "How building works" and Tell Mel on Build (drawn 280; as wide as the board's inbox so a request has room).
-    static let buildAside: CGFloat = 340
-    /// A task running in Mel shows its last 5 steps until "All steps".
-    static let runLines = 5
-    /// A task card's basis in an "At the same time" step.
-    static let taskCardMin: CGFloat = 260
-    /// The progress bar's segments.
-    static let segment: CGFloat = 6
-    static let stepBadge: CGFloat = 20
-    static let doneCheck: CGFloat = 12
-    static let howNumber: CGFloat = 20
-    /// "New" on a task Tell Mel added (V2-13).
-    static let newTag: CGFloat = 18
-    /// Tell Mel's text field in the right panel.
-    static let buildTellLines = 4
+    /// 30 pt pills: Build it, Build the rest, Stop, the info button.
+    static let buildPill: CGFloat = 30
+    /// A step's node on the timeline, and its rail.
+    static let stepNode: CGFloat = 26
+    static let rail: CGFloat = 2
+    /// A part row's state circle and a check's mark.
+    static let partIcon: CGFloat = 18
+    /// The 4 steps' bars.
+    static let phaseBar: CGFloat = 4
+    /// The info popover.
+    static let buildInfo: CGFloat = 300
+    /// The running card's two columns wrap below these.
+    static let partMain: CGFloat = 300
+    static let partChecks: CGFloat = 220
+    /// A part row's min height.
+    static let partRow: CGFloat = 48
 }
 
 extension Theme.Radius {
-    /// A step's grey box.
-    static let step: CGFloat = 14
+    /// The open step's grey tray.
+    static let tray: CGFloat = 20
 }
 
 extension Theme.Elevation {
-    /// A waiting task: inset 0.5 pt ring, no drop.
-    static let taskWaiting = Theme.Elevation(ring: .ink(0.12), insetRing: true)
-    /// A failed task: inset 1 pt red ring and a soft drop.
-    static let taskFailed = Theme.Elevation(ring: Theme.Colors.disagreeRing, ringWidth: 1, insetRing: true, drop: Theme.Drop(y: 1, blur: 3, color: .black.opacity(0.06)))
-    static let failedOutput = Theme.Elevation(ring: Theme.Colors.failedRing, insetRing: true)
-    /// A task the last Tell Mel change added (V2-13): `accentTint` with an inset 1 pt ring at 0.35.
-    static let taskNew = Theme.Elevation(ring: Theme.Colors.accentRing, ringWidth: 1, insetRing: true)
+    /// The part building now: ring 0.08 and 0 4 16 0.06.
+    static let partCard = Theme.Elevation(ring: .ink(0.08), drop: Theme.Drop(y: 4, blur: 16, color: .black.opacity(0.06)))
+    /// Paused on a question or an Allow: inset 1.5 pt blue ring at 0.5.
+    static let partPaused = Theme.Elevation(ring: Theme.Colors.focusRing, ringWidth: 1.5, insetRing: true, drop: Theme.Drop(y: 4, blur: 16, color: .black.opacity(0.06)))
+    /// Stopped or failed: inset 1 pt ring at 0.45.
+    static let partStopped = Theme.Elevation(ring: Theme.Colors.stoppedRing, ringWidth: 1, insetRing: true, drop: Theme.Drop(y: 4, blur: 16, color: .black.opacity(0.06)))
+    /// Keep them, chosen: inset 1.5 pt accent ring.
+    static let keepChoice = Theme.Elevation(ring: Theme.Colors.accent, ringWidth: 1.5, insetRing: true)
+    /// Undo them: inset 0.5 pt ring at 0.12.
+    static let otherChoice = Theme.Elevation(ring: .ink(0.12), insetRing: true)
+    /// The next part's white row.
+    static let nextRow = Theme.Elevation(ring: .ink(0.1))
+    /// Up next and How Mel builds in Mel's column.
+    static let asideCard = Theme.Elevation(ring: .ink(0.08))
+    /// A question or Allow card: ring 0.1 and 0 4 12 0.06.
+    static let askCard = Theme.Elevation(ring: .ink(0.1), drop: Theme.Drop(y: 4, blur: 12, color: .black.opacity(0.06)))
+}
+
+extension Theme.Size {
+    /// The center column's max width.
+    static let buildWidth: CGFloat = 760
+    /// Mel's column (drawn 300; as wide as the board's inbox so a request has room).
+    static let buildAside: CGFloat = 340
+    /// The progress bar's segments.
+    static let segment: CGFloat = 6
+    /// The size chip next to the spec's name.
+    static let stepBadge: CGFloat = 20
+    /// The check on a done step's node and a done part.
+    static let doneCheck: CGFloat = 12
 }
 
 // MARK: - GitHub (design/v2/GH-1 to GH-5)

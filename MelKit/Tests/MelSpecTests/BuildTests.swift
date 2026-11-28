@@ -85,6 +85,26 @@ struct BuildTests {
         #expect(spec.taskCount == 6)
     }
 
+    @Test func phasesComeFromTheRunsSteps() {
+        let checks = ["sh specs/yoga/.mel/checks/task-1.sh", "swift test"]
+        #expect(BuildPhase.current([], checks: checks) == .read)
+        #expect(BuildPhase.current(["read AGENTS.md", "search Booking"], checks: checks) == .read)
+        #expect(BuildPhase.current(["read AGENTS.md", "edit Booking.swift", "run ls"], checks: checks) == .write)
+        #expect(BuildPhase.current(["write a.swift", "run sh specs/yoga/.mel/checks/task-1.sh"], checks: checks) == .check)
+        #expect(BuildPhase.current(["run swift test", "run git add -A", "write b.swift"], checks: checks) == .save)
+    }
+
+    @Test func criteriaWorkOnceTheirTaskIsDone() {
+        var spec = yoga
+        let (all, working) = spec.criteria(of: tasks)
+        let more = tasks + SpecTask.parse("- [ ] 6. Booking again\n  - Covers: 1.2, 2.1")
+        #expect(spec.criteria(of: more).all == ["1.1", "1.2", "2.1"])
+        #expect(all == ["1.1", "1.2"])
+        #expect(working.isEmpty)
+        spec.finished(1, passed: true, of: tasks)
+        #expect(spec.criteria(of: more).working == ["1.1", "1.2"])
+    }
+
     @Test func promptsNameOnlyWhatTheTaskNeeds() {
         #expect(tasks[0].buildPrompt(slug: "yoga", of: 5) == """
         Task 1 of 5 in specs/yoga.

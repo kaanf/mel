@@ -1,34 +1,35 @@
 import SwiftUI
 import MelSpec
 
-/// V2-3 Build (design/v2 V2-3-Ready): the first version, task by task. The user runs each prompt in
-/// their own Claude Code; Mel says what can run at the same time, what waits, and moves a task to
-/// Done when its check passes on this Mac and git has its commit. ‹ Plan goes back to the board
-/// (V2-10). Tell Mel opens in the right panel for what a task turned up.
+/// Build (design/v2 V2-36-Build-Calm): Mel builds the first version part by part. Progress counts the
+/// criteria that work; the steps are a timeline whose open step lists its parts, and only the part being
+/// built, paused, stopped or failed is large. Technical facts sit under the toolbar's info button.
+/// ‹ Plan goes back to the board (V2-10). Mel's column asks and says what comes next; Tell Mel is at its foot.
 struct BuildView: View {
     let session: SpecSession
     @Environment(\.openSettings) private var openSettings
     @AppStorage("settingsTab") private var settingsTab = SettingsView.Pane.agents
-    @AppStorage("showTokens") private var showsTokens = true
-    @AppStorage("commitSpec") private var commitsSpec = true
-    @AppStorage("writeAgentsFile") private var writesAgentsFile = true
-    /// Done tasks whose report is open, and running tasks with every step shown.
-    @State private var shownReports: Set<Int> = []
-    @State private var shownSteps: Set<Int> = []
+    @AppStorage("showTokens") var showsTokens = true
+    /// Done parts whose report is open, and parts whose run details are open.
+    @State var shownReports: Set<Int> = []
+    @State var shownDetails: Set<Int> = []
     /// Reports whose "not allowed" list is open.
-    @State private var shownRefused: Set<Int> = []
-    /// The "Something else…" answer to a task's question.
+    @State var shownRefused: Set<Int> = []
+    /// "Show the files" on "You have changes Mel didn't make".
+    @State var showsBlockedFiles = false
+    /// The "Something else…" answer to a part's question.
     @State private var otherAnswer = ""
     @State private var answersOther = false
     /// "Tell Mel about this": the task the next request comes from.
-    @State private var telling: SpecTask?
+    @State var telling: SpecTask?
     /// The Tell Mel panel (V2-24 to V2-27) and whether it shows the last change's review.
-    @State private var isTelling: Bool
+    @State var isTelling: Bool
     @State private var reviewsTell = false
     /// Send tasks (V2-35).
     @State private var showsSend = false
-    /// Width inside an "At the same time" step, for how many cards go side by side.
-    @State private var stepWidth = Theme.Size.buildWidth
+    @State private var showsInfo = false
+    /// The running card's width, for its two columns.
+    @State var runningWidth: CGFloat = 0
 
     init(session: SpecSession, telling: SpecTask? = nil, report: Int? = nil) {
         self.session = session
@@ -37,30 +38,27 @@ struct BuildView: View {
         _isTelling = State(initialValue: telling != nil)
     }
 
-    private var spec: Spec { session.spec }
-    private var tasks: [SpecTask] { session.tasks }
-    private var done: Int { spec.doneCount(tasks) }
-    private var allDone: Bool { !tasks.isEmpty && done == tasks.count }
+    var spec: Spec { session.spec }
+    var tasks: [SpecTask] { session.tasks }
+    var allDone: Bool { !tasks.isEmpty && spec.doneCount(tasks) == tasks.count }
 
     var body: some View {
         VStack(spacing: 0) {
             header
             ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.x14) {
-                    progress
+                VStack(alignment: .leading, spacing: Theme.Space.x20) {
                     if let blocked = session.blockedRun { blockedBanner(blocked).transition(.drop) }
                     if let error = session.problems[.push] { pushBanner(error).transition(.drop) }
                     if allDone, spec.projectSpec == nil, !session.projectSpecChanges.isEmpty { projectSpecCard.transition(.drop) }
                     if allDone, spec.projectSpec == .updated, session.projectSpecBefore != nil { projectSpecResult.transition(.drop) }
                     if allDone { builtBanner.transition(.drop) }
-                    ForEach(Array(session.steps.enumerated()), id: \.offset) { index, step in
-                        stepSection(step, index: index)
-                    }
-                    // What belongs to no card on Build (a file Mel couldn't write while idle, Terminal).
+                    hero
+                    timeline
+                    // What belongs to no card on Build (a file Mel couldn't write while idle).
                     if let error = session.problems[.plan] { problem(error) }
                 }
                 .frame(maxWidth: Theme.Size.buildWidth, alignment: .leading)
-                .padding(EdgeInsets(top: Theme.Space.x4, leading: Theme.Space.x20, bottom: Theme.Space.x24, trailing: Theme.Space.x20))
+                .padding(EdgeInsets(top: Theme.Space.x8, leading: Theme.Space.x24, bottom: Theme.Space.x24, trailing: Theme.Space.x24))
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -74,7 +72,7 @@ struct BuildView: View {
                     reviewsTell = true
                     isTelling = true
                 })
-                .padding(EdgeInsets(top: Theme.Space.x14, leading: Theme.Space.x16, bottom: Theme.Space.x16, trailing: Theme.Space.x16))
+                .padding(EdgeInsets(top: Theme.Space.x12, leading: Theme.Space.x20, bottom: Theme.Space.x18, trailing: Theme.Space.x20))
                 .overlay(alignment: .top) { Rectangle().fill(Theme.Colors.separatorLight).frame(height: 0.5) }
             }
             .ignoresSafeArea(.container, edges: .top)
@@ -99,6 +97,7 @@ struct BuildView: View {
         .animation(.board, value: spec.unplacedChange)
         .animation(.board, value: session.blockedRun)
         .animation(.board, value: session.runningTask)
+        .animation(.board, value: session.asks)
         .animation(.board, value: spec.pullRequest)
         .animation(.board, value: session.pullStatus)
         .animation(.board, value: session.problems)
@@ -117,9 +116,9 @@ struct BuildView: View {
         }
     }
 
-    // MARK: Header
+    // MARK: Toolbar
 
-    /// The center's header: ‹ Plan, the spec's name and the build's status.
+    /// ‹ Plan, the spec's name and size, Send tasks, one primary button and the info button.
     private var header: some View {
         HStack(spacing: Theme.Space.x12) {
             Button { session.reopenPlan() } label: {
@@ -135,897 +134,264 @@ struct BuildView: View {
             }
             .buttonStyle(.plain)
             .help("Back to the plan. Start Building brings you here again.")
-            Text("Build: \(spec.name)").textStyle(Theme.Text.bodyBold).lineLimit(1).layoutPriority(1)
-            Spacer(minLength: 0)
             HStack(spacing: Theme.Space.x8) {
-                StatusDot(style: dotStyle)
-                Text(pill).textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.bodyLabel).lineLimit(1)
+                Text(spec.name).textStyle(Theme.Text.toolbarTitle).lineLimit(1)
+                Text(spec.size.boardLabel)
+                    .textStyle(Theme.Text.caption)
+                    .foregroundStyle(Theme.Colors.bodyLabel)
+                    .padding(.horizontal, Theme.Space.x8)
+                    .frame(height: Theme.Size.stepBadge)
+                    .background(Theme.Colors.chipFill, in: Capsule())
+                    .fixedSize()
             }
-            .padding(.horizontal, Theme.Space.x12)
-            .frame(height: Theme.Size.button)
-            .background(Theme.Colors.statusPillFill, in: Capsule())
-            .accessibilityElement(children: .combine)
+            .layoutPriority(1)
+            Spacer(minLength: 0)
             Button { showsSend = true } label: {
                 Image(systemName: "square.and.arrow.up").font(.system(size: 12, weight: .medium))
-                    .frame(width: Theme.Size.button, height: Theme.Size.button)
+                    .frame(width: Theme.Size.buildPill, height: Theme.Size.buildPill)
                     .background(Theme.Colors.chipFill, in: Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Send tasks")
             .help("Send tasks… One issue per task in GitHub Issues or Linear")
-            if !allDone, spec.runs?.values.contains(where: \.byHand) != true {
-                Button("Run the rest") { Task { await session.runRest() } }
-                    .buttonStyle(BoardPillStyle(kind: .accent))
-                    .disabled(session.isRunning || session.runsRest || asking != nil || session.nextTask == nil)
-                    .help("Runs the open tasks one after another and stops when Mel needs you")
+            if !allDone {
+                let building = session.runningTask != nil || asking != nil
+                let off = building || session.isRunning || session.runsRest || session.nextTask == nil
+                Button { Task { await session.runRest() } } label: {
+                    Text(building ? "Building…" : "Build the rest")
+                        .textStyle(Theme.Text.calloutBold)
+                        .foregroundStyle(off ? Theme.Colors.secondaryLabel : Theme.Colors.onAccent)
+                        .padding(.horizontal, Theme.Space.x14)
+                        .frame(height: Theme.Size.buildPill)
+                        .background(off ? Theme.Colors.chipFill : Theme.Colors.accent, in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(off)
+                .help("Builds the open parts one after another and stops when Mel needs you")
             }
+            Button { showsInfo.toggle() } label: {
+                DesignIcon(glyph: .alert, size: Theme.Size.partIcon - 4)
+                    .foregroundStyle(Theme.Colors.bodyLabel)
+                    .frame(width: Theme.Size.buildPill, height: Theme.Size.buildPill)
+                    .background(Theme.Colors.chipFill, in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Build details")
+            .popover(isPresented: $showsInfo, arrowEdge: .bottom) { info }
         }
-        .padding(.horizontal, Theme.Space.x20)
+        .padding(EdgeInsets(top: 0, leading: Theme.Space.x24, bottom: 0, trailing: Theme.Space.x16))
         .frame(height: Theme.Size.columnHeader)
         // Where the title bar was: the whole row moves the window.
         .contentShape(Rectangle())
         .gesture(WindowDragGesture())
+    }
+
+    /// The branch, the tokens and what Claude Code may do: one layer down, never removed.
+    private var info: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.x10) {
+            infoRow("Branch") { Text(session.branch).textStyle(Theme.Text.codeCaption).textSelection(.enabled) }
+            if showsTokens {
+                infoRow("Tokens building") { Text(TokenStep.text(spec.runs?.values.reduce(0) { $0 + ($1.tokens ?? 0) } ?? 0)).textStyle(Theme.Text.callout).monospacedDigit() }
+                infoRow("Tokens in all") { Text(TokenStep.text(spec.tokenTotal)).textStyle(Theme.Text.callout).monospacedDigit() }
+            }
+            Rectangle().fill(Theme.Colors.separatorLight).frame(height: 0.5)
+            Text("What Claude Code may do here").textStyle(Theme.Text.calloutBold)
+            Text("Change files in each part’s folders, run its check and save it to the branch. Anything else waits for your Allow.")
+                .textStyle(Theme.Text.calloutLoose)
+                .foregroundStyle(Theme.Colors.bodyLabel)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Change in Settings") {
+                showsInfo = false
+                settingsTab = .specs
+                openSettings()
+            }
+            .buttonStyle(DesignLinkStyle())
+        }
+        .padding(Theme.Space.x14)
+        .frame(width: Theme.Size.buildInfo, alignment: .leading)
+    }
+
+    private func infoRow(_ label: String, @ViewBuilder value: () -> some View) -> some View {
+        HStack(spacing: Theme.Space.x8) {
+            Text(label).textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.secondaryLabel)
+            Spacer(minLength: 0)
+            value()
+        }
     }
 
     /// Over Mel's column.
     private var asideHeader: some View {
         Color.clear
-        .frame(height: Theme.Size.columnHeader)
-        // Where the title bar was: the whole row moves the window.
-        .contentShape(Rectangle())
-        .gesture(WindowDragGesture())
+            .frame(height: Theme.Size.columnHeader)
+            // Where the title bar was: the whole row moves the window.
+            .contentShape(Rectangle())
+            .gesture(WindowDragGesture())
     }
 
-    private var failedCount: Int { tasks.count { if case .failed = session.status(of: $0) { true } else { false } } }
-    private var runningCount: Int { tasks.count { session.status(of: $0) == .running } }
+    // MARK: Mel's column
 
-    private var dotStyle: StatusDot.Style {
-        if session.isRunning || (spec.pullRequest?.merged == false && session.pullStatus?.pending.isEmpty == false) { return .ring(Theme.Colors.accent) }
-        if spec.pullRequest?.merged == false, session.pullStatus?.failed.isEmpty == false { return .filled(Theme.Colors.failure) }
-        if session.mergeConflict != nil { return .filled(Theme.Colors.accent) }
-        return .filled(allDone ? Theme.Colors.success : failedCount > 0 ? Theme.Colors.failure : Theme.Colors.accent)
+    private var aside: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: Theme.Space.x6) {
+                Text(melTitle).textStyle(Theme.Text.boardTitle).accessibilityAddTraits(.isHeader)
+                HStack(spacing: Theme.Space.x8) {
+                    StatusDot(style: pillDot).pulsing(session.runningTask != nil && session.asks.isEmpty)
+                    Text(pill).textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.bodyLabel).lineLimit(2)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            .padding(EdgeInsets(top: 0, leading: Theme.Space.x20, bottom: Theme.Space.x10, trailing: Theme.Space.x20))
+            // Scrolls when a question card and Up next don't fit.
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Space.x14) {
+                    if let pull = spec.pullRequest { onGitHub(pull) }
+                    if let ask = session.asks.first {
+                        permissionCard(ask)
+                    } else if let (task, question) = asking {
+                        questionCard(task, question)
+                    }
+                    if session.blockedRun != nil { whyMelWaits }
+                    if !allDone, session.asks.isEmpty, asking == nil, session.blockedRun == nil {
+                        // While a part builds, what comes after it; otherwise only a part that can start now.
+                        if let next = upNext, session.runningTask != nil || session.status(of: next) == .ready { upNextCard(next) }
+                        howMelBuilds
+                    }
+                }
+                .padding(EdgeInsets(top: Theme.Space.x4, leading: Theme.Space.x20, bottom: Theme.Space.x16, trailing: Theme.Space.x20))
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    var asking: (SpecTask, BuildQuestion)? {
+        for task in tasks { if case .asking(let question) = session.status(of: task) { return (task, question) } }
+        return nil
+    }
+
+    private var failedTask: SpecTask? { tasks.first { if case .failed = session.status(of: $0) { true } else { false } } }
+    private var stoppedTask: SpecTask? { tasks.first { session.status(of: $0) == .stopped } }
+    private var needsYou: Bool { !session.asks.isEmpty || asking != nil || session.blockedRun != nil || session.mergeConflict != nil || failedTask != nil }
+
+    private var melTitle: String {
+        if needsYou { return "Mel needs you · \(max(1, session.asks.count))" }
+        if session.runningTask != nil { return "Mel is building" }
+        if stoppedTask != nil { return "Stopped" }
+        if let pull = spec.pullRequest { return pull.merged ? "Merged" : "Built" }
+        if allDone { return "Built" }
+        return "Ready for the next part"
+    }
+
+    private var pillDot: StatusDot.Style {
+        if failedTask != nil || stoppedTask != nil { return .filled(Theme.Colors.stopped) }
+        if session.isRunning || needsYou { return .filled(Theme.Colors.accent) }
+        return .filled(Theme.Colors.success)
     }
 
     private var pill: String {
-        if !session.asks.isEmpty, let number = session.runningTask { return "Task \(number) waits for your OK" }
-        if let number = session.runningTask { return "Mel is building task \(number)" }
-        if let (task, _) = asking { return "Task \(task.number) asks a question" }
+        if !session.asks.isEmpty { return "Claude Code waits for your Allow" }
+        if let number = session.runningTask { return session.checking.contains(number) ? "Checking it on your Mac" : runLine(number) }
+        if let (task, _) = asking { return "Paused on a question · \(task.title.capitalizedFirst)" }
+        if session.blockedRun != nil { return "Save or put aside your changes first" }
+        if let task = failedTask { return "\(task.title.capitalizedFirst): a check failed" }
+        if let task = stoppedTask { return "\(task.title.capitalizedFirst) stopped · nothing saved yet" }
         if session.isRunning { return "Mel is changing the files" }
         if let pull = spec.pullRequest {
-            if pull.merged { return "Merged" }
-            if session.pullStatus?.failed.isEmpty == false { return "A GitHub check failed" }
-            if session.pullStatus?.pending.isEmpty == false { return "Built · checks running" }
+            if pull.merged { return "Merged into main on GitHub" }
+            if session.pullStatus?.failed.isEmpty == false { return "A GitHub check failed · nothing merged" }
+            if session.pullStatus?.pending.isEmpty == false { return "Built · GitHub’s checks running" }
             return "Built · ready to merge"
         }
-        if let conflict = session.mergeConflict { return "Merge stopped: \(conflict.files.count) \(conflict.files.count == 1 ? "file conflicts" : "files conflict")" }
+        if let conflict = session.mergeConflict { return "Merge stopped: \(conflict.files.count) \(conflict.files.count == 1 ? "file overlaps" : "files overlap")" }
         if let base = spec.mergedInto { return "Merged into \(base)" }
-        if allDone { return "First version built" }
-        if failedCount > 0 { return "A check failed" }
-        if runningCount > 0 { return "\(runningCount) \(runningCount == 1 ? "task" : "tasks") running" }
-        return "Ready for the next task"
+        if allDone { return "Every part is checked and saved" }
+        return spec.runs?.isEmpty == false ? "Checked and saved · ready for the next part" : "Ready to build"
     }
 
-    // MARK: Progress
+    /// The running part's last step, in plain words.
+    private func runLine(_ number: Int) -> String {
+        guard let task = tasks.first(where: { $0.number == number }) else { return "Building" }
+        return session.activity.last.map { plain($0.text, verify: task.verify) } ?? "Starting Claude Code"
+    }
 
-    private var progress: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.x8) {
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.x8) {
-                Text("\(done) of \(tasks.count) \(tasks.count == 1 ? "task" : "tasks") done").textStyle(Theme.Text.bodyBold)
-                Text(nextLine).textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.secondaryLabel)
-            }
-            HStack(spacing: Theme.Space.x4) {
-                ForEach(tasks) { task in
-                    RoundedRectangle(cornerRadius: Theme.Size.segment / 2).fill(segmentColor(task)).frame(height: Theme.Size.segment)
-                }
-            }
-            .accessibilityHidden(true)
+    /// The part after the one building, or the next to build.
+    private var upNext: SpecTask? {
+        let order = session.steps.flatMap(\.tasks)
+        return order.first { task in
+            task.number != session.runningTask && {
+                switch session.status(of: task) { case .ready, .waiting: true; default: false }
+            }()
         }
     }
 
-    private var nextLine: String {
-        if allDone { return "" }
-        let statuses = tasks.map { ($0, session.status(of: $0)) }
-        if let (task, _) = asking { return "Task \(task.number) waits for your answer." }
-        if let failed = statuses.first(where: { if case .failed = $0.1 { true } else { false } }) { return "Task \(failed.0.number) needs a fix." }
-        let ready = statuses.filter { $0.1 == .ready }.map(\.0.number)
-        if !ready.isEmpty { return "Next: task " + ready.map(String.init).joined(separator: " and ") + (ready.count > 1 ? ", at the same time." : ".") }
-        let running = statuses.filter { $0.1 == .running }.map(\.0.number)
-        return running.isEmpty ? "" : "Waiting for Claude Code on task " + running.map(String.init).joined(separator: " and ") + "."
-    }
-
-    private func segmentColor(_ task: SpecTask) -> Color {
-        if session.checking.contains(task.number) { return Theme.Colors.accent }
-        switch session.status(of: task) {
-        case .done: return Theme.Colors.success
-        case .failed: return Theme.Colors.failure
-        case .running: return Theme.Colors.accent
-        case .stopped: return Theme.Colors.caution
-        case .asking: return Theme.Colors.accent
-        case .ready, .waiting: return Theme.Colors.separator
-        }
-    }
-
-    /// V2-20: Run won't start over changes that aren't committed.
-    private func blockedBanner(_ blocked: SpecSession.BlockedRun) -> some View {
-        let shown = blocked.files.prefix(3).joined(separator: ", ") + (blocked.files.count > 3 ? " and \(blocked.files.count - 3) more" : "")
-        return VStack(alignment: .leading, spacing: Theme.Space.x8) {
-            Text("You have changes that aren’t committed").textStyle(Theme.Text.bodyBold).foregroundStyle(Theme.Colors.bannerTitle)
-            Text("\(shown). Mel won’t start task \(blocked.task) over them, so they don’t end up in its commit.")
-                .textStyle(Theme.Text.calloutLoose)
-                .foregroundStyle(Theme.Colors.bodyLabel)
-                .fixedSize(horizontal: false, vertical: true)
-            FlowLayout(spacing: Theme.Space.x8) {
-                Button("Commit them, then run") { Task { await session.clearBlockedRun(commit: true) } }.buttonStyle(BoardPillStyle(kind: .accent))
-                Button("Put them aside, then run") { Task { await session.clearBlockedRun(commit: false) } }
-                    .buttonStyle(BoardPillStyle())
-                    .help("A git stash you can get back with git stash pop")
-                Button("Cancel", action: session.cancelBlockedRun)
-                    .buttonStyle(DesignLinkStyle())
-                    .padding(.horizontal, Theme.Space.x4)
-                    .frame(height: Theme.Size.button)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, Theme.Space.x12)
-        .padding(.horizontal, Theme.Space.x14)
-        .surface(Theme.Colors.bannerFill, .banner, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
-    }
-
-    // MARK: Built
-
-    @ViewBuilder
-    private var builtBanner: some View {
-        if let pull = spec.pullRequest { pullBanner(pull) } else if let conflict = session.mergeConflict { conflictBanner(conflict) } else { localBanner }
-    }
-
-    private var laterStories: [Story] { session.stories.filter { !$0.isFirst } }
-
-    @ViewBuilder
-    private var planLater: some View {
-        let later = laterStories
-        if !later.isEmpty {
-            Button("Plan the \(later.count) later \(later.count == 1 ? "story" : "stories")") { session.reopenPlan() }
-                .buttonStyle(BoardPillStyle(kind: spec.pullRequest?.merged == true ? .accent : .white))
-        }
-    }
-
-    /// GH-4 / GH-5: the spec's pull request: Merge, Merge when checks pass, a failed check, merged.
-    @ViewBuilder
-    private func pullBanner(_ pull: PullRequest) -> some View {
-        let status = session.pullStatus
-        if let failed = status?.failed.first, !pull.merged {
-            VStack(alignment: .leading, spacing: Theme.Space.x8) {
-                Text("GitHub’s check “\(failed.name)” failed on #\(pull.number)").textStyle(Theme.Text.bodyBold).foregroundStyle(Theme.Colors.bannerTitle)
-                Text("Its tasks passed their checks on this Mac, so it may depend on GitHub’s runner. Nothing was merged. Fix it with Tell Mel or in your terminal on \(session.branch); Mel pushes what you commit after the next Check it.")
-                    .textStyle(Theme.Text.calloutLoose)
-                    .foregroundStyle(Theme.Colors.bodyLabel)
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: Theme.Space.x8) {
-                    Button("View on GitHub", action: session.openPullRequest).buttonStyle(BoardPillStyle(kind: .accent))
-                    Button("Push again") { Task { await session.publish() } }.buttonStyle(BoardPillStyle())
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, Theme.Space.x12)
-            .padding(.horizontal, Theme.Space.x14)
-            .surface(Theme.Colors.bannerFill, .banner, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
-        } else {
-            let pending = status?.pending.isEmpty == false
-            VStack(alignment: .leading, spacing: Theme.Space.x8) {
-                HStack(spacing: Theme.Space.x8) {
-                    if pull.merged { DesignIcon(glyph: .check, size: Theme.Size.doneCheck, weight: 2.2).foregroundStyle(Theme.Colors.success) }
-                    Text(pull.merged ? "Merged into main on GitHub" : "The first version is built").textStyle(Theme.Text.boardTitle)
-                }
-                Text(pull.merged
-                     ? "#\(pull.number) was squashed into one commit on main. Mel deleted \(session.branch) and switched this Mac to an up-to-date main."
-                     : "All \(tasks.count) tasks are on \(session.branch). Mel opened pull request #\(pull.number) with what works now and the decisions made while building.")
-                    .textStyle(Theme.Text.calloutLoose)
-                    .foregroundStyle(Theme.Colors.bodyLabel)
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: Theme.Space.x8) {
-                    if !pull.merged {
-                        Button(pull.autoMerge ? "Merges when checks pass" : pending ? "Merge when checks pass" : "Merge pull request") {
-                            Task { await session.mergePullRequest(auto: pending) }
-                        }
-                        .buttonStyle(BoardPillStyle(kind: .accent))
-                        .disabled(pull.autoMerge || session.isMerging)
-                    }
-                    planLater
-                    Button("View on GitHub", action: session.openPullRequest).buttonStyle(BoardPillStyle())
-                    if spec.projectSpec == .later {
-                        Button("Update how the app works today…") { session.projectSpecLater(false) }.buttonStyle(DesignLinkStyle())
-                    }
-                    if session.isMerging { ProgressView().controlSize(.small) }
-                }
-                if !pull.merged, let status {
-                    Text(pending ? "GitHub is still running \(status.pending.count) of \(status.checks.count) checks. Mel merges as soon as they pass, even if you close this window."
-                         : status.checks.isEmpty ? "Merge squashes the \(tasks.count) task commits into one on main." : "GitHub’s \(status.checks.count) checks passed. Merge squashes the \(tasks.count) task commits into one on main.")
-                        .textStyle(Theme.Text.caption)
-                        .foregroundStyle(Theme.Colors.secondaryLabel)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, Theme.Space.x14)
-            .padding(.horizontal, Theme.Space.x16)
-            .surface(Theme.Colors.resultFill, .result, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
-            .accessibilityElement(children: .contain)
-        }
-    }
-
-    /// A push or the pull request failed (offline, rejected); the tasks stay Done.
-    /// An error in the card or panel it belongs to.
-    private func problem(_ error: String) -> some View {
-        Text(error).textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.cautionText).fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func pushBanner(_ error: String) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.x8) {
-            Text(error).textStyle(Theme.Text.calloutLoose).foregroundStyle(Theme.Colors.bannerTitle).fixedSize(horizontal: false, vertical: true)
-            Button("Push again") { Task { await session.publish() } }.buttonStyle(BoardPillStyle())
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, Theme.Space.x12)
-        .padding(.horizontal, Theme.Space.x14)
-        .surface(Theme.Colors.bannerFill, .banner, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
-    }
-
-    // MARK: Project spec (V2-34)
-
-    /// "Update how the app works today": this spec's deltas by project spec file, merged by id in Swift.
-    private var projectSpecCard: some View {
-        let changes = session.projectSpecChanges
-        let files = changes.map(\.file).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-        return VStack(alignment: .leading, spacing: Theme.Space.x16) {
-            VStack(alignment: .leading, spacing: Theme.Space.x4) {
-                Text("Update how the app works today").textStyle(Theme.Text.headline).accessibilityAddTraits(.isHeader)
-                Text("specs/current/ describes the app as it is. Every new spec is checked against it, so it should know what this spec changed.")
-                    .textStyle(Theme.Text.bodyLoose)
+    private func upNextCard(_ task: SpecTask) -> some View {
+        let idle = session.runningTask == nil && !session.isRunning
+        let ready = idle && session.status(of: task) == .ready
+        let step = session.steps.firstIndex { $0.tasks.contains(task) }
+        return VStack(alignment: .leading, spacing: Theme.Space.x10) {
+            if let step, ready {
+                let parts = session.steps[step].tasks
+                Text("Up next in step \(step + 1) · \((parts.firstIndex(of: task) ?? 0) + 1) of \(parts.count)")
+                    .textStyle(Theme.Text.captionBold)
                     .foregroundStyle(Theme.Colors.secondaryLabel)
+            } else {
+                Text("Up next").textStyle(Theme.Text.bodyBold)
+            }
+            VStack(alignment: .leading, spacing: Theme.Space.x2) {
+                Text(task.title.capitalizedFirst).textStyle(ready ? Theme.Text.sectionTitle : Theme.Text.body)
+                Text(ready ? criteriaLine(task) : session.runsRest ? "Starts on its own after this part, with Build the rest." : "Build it when this part is done.")
+                    .textStyle(Theme.Text.calloutLoose)
+                    .foregroundStyle(ready ? Theme.Colors.bodyLabel : Theme.Colors.secondaryLabel)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            ForEach(files, id: \.self) { file in projectSpecFile(file, rows: changes.filter { $0.file == file }) }
-            if let error = session.problems[.projectSpec] { problem(error) }
-            FlowLayout(spacing: Theme.Space.x10) {
-                Button("Update the project spec") { Task { await session.updateProjectSpec() } }
-                    .buttonStyle(BoardPillStyle(kind: .accent, height: Theme.Size.panelButton, padding: Theme.Space.x16, text: Theme.Text.bodyBold))
-                    .disabled(session.isRunning)
-                Button("Not now") { session.projectSpecLater() }
-                    .buttonStyle(BoardPillStyle(height: Theme.Size.panelButton, padding: Theme.Space.x14, text: Theme.Text.body))
-                Text("Merged by requirement id on this Mac: no agent run, no tokens.")
+            if ready {
+                FlowLayout(spacing: Theme.Space.x8) {
+                    Button("Build it") { Task { await session.run(task) } }
+                        .buttonStyle(BoardPillStyle(kind: .accent, height: Theme.Size.buildPill, padding: Theme.Space.x14))
+                    Button("Build the rest") { Task { await session.runRest() } }
+                        .buttonStyle(BoardPillStyle(height: Theme.Size.buildPill))
+                        .disabled(session.runsRest)
+                }
+                Text("Build the rest goes on part by part and stops when Mel needs you.")
                     .textStyle(Theme.Text.captionLoose)
                     .foregroundStyle(Theme.Colors.secondaryLabel)
-                    .frame(height: Theme.Size.panelButton)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func projectSpecFile(_ file: String, rows: [ProjectSpec.Change]) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: Theme.Space.x8) {
-                Text(file).textStyle(Theme.Text.codeBold)
-                if rows.contains(where: \.newFile) {
-                    Text("New file").textStyle(Theme.Text.captionBold).foregroundStyle(Theme.Colors.addedSign)
-                        .padding(.horizontal, Theme.Space.x6).frame(height: 18)
-                        .background(Theme.Colors.openChipFill, in: Capsule())
-                }
-                Spacer(minLength: 0)
-                Text("\(rows.count) \(rows.count == 1 ? "change" : "changes")").textStyle(Theme.Text.caption).foregroundStyle(Theme.Colors.secondaryLabel)
-            }
-            .padding(.horizontal, Theme.Space.x12)
-            .frame(height: 40)
-            .background(Theme.Colors.freeAnswerFill)
-            .overlay(alignment: .bottom) { Rectangle().fill(Theme.Colors.separatorLight).frame(height: 0.5) }
-            ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
-                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.x10) {
-                    deltaTag(row.kind).frame(width: 64)
-                    Text(row.id).textStyle(Theme.Text.codeCaption).foregroundStyle(Theme.Colors.secondaryLabel).frame(width: 44, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 3) {
-                        if let before = row.before {
-                            Text(before).textStyle(Theme.Text.bodyLoose).foregroundStyle(Theme.Colors.removedLine)
-                                .strikethrough(true, color: Theme.Colors.removedLine.opacity(0.4)).fixedSize(horizontal: false, vertical: true)
-                        }
-                        Text(row.text).textStyle(Theme.Text.bodyLoose)
-                            .strikethrough(row.kind == .removed, color: Theme.Colors.removedLine.opacity(0.4))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .padding(.vertical, Theme.Space.x10)
-                .padding(.horizontal, Theme.Space.x12)
-                .overlay(alignment: .top) { if i > 0 { Rectangle().fill(Theme.Colors.separatorTable).frame(height: 0.5) } }
-            }
-        }
-        .surface(Theme.Colors.background, .reviewFile, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(file)
-    }
-
-    private func deltaTag(_ kind: ProjectSpec.Change.Kind) -> some View {
-        let (word, fill, ink): (String, Color, Color) = switch kind {
-        case .added: ("Adds", Theme.Colors.successBadgeFill, Theme.Colors.addedSign)
-        case .changed: ("Changes", Theme.Colors.changeTagFill, Theme.Colors.changeTagText)
-        case .removed: ("Removes", Theme.Colors.disagreePill, Theme.Colors.disagreeText)
-        }
-        return Text(word).textStyle(Theme.Text.captionBold).foregroundStyle(ink)
-            .padding(.horizontal, 7).frame(height: Theme.Size.questionPill)
-            .background(fill, in: Capsule())
-    }
-
-    /// After the update: what changed, with Undo.
-    private var projectSpecResult: some View {
-        let changes = session.projectSpecChanges
-        let added = changes.count { $0.kind == .added }, changed = changes.count { $0.kind != .added }
-        let files = Set(changes.map(\.file)).count
-        return VStack(alignment: .leading, spacing: Theme.Space.x8) {
-            HStack(spacing: Theme.Space.x10) {
-                DoneMark(size: 18)
-                Text("Updated how the app works today: \(added) added, \(changed) changed in \(files) \(files == 1 ? "file" : "files").")
-                    .textStyle(Theme.Text.callout)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button("Undo") { Task { await session.undoProjectSpecUpdate() } }
-                    .buttonStyle(DesignLinkStyle())
-                    .padding(.horizontal, Theme.Space.x4)
-            }
-            if let error = session.problems[.projectSpec] { problem(error) }
-        }
-        .padding(.vertical, Theme.Space.x10)
-        .padding(.horizontal, Theme.Space.x12)
-        .surface(Theme.Colors.background, .tellResult, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
-    }
-
-    /// V2-22 without GitHub: Merge into main once the tasks ran in Mel on the spec branch.
-    private var localBanner: some View {
-        let later = laterStories
-        let byHand = spec.runs?.values.contains { $0.byHand } == true
-        let inMel = spec.base != nil
-        let merged = spec.mergedInto
-        let decisions = tasks.reduce(0) { $0 + (spec.runs?[$1.number]?.report?.decisions.count ?? 0) }
-        return VStack(alignment: .leading, spacing: Theme.Space.x8) {
-            HStack(spacing: Theme.Space.x8) {
-                if merged != nil { DesignIcon(glyph: .check, size: Theme.Size.doneCheck, weight: 2.2).foregroundStyle(Theme.Colors.success) }
-                Text(merged.map { "Merged into \($0)" } ?? "The first version is built").textStyle(Theme.Text.boardTitle)
-            }
-            Text(builtText(byHand: byHand, inMel: inMel, merged: merged, decisions: decisions, later: later))
-                .textStyle(Theme.Text.calloutLoose)
-                .foregroundStyle(Theme.Colors.bodyLabel)
-                .fixedSize(horizontal: false, vertical: true)
-            if let report = session.resolveReport, merged == nil {
-                VStack(alignment: .leading, spacing: Theme.Space.x4) {
-                    Text("Claude Code merged \(session.baseBranch) into \(session.branch)").textStyle(Theme.Text.calloutBold)
-                    ForEach(report.works + report.notDone, id: \.self) { line in
-                        Text(line).textStyle(Theme.Text.captionLoose).foregroundStyle(Theme.Colors.bodyLabel).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-            if let error = session.problems[.merge] { problem(error) }
-            HStack(spacing: Theme.Space.x8) {
-                if inMel, merged == nil {
-                    Button("Merge into \(session.baseBranch)") { Task { await session.mergeIntoMain() } }
-                        .buttonStyle(BoardPillStyle(kind: .accent))
-                        .disabled(session.isMerging || session.isRunning)
-                }
-                if !later.isEmpty {
-                    Button("Plan the \(later.count) later \(later.count == 1 ? "story" : "stories")") { session.reopenPlan() }
-                        .buttonStyle(BoardPillStyle(kind: inMel && merged == nil ? .white : .accent))
-                }
-                if spec.projectSpec == .later {
-                    Button("Update how the app works today…") { session.projectSpecLater(false) }
-                        .buttonStyle(DesignLinkStyle())
-                        .padding(.horizontal, Theme.Space.x4)
-                        .frame(height: Theme.Size.button)
-                }
-                if !inMel {
-                    Button("Start over", action: session.startOver)
-                        .buttonStyle(DesignLinkStyle())
-                        .padding(.horizontal, Theme.Space.x4)
-                        .frame(height: Theme.Size.button)
-                }
-                if session.isMerging { ProgressView().controlSize(.small) }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, Theme.Space.x14)
-        .padding(.horizontal, Theme.Space.x16)
-        .surface(Theme.Colors.resultFill, .result, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
-        .accessibilityElement(children: .contain)
-    }
-
-    private func builtText(byHand: Bool, inMel: Bool, merged: String?, decisions: Int, later: [Story]) -> String {
-        if let merged {
-            return "The \(tasks.count) tasks’ commits are on \(merged). Mel deleted \(session.branch)."
-        }
-        let laterText = later.isEmpty ? "" : " \(later.count) \(later.count == 1 ? "story is" : "stories are") still in Later: \(later.map(\.title).joined(separator: ", "))."
-        guard inMel else {
-            return (byHand ? "All \(tasks.count) tasks are done." : "All \(tasks.count) tasks passed their checks.") + " The spec moved to Done." + laterText
-        }
-        let decided = decisions == 0 ? "" : " \(decisions) \(decisions == 1 ? "decision was" : "decisions were") made while building; they’re in each task’s report and in DECISIONS.md."
-        return (byHand ? "All \(tasks.count) tasks are done" : "All \(tasks.count) tasks passed their checks") + " and are committed on \(session.branch)." + decided + laterText
-    }
-
-    /// V2-23: merging would conflict. Nothing was merged; Claude Code resolves it on the spec branch,
-    /// with a report, or the user does in Terminal.
-    private func conflictBanner(_ conflict: SpecSession.MergeConflict) -> some View {
-        let count = conflict.files.count
-        return VStack(alignment: .leading, spacing: Theme.Space.x8) {
-            Text("\(session.baseBranch) changed while you built: \(count) \(count == 1 ? "file conflicts" : "files conflict")")
-                .textStyle(Theme.Text.calloutBold)
-                .foregroundStyle(Theme.Colors.bannerTitle)
-            VStack(alignment: .leading, spacing: Theme.Space.x2) {
-                ForEach(conflict.files, id: \.self) { file in
-                    Text(file).textStyle(Theme.Text.codeCaptionList).foregroundStyle(Theme.Colors.bodyLabel).lineLimit(1).truncationMode(.middle)
-                }
-            }
-            Text("Nothing was merged. \(session.baseBranch) and the spec branch are as they were.")
-                .textStyle(Theme.Text.calloutLoose)
-                .foregroundStyle(Theme.Colors.bodyLabel)
-            if session.isResolving {
-                HStack(spacing: Theme.Space.x8) {
-                    ProgressView().controlSize(.small)
-                    Text(session.activity.last?.text ?? "Claude Code is resolving it…").textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.bodyLabel).lineLimit(1)
-                    Spacer(minLength: 0)
-                    Button("Stop") { Task { await session.stop() } }.buttonStyle(BoardPillStyle())
-                }
-            } else {
-                FlowLayout(spacing: Theme.Space.x8) {
-                    Button { Task { await session.resolveConflict() } } label: {
-                        HStack(spacing: Theme.Space.x6) {
-                            Text("Let Claude Code resolve it")
-                            Text("about \(TokenStep.text(conflict.tokens)) tokens").fontWeight(.regular).opacity(0.85)
-                        }
-                    }
-                    .buttonStyle(BoardPillStyle(kind: .accent))
-                    .disabled(session.isRunning)
-                    Button("Open in Terminal", action: session.openMergeInTerminal).buttonStyle(BoardPillStyle())
-                    Button("Cancel", action: session.cancelMerge)
-                        .buttonStyle(DesignLinkStyle())
-                        .padding(.horizontal, Theme.Space.x4)
-                        .frame(height: Theme.Size.button)
-                }
-            }
-            if let error = session.problems[.merge] { problem(error) }
-            Text("Claude Code’s fix comes with a report like a task’s, and you merge after it.")
-                .textStyle(Theme.Text.caption)
-                .foregroundStyle(Theme.Colors.secondaryLabel)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, Theme.Space.x12)
-        .padding(.horizontal, Theme.Space.x14)
-        .surface(Theme.Colors.bannerFill, .banner, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
-        .accessibilityElement(children: .contain)
-    }
-
-    // MARK: Steps
-
-    private func stepSection(_ step: BuildStep, index: Int) -> some View {
-        let locked = index > 0 && !spec.isDone(session.steps[index - 1])
-        let together = step.kind == .together
-        return VStack(alignment: .leading, spacing: Theme.Space.x8) {
-            HStack(spacing: Theme.Space.x8) {
-                Text("Step \(index + 1)")
-                    .textStyle(Theme.Text.stepTitle)
-                    .foregroundStyle(locked ? Theme.Colors.secondaryLabel : Theme.Colors.label)
-                    .accessibilityAddTraits(.isHeader)
-                Text(step.kindWord)
-                    .textStyle(Theme.Text.caption)
-                    .foregroundStyle(together ? Theme.Colors.likely : Theme.Colors.bodyLabel)
-                    .padding(.horizontal, Theme.Space.x8)
-                    .frame(height: Theme.Size.stepBadge)
-                    .background(together ? Theme.Colors.changedFill : Theme.Colors.badgeFill, in: Capsule())
-                Spacer(minLength: 0)
-                Text("\(spec.doneCount(step.tasks)) of \(step.tasks.count) done").textStyle(Theme.Text.caption).foregroundStyle(Theme.Colors.secondaryLabel)
-            }
-            Text(why(step, index: index)).textStyle(Theme.Text.calloutLoose).foregroundStyle(Theme.Colors.bodyLabel)
-            if together {
-                // As many side by side as get 260 pt each, sharing the width.
-                let fits = Int((stepWidth + Theme.Space.x8) / (Theme.Size.taskCardMin + Theme.Space.x8))
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Theme.Space.x8, alignment: .top), count: max(1, min(step.tasks.count, fits))), spacing: Theme.Space.x8) {
-                    ForEach(step.tasks) { card($0) }
-                }
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { stepWidth = $0 }
-            } else {
-                VStack(spacing: Theme.Space.x8) {
-                    ForEach(step.tasks) { card($0) }
-                }
-            }
-        }
-        .padding(Theme.Space.x12)
-        .background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.step))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Step \(index + 1)")
-    }
-
-    private func why(_ step: BuildStep, index: Int) -> String {
-        switch step.kind {
-        case .alone:
-            return index == 0 && session.steps.count > 1 ? "Every other task builds on it. Run it by itself." : "Run it by itself."
-        case .together:
-            return "They change different folders, so they won’t clash. Mel runs one at a time."
-        case .inOrder:
-            let shared = step.tasks.dropFirst().reduce(Set(step.tasks.first?.changes ?? [])) { $0.intersection($1.changes) }.sorted()
-            let order = step.tasks.map { "task \($0.number)" }
-            return (shared.isEmpty ? "They change the same code." : "They all change \(shared.joined(separator: ", ")).") + " Run \(order.first ?? ""), check it, then " + order.dropFirst().joined(separator: ", then ") + "."
-        }
-    }
-
-    // MARK: Task card
-
-    @ViewBuilder
-    private func card(_ task: SpecTask) -> some View {
-        let status = session.checking.contains(task.number) ? .running : session.status(of: task)
-        let isChecking = session.checking.contains(task.number)
-        let locked: Bool = if case .waiting = status { true } else { false }
-        let failed: Bool = if case .failed = status { true } else { false }
-        let isNew = session.lastChange?.newTasks.contains(task.number) == true
-        VStack(alignment: .leading, spacing: Theme.Space.x8) {
-            HStack(spacing: Theme.Space.x8) {
-                StatusDot(style: dot(status, isChecking: isChecking))
-                Text(isChecking ? "Checking…" : session.runningTask == task.number ? "Running in Mel" : word(status)).textStyle(Theme.Text.caption).foregroundStyle(Theme.Colors.secondaryLabel)
-                if isNew {
-                    Text("New")
-                        .textStyle(Theme.Text.caption)
-                        .foregroundStyle(Theme.Colors.likely)
-                        .padding(.horizontal, Theme.Space.x6)
-                        .frame(height: Theme.Size.newTag)
-                        .background(Theme.Colors.changedFill, in: Capsule())
-                }
-                Spacer(minLength: 0)
-                Text("Task \(task.number)").textStyle(Theme.Text.codeCaption).foregroundStyle(Theme.Colors.secondaryLabel)
-            }
-            Text(task.title.capitalizedFirst)
-                .textStyle(Theme.Text.storyTitle)
-                .foregroundStyle(locked ? Theme.Colors.secondaryLabel : Theme.Colors.label)
-                .fixedSize(horizontal: false, vertical: true)
-            if let line = buildsLine(task) {
-                Text(line).textStyle(Theme.Text.captionLoose).foregroundStyle(Theme.Colors.secondaryLabel)
-            }
-            if !task.verify.isEmpty {
-                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.x6) {
-                    Text("Check").textStyle(Theme.Text.caption).foregroundStyle(Theme.Colors.secondaryLabel)
-                    Text(task.verify)
-                        .textStyle(Theme.Text.codeCaptionLoose)
-                        .foregroundStyle(Theme.Colors.bodyLabel)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .padding(.vertical, Theme.Space.x6)
-                .padding(.horizontal, Theme.Space.x8)
-                .background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.row))
-            }
-            actions(task, status: status, isChecking: isChecking)
-            if let error = session.problems[.task(task.number)] { problem(error) }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Theme.Space.x12)
-        .surface(isNew ? Theme.Colors.accentTint : locked ? Theme.Colors.fillSubtle : Theme.Colors.background, isNew ? .taskNew : locked ? .taskWaiting : failed ? .taskFailed : .storyCard, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
-        .accessibilityElement(children: .contain)
-    }
-
-    private func buildsLine(_ task: SpecTask) -> String? {
-        let parts = [task.covers.isEmpty ? nil : "Builds \(task.covers.joined(separator: ", "))",
-                     task.changes.isEmpty ? nil : "changes \(task.changes.joined(separator: ", "))"].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ").capitalizedFirst
-    }
-
-    @ViewBuilder
-    private func actions(_ task: SpecTask, status: TaskStatus, isChecking: Bool) -> some View {
-        if isChecking {
-            Text("Mel is running the check on your Mac…").textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.bodyLabel)
-        } else {
-            switch status {
-            case .waiting(let reason):
-                lockedRun(reason)
-            case .ready:
-                if let other = session.runningTask {
-                    lockedRun("Starts after task \(other). Mel runs one task at a time.")
-                } else if let (other, _) = asking {
-                    lockedRun("Starts after task \(other.number), which waits for your answer.")
-                } else {
-                    VStack(alignment: .leading, spacing: Theme.Space.x4) {
-                        Button("Run") { Task { await session.run(task) } }
-                            .buttonStyle(BoardPillStyle(kind: .accent))
-                            .disabled(session.isRunning)
-                            .help("Claude Code builds it here on \(session.branch), then Mel runs the check")
-                        Text("Runs with your Claude Code on \(session.branch).").textStyle(Theme.Text.captionLoose).foregroundStyle(Theme.Colors.secondaryLabel).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            case .running where session.runningTask == task.number:
-                runningInMel(task)
-            case .asking:
-                Text("Paused on a question about what users will see. Answer it on the right and the task goes on where it stopped.")
-                    .textStyle(Theme.Text.calloutLoose)
-                    .foregroundStyle(Theme.Colors.label)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, Theme.Space.x8)
-                    .padding(.horizontal, Theme.Space.x10)
-                    .surface(Theme.Colors.accentTint, .editBanner, in: RoundedRectangle(cornerRadius: Theme.Radius.row))
-            case .stopped:
-                VStack(alignment: .leading, spacing: Theme.Space.x8) {
-                    Text("Stopped. Its changes aren’t committed.").textStyle(Theme.Text.calloutBold).foregroundStyle(Theme.Colors.bannerTitle)
-                    Text("Run again goes on from where it stopped, with the changes. Undo puts them aside (a git stash) and the task starts fresh.")
-                        .textStyle(Theme.Text.captionLoose)
-                        .foregroundStyle(Theme.Colors.bodyLabel)
-                        .fixedSize(horizontal: false, vertical: true)
-                    FlowLayout(spacing: Theme.Space.x8) {
-                        Button("Run again") { Task { await session.run(task) } }
-                            .buttonStyle(BoardPillStyle(kind: .accent))
-                            .disabled(session.isRunning)
-                        Button("Undo them") { Task { await session.undoStopped(task) } }
-                            .buttonStyle(BoardPillStyle())
-                            .disabled(session.isRunning)
-                    }
-                }
-                .padding(.vertical, Theme.Space.x8)
-                .padding(.horizontal, Theme.Space.x10)
-                .surface(Theme.Colors.bannerFill, .banner, in: RoundedRectangle(cornerRadius: Theme.Radius.row))
-            case .running where session.spec.runs?[task.number]?.report != nil:
-                if let report = session.spec.runs?[task.number]?.report { endedWithoutCommit(task, report: report) }
-            case .running:
-                // A run that ended without its report, as when Mel quit while it ran.
-                VStack(alignment: .leading, spacing: Theme.Space.x6) {
-                    Text("Not finished. Run again starts it fresh.")
-                        .textStyle(Theme.Text.callout)
-                        .foregroundStyle(Theme.Colors.bodyLabel)
-                        .fixedSize(horizontal: false, vertical: true)
-                    FlowLayout(spacing: Theme.Space.x8) {
-                        Button("Run again") { Task { await session.run(task) } }
-                            .buttonStyle(BoardPillStyle(kind: .accent))
-                            .disabled(session.isRunning)
-                        tellLink(task)
-                    }
-                    if session.uncommitted.contains(task.number) { uncommittedNote(task) }
-                }
-            case .failed(let output):
-                VStack(alignment: .leading, spacing: Theme.Space.x6) {
-                    Text("The check failed").textStyle(Theme.Text.calloutBold).foregroundStyle(Theme.Colors.disagreeText)
-                    if !output.isEmpty {
-                        Text(output).textStyle(Theme.Text.codeCaptionLoose).foregroundStyle(Theme.Colors.bodyLabel).textSelection(.enabled)
-                    }
-                    FlowLayout(spacing: Theme.Space.x8) {
-                        // The run's session goes on with the check's output (OQ #42).
-                        Button("Let Claude Code fix it") { Task { await session.run(task) } }
-                            .buttonStyle(BoardPillStyle(kind: .accent))
-                            .disabled(session.isRunning)
-                        tellLink(task)
-                    }
-                    if session.uncommitted.contains(task.number) { uncommittedNote(task) }
-                }
-                .padding(.vertical, Theme.Space.x8)
-                .padding(.horizontal, Theme.Space.x10)
-                .surface(Theme.Colors.failedFill, .failedOutput, in: RoundedRectangle(cornerRadius: Theme.Radius.row))
-            case .done(let run):
-                VStack(alignment: .leading, spacing: Theme.Space.x8) {
-                    HStack(spacing: Theme.Space.x6) {
-                        DesignIcon(glyph: .check, size: Theme.Size.doneCheck).foregroundStyle(Theme.Colors.success)
-                        Text(doneText(run))
-                            .textStyle(Theme.Text.callout)
-                            .foregroundStyle(Theme.Colors.bodyLabel)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        if run.report != nil {
-                            Button(shownReports.contains(task.number) ? "Hide report" : "What was done") { toggle(&shownReports, task.number) }
-                                .buttonStyle(DesignLinkStyle())
-                        }
-                        Button("Reopen") { session.reopen(task) }.buttonStyle(DesignLinkStyle())
-                    }
-                    if let report = run.report, shownReports.contains(task.number) {
-                        reportView(report, task: task, tokens: run.tokens).transition(.drop)
-                    }
-                }
             }
         }
+        .padding(ready ? Theme.Space.x16 : Theme.Space.x14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .surface(Theme.Colors.background, .asideCard, in: RoundedRectangle(cornerRadius: Theme.Radius.panel))
     }
 
-    // MARK: Run in Mel
+    /// What a part will make work, from the criteria it covers; its title when it covers none.
+    func criteriaLine(_ task: SpecTask) -> String {
+        let texts = task.covers.compactMap { session.criteria[$0] }
+        return texts.isEmpty ? task.title.capitalizedFirst + "." : texts.count == 1 ? texts[0] : "\(texts[0]) and \(texts.count - 1) more."
+    }
 
-    /// A task that can't run yet (V2-17): Run is off and says why.
-    private func lockedRun(_ reason: String) -> some View {
-        HStack(spacing: Theme.Space.x8) {
-            HStack(spacing: Theme.Space.x6) {
-                DesignIcon(glyph: .lock, size: Theme.Size.removeIcon, weight: 1.8)
-                Text("Run")
-            }
-            .textStyle(Theme.Text.calloutBold)
-            .foregroundStyle(Theme.Colors.tertiary)
-            .padding(.horizontal, Theme.Space.x12)
-            .frame(height: Theme.Size.button)
-            .background(Theme.Colors.chipFill, in: Capsule())
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Run, not available")
-            Text(reason).textStyle(Theme.Text.captionLoose).foregroundStyle(Theme.Colors.secondaryLabel).fixedSize(horizontal: false, vertical: true)
+    private var howMelBuilds: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.x10) {
+            Text("How Mel builds").textStyle(Theme.Text.calloutBold).foregroundStyle(Theme.Colors.secondaryLabel).accessibilityAddTraits(.isHeader)
+            Text("One part at a time. A part is saved only when its check passes.")
+            Text("Mel asks only about what users would see or what is hard to undo. Everything else it decides and shows you after.")
         }
+        .textStyle(Theme.Text.calloutLoose)
+        .foregroundStyle(Theme.Colors.bodyLabel)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// V2-17: what Claude Code is doing, in plain lines from its tool calls (no tokens spent on narration).
-    private func runningInMel(_ task: SpecTask) -> some View {
-        let lines = session.activity.map { plain($0.text, verify: task.verify) }
-        let all = shownSteps.contains(task.number)
-        let shown = all ? lines : Array(lines.suffix(Theme.Size.runLines))
-        let files = Set(session.activity.compactMap { line -> String? in
-            for verb in ["write ", "edit "] where line.text.hasPrefix(verb) { return String(line.text.dropFirst(verb.count)) }
-            return nil
-        }).count
-        return VStack(alignment: .leading, spacing: Theme.Space.x8) {
-            if shown.isEmpty {
-                Text("Starting Claude Code…").textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.bodyLabel)
-            }
-            ForEach(Array(shown.enumerated()), id: \.offset) { index, line in
-                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.x8) {
-                    StatusDot(style: index == shown.count - 1 ? .ring(Theme.Colors.accent) : .filled(Theme.Colors.success))
-                    Text(line).textStyle(Theme.Text.calloutLoose).foregroundStyle(index == shown.count - 1 ? Theme.Colors.label : Theme.Colors.bodyLabel).lineLimit(2)
-                }
-            }
-            Text("\(files) \(files == 1 ? "file" : "files") changed so far" + ((spec.runs?[task.number]?.tokens).map { " · \(TokenStep.text($0)) tokens" } ?? ""))
-                .textStyle(Theme.Text.caption)
-                .foregroundStyle(Theme.Colors.secondaryLabel)
-            HStack(spacing: Theme.Space.x8) {
-                if lines.count > Theme.Size.runLines {
-                    Button(all ? "Fewer steps" : "All \(lines.count) steps") { toggle(&shownSteps, task.number) }.buttonStyle(DesignLinkStyle())
-                }
-                Spacer(minLength: 0)
-                Button("Stop") { Task { await session.stop() } }
-                    .buttonStyle(BoardPillStyle())
-                    .help("Stops Claude Code. Its changes stay, not committed: run it again or undo them.")
-            }
-        }
-        .accessibilityElement(children: .contain)
-    }
-
-    /// "write src/a.swift" → "Wrote src/a.swift"; the task's own check reads "Ran the check".
-    private func plain(_ step: String, verify: String) -> String {
-        let (verb, rest) = step.firstIndex(of: " ").map { (String(step[..<$0]), String(step[step.index(after: $0)...])) } ?? (step, "")
-        switch verb {
-        case "read": return "Read \(rest)"
-        case "write": return "Wrote \(rest)"
-        case "edit": return "Changed \(rest)"
-        case "list", "search": return "Looked through the code"
-        case "run": return rest == verify ? "Ran the check" : rest.hasPrefix("git commit") ? "Committed" : rest.hasPrefix("git add") ? "Staged the changes" : "Ran \(rest)"
-        default: return step.capitalizedFirst
-        }
-    }
-
-    /// V2-19: what a task run in Mel says it did, for someone who doesn't code.
-    private func reportView(_ report: BuildReport, task: SpecTask, tokens: Int?) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.x12) {
-            if !report.works.isEmpty {
-                reportGroup("What works now") {
-                    ForEach(report.works, id: \.self) { Text($0).textStyle(Theme.Text.bodyLoose).fixedSize(horizontal: false, vertical: true) }
-                }
-            }
-            if !report.decisions.isEmpty {
-                reportGroup("Decided while building · \(report.decisions.count)") {
-                    ForEach(report.decisions, id: \.self) { decision in
-                        VStack(alignment: .leading, spacing: Theme.Space.x4) {
-                            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.x8) {
-                                Text(decision.title).textStyle(Theme.Text.bodyBold).frame(maxWidth: .infinity, alignment: .leading)
-                                Button("Change…") {
-                                    telling = task
-                                    isTelling = true
-                                }
-                                .buttonStyle(DesignLinkStyle())
-                                .help("Tell Mel what you want instead; the request says it came from task \(task.number)")
-                            }
-                            if !decision.why.isEmpty { Text(decision.why).textStyle(Theme.Text.calloutLoose).foregroundStyle(Theme.Colors.bodyLabel).fixedSize(horizontal: false, vertical: true) }
-                            if !decision.instead.isEmpty { Text("Instead: \(decision.instead)").textStyle(Theme.Text.captionLoose).foregroundStyle(Theme.Colors.secondaryLabel).fixedSize(horizontal: false, vertical: true) }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, Theme.Space.x10)
-                        .padding(.horizontal, Theme.Space.x12)
-                        .background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.box))
-                    }
-                    Text("Saved in DECISIONS.md with the decisions from planning.").textStyle(Theme.Text.caption).foregroundStyle(Theme.Colors.secondaryLabel)
-                }
-            }
-            if !report.notDone.isEmpty {
-                reportGroup("Not done") {
-                    ForEach(report.notDone, id: \.self) { Text($0).textStyle(Theme.Text.calloutLoose).fixedSize(horizontal: false, vertical: true) }
-                }
-            }
-            // Mostly the agent's own extra tries; closed unless asked for (real run 2026-11-27).
-            if !report.refused.isEmpty {
-                let open = shownRefused.contains(task.number)
-                Button(open ? "Hide what wasn’t allowed" : "\(report.refused.count) \(report.refused.count == 1 ? "thing" : "things") weren’t allowed") { toggle(&shownRefused, task.number) }
-                    .buttonStyle(DesignLinkStyle())
-                if open {
-                    ForEach(report.refused, id: \.self) { Text($0).textStyle(Theme.Text.captionLoose).foregroundStyle(Theme.Colors.secondaryLabel).fixedSize(horizontal: false, vertical: true) }
-                }
-            }
-            if let tokens {
-                Text("Built with \(TokenStep.text(tokens)) tokens.").textStyle(Theme.Text.caption).foregroundStyle(Theme.Colors.secondaryLabel)
-            }
-        }
-    }
-
-    private func reportGroup(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.x6) {
-            Text(title).textStyle(Theme.Text.calloutBold).foregroundStyle(Theme.Colors.bodyLabel).accessibilityAddTraits(.isHeader)
-            content()
-        }
-    }
-
-    private func toggle(_ set: inout Set<Int>, _ number: Int) {
-        if set.contains(number) { set.remove(number) } else { set.insert(number) }
-    }
-
-    private func doneText(_ run: TaskRun) -> String {
-        let at = run.at.map { " at " + $0.formatted(date: .omitted, time: .shortened) } ?? ""
-        let pushed = run.pushed == true ? ", pushed" : ""
-        return (run.byHand ? "Done, the plan has no check for it" : "Check passed" + at) + pushed
-    }
-
-    private func tellLink(_ task: SpecTask) -> some View {
-        Button("Tell Mel about this") {
-            telling = task
-            isTelling = true
-        }
-            .buttonStyle(DesignLinkStyle())
-            .padding(.horizontal, Theme.Space.x4)
-            .frame(height: Theme.Size.button)
-            .help("Tell Mel what this task turned up; the request says it came from task \(task.number)")
-    }
-
-    /// A run in Mel that ended with its report but no commit: usually the plan didn't fit (a folder it
-    /// needed isn't in `Changes`). The report's reason, not "No commit", is what the user needs.
-    private func endedWithoutCommit(_ task: SpecTask, report: BuildReport) -> some View {
+    private var whyMelWaits: some View {
         VStack(alignment: .leading, spacing: Theme.Space.x8) {
-            Text("The run ended without a commit").textStyle(Theme.Text.calloutBold).foregroundStyle(Theme.Colors.bannerTitle)
-            ForEach(report.notDone, id: \.self) { Text($0).textStyle(Theme.Text.calloutLoose).foregroundStyle(Theme.Colors.bodyLabel).fixedSize(horizontal: false, vertical: true) }
-            ForEach(report.refused, id: \.self) { Text("Not allowed: " + $0).textStyle(Theme.Text.captionLoose).foregroundStyle(Theme.Colors.secondaryLabel).fixedSize(horizontal: false, vertical: true) }
-            Text("If the plan didn’t fit, tell Mel what to change, then run it again.")
-                .textStyle(Theme.Text.captionLoose)
+            Text("Why Mel waits").textStyle(Theme.Text.bodyBold)
+            Text("Each part is saved on its own, so you can undo one without losing the others. Your changes mixed into a part would be undone with it.")
+                .textStyle(Theme.Text.calloutLoose)
                 .foregroundStyle(Theme.Colors.bodyLabel)
                 .fixedSize(horizontal: false, vertical: true)
-            FlowLayout(spacing: Theme.Space.x8) {
-                Button("Run again") { Task { await session.run(task) } }
-                    .buttonStyle(BoardPillStyle(kind: .accent))
-                    .disabled(session.isRunning || session.tellingTask == task.number)
-                tellLink(task)
-            }
-            if session.uncommitted.contains(task.number) { uncommittedNote(task) }
         }
-        .padding(.vertical, Theme.Space.x8)
-        .padding(.horizontal, Theme.Space.x10)
-        .surface(Theme.Colors.bannerFill, .banner, in: RoundedRectangle(cornerRadius: Theme.Radius.row))
-    }
-
-    private func uncommittedNote(_ task: SpecTask) -> some View {
-        Text("No commit for task \(task.number) yet: the run didn’t commit with “\(task.trailer(slug: spec.folder.lastPathComponent))”. Run it again.")
-            .textStyle(Theme.Text.captionLoose)
-            .foregroundStyle(Theme.Colors.cautionText)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func word(_ status: TaskStatus) -> String {
-        switch status {
-        case .waiting: "Waiting"
-        case .ready: "Ready to start"
-        case .running: "Running"
-        case .failed: "Check failed"
-        case .done: "Done"
-        case .stopped: "Stopped"
-        case .asking: "Needs you"
-        }
-    }
-
-    private func dot(_ status: TaskStatus, isChecking: Bool) -> StatusDot.Style {
-        if isChecking { return .ring(Theme.Colors.accent) }
-        switch status {
-        case .waiting: return .ring(Theme.Colors.tertiary)
-        case .ready: return .filled(Theme.Colors.accent)
-        case .running: return .ring(Theme.Colors.accent)
-        case .failed: return .filled(Theme.Colors.failure)
-        case .done: return .filled(Theme.Colors.success)
-        case .stopped: return .filled(Theme.Colors.caution)
-        case .asking: return .filled(Theme.Colors.accent)
-        }
-    }
-
-    // MARK: Tell Mel
-
-    private var asking: (SpecTask, BuildQuestion)? {
-        for task in tasks { if case .asking(let question) = session.status(of: task) { return (task, question) } }
-        return nil
+        .padding(Theme.Space.x16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .surface(Theme.Colors.background, .asideCard, in: RoundedRectangle(cornerRadius: Theme.Radius.panel))
     }
 
     /// V2-18: the question, in Mel's column, with what each answer means for users.
@@ -1035,40 +401,41 @@ struct BuildView: View {
             answersOther = false
             Task { await session.answer(task, with: answer) }
         }
-        return VStack(alignment: .leading, spacing: Theme.Space.x10) {
-            Text("Task \(task.number) · \(task.title.capitalizedFirst)").textStyle(Theme.Text.captionBold).foregroundStyle(Theme.Colors.secondaryLabel)
-            Text(question.title).textStyle(Theme.Text.cardTitle).fixedSize(horizontal: false, vertical: true)
+        return VStack(alignment: .leading, spacing: Theme.Space.x12) {
+            Text(task.title.capitalizedFirst).textStyle(Theme.Text.captionBold).foregroundStyle(Theme.Colors.secondaryLabel)
+            Text(question.title).textStyle(Theme.Text.askTitle).fixedSize(horizontal: false, vertical: true)
             if !question.why.isEmpty {
-                Text(question.why).textStyle(Theme.Text.calloutLoose).foregroundStyle(Theme.Colors.secondaryLabel).fixedSize(horizontal: false, vertical: true)
+                Text(question.why).textStyle(Theme.Text.calloutLoose).foregroundStyle(Theme.Colors.bodyLabel).fixedSize(horizontal: false, vertical: true)
             }
-            ForEach(Array(question.options.enumerated()), id: \.offset) { index, option in
-                Button { send(option.label) } label: {
-                    HStack(alignment: .top, spacing: Theme.Space.x10) {
-                        Text("\(index + 1)")
-                            .textStyle(Theme.Text.caption)
-                            .foregroundStyle(Theme.Colors.secondaryLabel)
-                            .frame(width: Theme.Size.optionKey, height: Theme.Size.optionKey)
-                            .background(Theme.Colors.chipFill, in: RoundedRectangle(cornerRadius: Theme.Radius.progressLarge))
-                        VStack(alignment: .leading, spacing: Theme.Space.x2) {
-                            Text(option.label).textStyle(Theme.Text.body).foregroundStyle(Theme.Colors.label)
-                            if !option.means.isEmpty {
-                                Text(option.means).textStyle(Theme.Text.captionLoose).foregroundStyle(Theme.Colors.secondaryLabel)
+            VStack(spacing: Theme.Space.x6) {
+                ForEach(Array(question.options.enumerated()), id: \.offset) { index, option in
+                    Button { send(option.label) } label: {
+                        HStack(alignment: .top, spacing: Theme.Space.x10) {
+                            Text("\(index + 1)")
+                                .textStyle(Theme.Text.caption)
+                                .foregroundStyle(Theme.Colors.bodyLabel)
+                                .frame(width: Theme.Size.optionKey, height: Theme.Size.optionKey)
+                                .background(Theme.Colors.chipFill, in: RoundedRectangle(cornerRadius: Theme.Radius.code))
+                            VStack(alignment: .leading, spacing: Theme.Space.x2) {
+                                Text(option.label).textStyle(Theme.Text.bodyBold).foregroundStyle(Theme.Colors.label)
+                                if !option.means.isEmpty {
+                                    Text(option.means).textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.secondaryLabel)
+                                }
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            if option.suggested {
+                                Text("Likely · ↩").textStyle(Theme.Text.captionBold).foregroundStyle(Theme.Colors.likely)
                             }
                         }
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        if option.suggested {
-                            Text("Likely").textStyle(Theme.Text.caption).foregroundStyle(Theme.Colors.likely)
-                        }
+                        .padding(.vertical, Theme.Space.x10)
+                        .padding(.horizontal, Theme.Space.x12)
+                        .surface(Theme.Colors.background, .outlineList, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
+                        .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.card))
                     }
-                    .padding(.vertical, Theme.Space.x8)
-                    .padding(.horizontal, Theme.Space.x10)
-                    .frame(minHeight: Theme.Size.optionRow)
-                    .surface(Theme.Colors.background, .outlineList, in: RoundedRectangle(cornerRadius: Theme.Radius.box))
-                    .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.box))
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [])
                 }
-                .buttonStyle(.plain)
-                .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [])
             }
             if answersOther {
                 TextField("Your answer", text: $otherAnswer, axis: .vertical)
@@ -1084,181 +451,47 @@ struct BuildView: View {
             } else {
                 Button("Something else…") { answersOther = true }.buttonStyle(DesignLinkStyle())
             }
-            Text("Your answer goes into DECISIONS.md, then task \(task.number) goes on.").textStyle(Theme.Text.caption).foregroundStyle(Theme.Colors.secondaryLabel)
+            Text("Your answer goes into DECISIONS.md and the spec, then this part goes on.").textStyle(Theme.Text.captionLoose).foregroundStyle(Theme.Colors.secondaryLabel)
         }
         .disabled(session.isRunning)
-        .padding(Theme.Space.x14)
-        .surface(Theme.Colors.background, .storyCard, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
+        .padding(Theme.Space.x16)
+        .surface(Theme.Colors.background, .askCard, in: RoundedRectangle(cornerRadius: Theme.Radius.panel))
     }
 
-    /// OQ #40: the running task wants what its rules don't allow, and Claude Code waits. Click only:
+    /// OQ #40, V2-39: the running part wants what its rules don't allow, and Claude Code waits. Click only:
     /// Return never allows a command.
     private func permissionCard(_ ask: PermissionAsk) -> some View {
         let task = session.runningTask.flatMap { number in tasks.first { $0.number == number } }
         let project = spec.project.path(percentEncoded: false)
         return VStack(alignment: .leading, spacing: Theme.Space.x10) {
             if let task {
-                Text("Task \(task.number) · \(task.title.capitalizedFirst)").textStyle(Theme.Text.captionBold).foregroundStyle(Theme.Colors.secondaryLabel)
+                Text(task.title.capitalizedFirst).textStyle(Theme.Text.captionBold).foregroundStyle(Theme.Colors.secondaryLabel)
             }
-            Text(ask.isCommand ? "Run this command?" : "Change this file?").textStyle(Theme.Text.cardTitle)
+            Text(ask.isCommand ? "Run this command?" : "Change this file?").textStyle(Theme.Text.askTitle)
             Text(ask.isCommand ? ask.detail : ask.detail.replacingOccurrences(of: project.hasSuffix("/") ? project : project + "/", with: ""))
-                .textStyle(Theme.Text.codeCaptionLoose)
+                .textStyle(Theme.Text.codeCaptionList)
+                .foregroundStyle(Theme.Colors.bodyLabel)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(Theme.Space.x8)
+                .padding(.vertical, Theme.Space.x8)
+                .padding(.horizontal, Theme.Space.x10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.code))
-            Text(ask.isCommand ? "In \(spec.project.lastPathComponent). The task’s rules don’t cover it, so Claude Code waits for you."
-                 : "It’s outside the folders this task changes, so Claude Code waits for you.")
-                .textStyle(Theme.Text.captionLoose)
-                .foregroundStyle(Theme.Colors.secondaryLabel)
+                .background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.row))
+            Text(ask.isCommand ? "In \(spec.project.lastPathComponent). The part’s rules don’t cover it, so Claude Code waits for you."
+                 : "It’s outside the folders this part changes, so Claude Code waits for you.")
+                .textStyle(Theme.Text.calloutLoose)
+                .foregroundStyle(Theme.Colors.bodyLabel)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: Theme.Space.x8) {
-                Button("Allow Once") { session.answer(ask: ask.id, allow: .once) }.buttonStyle(BoardPillStyle(kind: .accent))
-                Button("Deny") { session.answer(ask: ask.id, allow: nil) }.buttonStyle(BoardPillStyle(kind: .white))
+                Button("Allow Once") { session.answer(ask: ask.id, allow: .once) }.buttonStyle(BoardPillStyle(kind: .accent, height: Theme.Size.buildPill, padding: Theme.Space.x14))
+                Button("Deny") { session.answer(ask: ask.id, allow: nil) }.buttonStyle(BoardPillStyle(height: Theme.Size.buildPill, padding: Theme.Space.x14))
             }
-            Button("Allow for this task") { session.answer(ask: ask.id, allow: .task) }.buttonStyle(DesignLinkStyle())
+            Button("Allow for this part") { session.answer(ask: ask.id, allow: .task) }.buttonStyle(DesignLinkStyle())
             Button("Always allow in this project") { session.answer(ask: ask.id, allow: .project) }.buttonStyle(DesignLinkStyle())
-            Text("Deny and the task goes on without it; its report says what it needed.").textStyle(Theme.Text.caption).foregroundStyle(Theme.Colors.secondaryLabel)
+            Text("Deny and the part goes on without it; its report says what it needed.").textStyle(Theme.Text.captionLoose).foregroundStyle(Theme.Colors.secondaryLabel)
         }
-        .padding(Theme.Space.x14)
-        .surface(Theme.Colors.background, .storyCard, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
-    }
-
-    private var aside: some View {
-        // Scrolls when a question card and How building works don't fit.
-        ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.x14) {
-                if let pull = spec.pullRequest { onGitHub(pull) }
-                if let ask = session.asks.first {
-                    Text("Mel needs you · \(session.asks.count)").textStyle(Theme.Text.boardTitle).accessibilityAddTraits(.isHeader)
-                    permissionCard(ask)
-                } else if let (task, question) = asking {
-                    Text("Mel needs you · 1").textStyle(Theme.Text.boardTitle).accessibilityAddTraits(.isHeader)
-                    questionCard(task, question)
-                }
-                Text("How building works").textStyle(Theme.Text.boardTitle).accessibilityAddTraits(.isHeader)
-                VStack(alignment: .leading, spacing: Theme.Space.x10) {
-                    ForEach(Array(Self.how.enumerated()), id: \.offset) { index, text in
-                        HStack(alignment: .top, spacing: Theme.Space.x10) {
-                            Text("\(index + 1)")
-                                .textStyle(Theme.Text.captionBold)
-                                .frame(width: Theme.Size.howNumber, height: Theme.Size.howNumber)
-                                .surface(Theme.Colors.background, .article, in: Circle())
-                            Text(text).textStyle(Theme.Text.calloutLoose).fixedSize(horizontal: false, vertical: true)
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                }
-                VStack(alignment: .leading, spacing: Theme.Space.x6) {
-                    Text("Tasks run one at a time").textStyle(Theme.Text.calloutBold)
-                    Text("A task opens when the step before it is done and no other task is running.")
-                        .textStyle(Theme.Text.captionLoose)
-                        .foregroundStyle(Theme.Colors.secondaryLabel)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.vertical, Theme.Space.x10)
-                .padding(.horizontal, Theme.Space.x12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .surface(.clear, .article, in: RoundedRectangle(cornerRadius: Theme.Radius.box))
-                VStack(alignment: .leading, spacing: Theme.Space.x6) {
-                    Text("Spec files").textStyle(Theme.Text.calloutBold).foregroundStyle(Theme.Colors.bodyLabel)
-                    FlowLayout(spacing: Theme.Space.x6) {
-                        ForEach(spec.size.files.map(\.fileName) + ["DECISIONS.md"], id: \.self) { name in
-                            Button { session.openInEditor(name) } label: {
-                                Text(name)
-                                    .textStyle(Theme.Text.codeCaption)
-                                    .padding(.horizontal, Theme.Space.x8)
-                                    .frame(height: Theme.Size.buttonSmall)
-                                    .surface(Theme.Colors.background, .fileChip, in: RoundedRectangle(cornerRadius: Theme.Radius.row))
-                            }
-                            .buttonStyle(.plain)
-                            .help("Open \(name) in your editor")
-                        }
-                    }
-                    Text("specs/\(spec.folder.lastPathComponent)").textStyle(Theme.Text.captionLoose).foregroundStyle(Theme.Colors.secondaryLabel)
-                }
-                Text(defaults).textStyle(Theme.Text.captionTall).foregroundStyle(Theme.Colors.secondaryLabel).fixedSize(horizontal: false, vertical: true)
-                Button("Change in Settings") {
-                    settingsTab = .specs
-                    openSettings()
-                }
-                .buttonStyle(DesignLinkStyle(text: Theme.Text.captionTall))
-            }
-            .padding(Theme.Space.x16)
-        }
-        .frame(maxHeight: .infinity, alignment: .top)
-        
-    }
-
-    /// GH-4: the pull request and GitHub's checks, over How building works.
-    private func onGitHub(_ pull: PullRequest) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.x10) {
-            Text("On GitHub").textStyle(Theme.Text.boardTitle).accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: Theme.Space.x10) {
-                HStack(spacing: Theme.Space.x8) {
-                    Button("#\(pull.number) \(spec.name)", action: session.openPullRequest)
-                        .buttonStyle(.plain)
-                        .textStyle(Theme.Text.bodyBold)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .help("Open the pull request on GitHub")
-                    Text(pull.merged ? "Merged" : "Open")
-                        .textStyle(Theme.Text.captionBold)
-                        .foregroundStyle(pull.merged ? Theme.Colors.mergedChipText : Theme.Colors.openChipText)
-                        .padding(.horizontal, Theme.Space.x8)
-                        .frame(height: Theme.Size.prChip)
-                        .background(pull.merged ? Theme.Colors.mergedChipFill : Theme.Colors.openChipFill, in: Capsule())
-                }
-                Text("\(session.branch) → main · \(tasks.count) \(tasks.count == 1 ? "commit" : "commits")")
-                    .textStyle(Theme.Text.codeCaptionLoose)
-                    .foregroundStyle(Theme.Colors.secondaryLabel)
-                ForEach(session.pullStatus?.checks ?? [], id: \.name) { check in
-                    HStack(spacing: Theme.Space.x8) {
-                        StatusDot(style: check.outcome == .pending ? .ring(Theme.Colors.accent) : .filled(check.outcome == .passed ? Theme.Colors.success : Theme.Colors.failure))
-                        Text(check.name).textStyle(Theme.Text.callout).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(check.outcome == .pending ? "running" : check.outcome == .passed ? "passed" : "failed")
-                            .textStyle(Theme.Text.caption)
-                            .foregroundStyle(Theme.Colors.secondaryLabel)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            .padding(.vertical, Theme.Space.x12)
-            .padding(.horizontal, Theme.Space.x14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .surface(Theme.Colors.background, .storyCard, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
-            Text("Through your GitHub CLI. Pushing and merging use no tokens.").textStyle(Theme.Text.caption).foregroundStyle(Theme.Colors.secondaryLabel)
-        }
-    }
-
-    private static let how = [
-        "Run builds a task with your Claude Code, here, on the spec’s own branch. You see what it does as it goes.",
-        "It may change only the task’s folders, run its check and commit. When it’s done, Mel runs the check on your Mac.",
-        "Passed and committed: the task is Done, its report says what works now and what was decided, and the next ones open.",
-    ]
-
-    /// What Start Building did, as Settings › Specs says, and the token total.
-    private var defaults: String {
-        let did = switch (writesAgentsFile, commitsSpec) {
-        case (true, true): "AGENTS.md is written and the spec is committed, so every prompt can point at it."
-        case (true, false): "AGENTS.md is written, so every prompt can point at it."
-        case (false, true): "The spec is committed."
-        case (false, false): "Mel didn’t write AGENTS.md or commit the spec."
-        }
-        let tokens = showsTokens && spec.tokenTotal > 0 ? " Spec written with \(TokenStep.text(spec.tokenTotal)) tokens; checks run on your Mac and use none." : " Checks run on your Mac and use no tokens."
-        return did + tokens
-    }
-}
-
-extension BuildStep {
-    /// The step's badge.
-    var kindWord: String {
-        switch kind {
-        case .alone: "Run alone"
-        case .together: "At the same time"
-        case .inOrder: "One after the other"
-        }
+        .padding(Theme.Space.x16)
+        .surface(Theme.Colors.background, .askCard, in: RoundedRectangle(cornerRadius: Theme.Radius.panel))
     }
 }
 

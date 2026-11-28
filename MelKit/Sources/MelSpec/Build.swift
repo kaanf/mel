@@ -33,6 +33,31 @@ public struct BuildStep: Hashable, Sendable {
     }
 }
 
+/// The four steps a run shows (V2-36): read the plan, write, check, save. Read from the run's tool
+/// steps in Swift; no tokens.
+public enum BuildPhase: Int, CaseIterable, Comparable, Sendable {
+    case read, write, check, save
+
+    public var label: String { ["Read the plan", "Write", "Check", "Save"][rawValue] }
+
+    /// The phase a tool step ("write src/a.swift", "run git commit -m …") moves the run to; nil for one
+    /// that doesn't. `checks` are the commands that run the task's check.
+    public static func of(step: String, checks: [String]) -> BuildPhase? {
+        if step.hasPrefix("write ") || step.hasPrefix("edit ") { return .write }
+        guard step.hasPrefix("run ") else { return nil }
+        let command = String(step.dropFirst(4))
+        if command.hasPrefix("git add") || command.hasPrefix("git commit") { return .save }
+        return checks.contains(command) ? .check : nil
+    }
+
+    /// The furthest phase the run's steps reached.
+    public static func current(_ steps: [String], checks: [String]) -> BuildPhase {
+        steps.compactMap { of(step: $0, checks: checks) }.max() ?? .read
+    }
+
+    public static func < (lhs: BuildPhase, rhs: BuildPhase) -> Bool { lhs.rawValue < rhs.rawValue }
+}
+
 /// One task's run in Mel. A task with no run is ready to start, or waiting.
 public struct TaskRun: Codable, Hashable, Sendable {
     public enum State: String, Codable, Sendable {
@@ -112,6 +137,14 @@ extension Spec {
 
     public func isDone(_ step: BuildStep) -> Bool {
         step.tasks.allSatisfy { runs?[$0.number]?.state == .done }
+    }
+
+    /// V2-36 "n of m things work": the criteria the tasks cover, in task order, and those whose task is done.
+    public func criteria(of tasks: [SpecTask]) -> (all: [String], working: Set<String>) {
+        var seen = Set<String>()
+        let all = tasks.flatMap(\.covers).filter { seen.insert($0).inserted }
+        let working = Set(tasks.filter { runs?[$0.number]?.state == .done }.flatMap(\.covers))
+        return (all, working)
     }
 
     /// Done tasks out of `tasks`.

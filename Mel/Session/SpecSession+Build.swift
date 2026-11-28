@@ -9,6 +9,13 @@ extension SpecSession {
 
     func status(of task: SpecTask) -> TaskStatus { spec.status(of: task, in: steps) }
 
+    /// REQUIREMENTS.md's criteria by id, without their delta tag (the board's Roadmap, Build's checks).
+    var criteria: [String: String] {
+        Dictionary((blocks[.requirements] ?? []).compactMap { block -> (String, String)? in
+            if case .criterion(let id, let text) = block { (id, ProjectSpec.tag(of: text)?.text ?? text) } else { nil }
+        }, uniquingKeysWith: { first, _ in first })
+    }
+
     /// Git has a commit with the task's `Mel-Task:` line since its run started. True when git
     /// can't tell (no repo, a run from before 0.7): only a known miss holds the task back.
     private func isCommitted(_ task: SpecTask) async -> Bool {
