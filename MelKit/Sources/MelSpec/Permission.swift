@@ -29,13 +29,17 @@ public struct PermissionAsk: Sendable, Hashable, Identifiable {
         return prefixes.isEmpty ? [rule] : prefixes.map { "Bash(\($0) *)" }
     }
 
-    /// Covered by what the user allowed: this exact ask, or every piece of the command. A command with
-    /// `$(…)` or backticks runs more than its pieces show, so it asks.
+    /// What every build run may do without asking, in the forms Claude Code's own rules miss (`git -C /app commit`).
+    static let builtIn: Set<String> = ["Bash(git add *)", "Bash(git commit *)"]
+
+    /// Covered by what the user allowed: this exact ask, or every piece of the command, each a read or
+    /// allowed by its start. A command with `$(…)` or backticks runs more than its pieces show, so it asks.
     public func isAllowed(by allowed: Set<String>) -> Bool {
         if allowed.contains(rule) { return true }
         guard isCommand, !detail.contains("$("), !detail.contains("`") else { return false }
-        let prefixes = ShellCommand.prefixes(detail)
-        return !prefixes.isEmpty && prefixes.allSatisfy { allowed.contains("Bash(\($0) *)") }
+        let allowed = allowed.union(Self.builtIn)
+        let pieces = ShellCommand.pieces(detail).compactMap { piece in ShellCommand.prefix(ShellCommand.words(piece)).map { (piece, $0) } }
+        return !pieces.isEmpty && pieces.allSatisfy { piece, prefix in ShellCommand.reads(piece) || allowed.contains("Bash(\(prefix) *)") }
     }
 
     /// A file inside `specs/` or `.mel/` of the project at `root` (its resolved path): Mel is their only
@@ -75,13 +79,37 @@ public enum ShellCommand {
     /// Each piece's program, plus its subcommand for the tools above. `cd` and `VAR=value` are skipped.
     public static func prefixes(_ command: String) -> [String] {
         var seen = Set<String>()
-        return pieces(command).compactMap { piece -> String? in
-            let words = piece.split(whereSeparator: \.isWhitespace).drop { $0.contains("=") && $0.first?.isLetter == true }
-            guard let program = words.first.map(String.init), program != "cd" else { return nil }
-            let rest = words.dropFirst()
-            if subcommandTools.contains(program), let sub = rest.first, !sub.hasPrefix("-") { return "\(program) \(sub)" }
-            return program
-        }.filter { seen.insert($0).inserted }
+        return pieces(command).compactMap { prefix(words($0)) }.filter { seen.insert($0).inserted }
+    }
+
+    /// A piece's words without a leading `VAR=value`, and without git's options before its subcommand:
+    /// `git -C /app commit` is `git commit` (task 4 of a real spec stopped on it, 2026-11-28).
+    static func words(_ piece: String) -> [Substring] {
+        var words = Array(piece.split(whereSeparator: \.isWhitespace).drop { $0.contains("=") && $0.first?.isLetter == true })
+        if words.first == "git" {
+            var i = 1
+            while i < words.count, words[i].hasPrefix("-") { i += words[i] == "-C" || words[i] == "-c" ? 2 : 1 }
+            words.removeSubrange(1..<min(i, words.count))
+        }
+        return words
+    }
+
+    static func prefix(_ words: [Substring]) -> String? {
+        guard let program = words.first.map(String.init), program != "cd" else { return nil }
+        if subcommandTools.contains(program), words.count > 1, !words[1].hasPrefix("-") { return "\(program) \(words[1])" }
+        return program
+    }
+
+    /// A piece that only reads, so it runs without asking. Anything with `>` may write, and so asks.
+    static func reads(_ piece: String) -> Bool {
+        let words = words(piece)
+        guard let program = words.first, !piece.contains(">") else { return false }
+        switch program {
+        case "cat", "ls", "head", "tail", "grep", "rg", "wc", "pwd": return true
+        case "sed": return words.contains("-n") && !words.contains { $0.hasPrefix("-i") }
+        case "git": return words.count > 1 && ["status", "diff", "log", "show", "ls-files"].contains(words[1])
+        default: return false
+        }
     }
 
     /// The simple commands of a chain, split on `;`, `&&`, `||`, `|` and new lines outside quotes; heredoc

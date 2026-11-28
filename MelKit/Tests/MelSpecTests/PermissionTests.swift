@@ -10,7 +10,8 @@ struct PermissionTests {
     @Test func aCommandIsAllowedByItsStart() {
         #expect(bash("cd apps/web; mkdir -p src && pnpm test --run").rules == ["Bash(mkdir *)", "Bash(pnpm test *)"])
         #expect(bash("npm run build 2>&1 | tail -5").rules == ["Bash(npm run *)", "Bash(tail *)"])
-        #expect(bash("CI=1 git -C x status").rules == ["Bash(git *)"])
+        #expect(bash("CI=1 git -C x status").rules == ["Bash(git status *)"])
+        #expect(bash("git -c a=b --no-pager -C /x log -3").rules == ["Bash(git log *)"])
         #expect(bash("cd x").rules == ["Bash(cd x)"])
         let allowed = Set(["Bash(mkdir *)", "Bash(pnpm test *)"])
         #expect(bash("cd web && pnpm test").isAllowed(by: allowed))
@@ -33,6 +34,20 @@ struct PermissionTests {
         """
         #expect(ShellCommand.prefixes(command) == ["python3", "cat", "sed", "sh"])
         #expect(ShellCommand.pieces("echo \"a; b\" | grep 'c && d'") == ["echo \"a; b\"", "grep 'c && d'"])
+    }
+
+    /// Reads and the run's own commit go through without asking, also with `cd` and `git -C`.
+    @Test func readsAndTheCommitDontAsk() {
+        #expect(bash("cd /a/specs && sed -n 1,34p E.md; grep -n x A.md | head -80; cat p.md").isAllowed(by: []))
+        #expect(bash("git -C /a add apps/web && git -C /a commit -q -m \"feat: x\"").isAllowed(by: []))
+        #expect(bash("git status --short; git ls-files apps | head").isAllowed(by: []))
+        #expect(!bash("cat > x.ts <<'EOF'\na\nEOF").isAllowed(by: []))
+        #expect(!bash("grep x a > b").isAllowed(by: []))
+        #expect(!bash("sed -i 's/a/b/' x").isAllowed(by: []))
+        #expect(!bash("sed -n -i 1p x").isAllowed(by: []))
+        #expect(!bash("git -C /a push").isAllowed(by: []))
+        #expect(!bash("git commit -m \"$(cat msg)\"").isAllowed(by: []))
+        #expect(!bash("python3 x.py").isAllowed(by: []))
     }
 
     @Test func aFileKeepsItsPath() {

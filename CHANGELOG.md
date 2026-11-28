@@ -8,6 +8,8 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ### Fixed
 - **Always allow in this project now sticks.** It used to save the exact command, so the next slightly different one (`pnpm test --watch`, another `cat`) asked again, and long multi-line commands could not be read back at all. It now allows the command's start, like `pnpm test` or `mkdir`, for each part of a chained command.
+- **Tasks stop asking to read files.** Claude Code often reads with `cat`, `grep`, `sed -n` or `git status`; each of these asked for permission. Commands that only read now run without asking, and anything that writes (`>`, `sed -i`) still asks.
+- **A task can commit again.** A commit written as `git -C <folder> commit` didn't match Mel's rule, so the task ended without a commit. It goes through now, and Always allow on such a command keeps `git commit`, not every git command.
 
 ## [0.13] · 2026-11-28
 
