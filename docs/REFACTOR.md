@@ -15,8 +15,9 @@ Her adım için geçerli:
 | R2 · `spec` kendini kaydetsin | Kabul edildi |
 | R3 · `Git` ve `GitHubCLI` arka planda | Kabul edildi |
 | R4 · Kalan dosya işleri store'larda | Kabul edildi |
-| R5 · "Mel şu an ne yapıyor" için tek değer | Konuşuluyor |
-| R6–R10 | Konuşulmadı |
+| R5 · "Mel şu an ne yapıyor" için tek değer | Kabul edildi |
+| R6 · `run(…)`'ı üçe bölmek | Konuşuluyor |
+| R7–R10 | Konuşulmadı |
 
 ## R1 · ROADMAP › Status'u ayıklamak
 
@@ -157,3 +158,58 @@ Dosya işlerinin kapısı `SpecStore` ve `ProjectStore`. Spec dosyaları bu yold
 - `Mel/Views` içinde hiçbir view body'si diske gitmiyor.
 - Build sırasında bir izin sorusu `.mel/allowed.txt`'yi okumuyor.
 - `ProjectStoreTests`, `SpecStoreTests`, `AppStateTests`, `EndToEndTests` yeşil.
+
+## R5 · "Mel şu an ne yapıyor" için tek değer
+
+### Sorun
+
+`SpecSession`'ın o an ne yaptığı ayrı alanlarda tutuluyor: `isRunning`, `draftKind`, `telling`, `tellingTask`, `rewriting`, `runningTask`, `isResolving`, `isMerging`. Hangilerinin birlikte doğru olabileceği `guard`'lara dağılmış (`SpecSession.swift:264`, `:731`, `:1117`, `:1258`, `:1532`). Sonuçları:
+
+- Bir `guard` eksik kalabiliyor. Örnek: `tell` (`:731`) `isRunning`'e bakıyor, `isMerging`'e bakmıyor; merge sırasında Tell Mel'i kod engellemiyor (arayüzde ulaşılabilir mi, bakılmadı).
+- `received` (`:238`) gelen metnin ne olduğunu alanlardan çıkarıyor (`draftKind == nil && telling != nil` → change cevabı).
+- Her yeni özellik yeni bir alan ve her `guard`'a yeni bir satır demek; `preview(…)` (`:1818`) her alan için bir parametre büyüyor.
+
+### Yapılacak
+
+Tek bir değer, aynı anda yalnızca bir durum:
+
+```swift
+enum Work: Hashable {
+    case idle
+    case intake
+    case drafting(DocKind)
+    case changing(request: String?, task: Int?)   // Tell Mel (request) ya da kart cevapları (nil)
+    case rewriting(DocKind)
+    case checkingPlan
+    case building(task: Int)
+    case resolving
+    case merging                                  // pull request merge ya da yerel merge
+}
+private(set) var work: Work = .idle
+```
+
+Adımlar, bu sırayla:
+
+1. `work` eklenir ve her işin başında / sonunda ayarlanır. Eski alanlar silinmez, `work`'ten hesaplanan özelliklere döner (`isRunning`, `runningTask`, `telling`, `tellingTask`, `rewriting`, `isResolving`, `isMerging`). View'lar değişmez.
+2. `guard`'lar `work`'e bakar: bir agent run'ı ya da merge yalnızca `work == .idle` iken başlar.
+3. `received` metnin ne olduğunu `work`'ten okur (`drafting` → taslak, `changing` → change cevabı).
+4. View'lar gerektiğinde `work`'ü doğrudan okur; kimsenin okumadığı hesaplanan alanlar silinir. `draftKind` (özel) tamamen gider.
+5. `preview(…)` eski alanların parametreleri yerine tek `work:` alır.
+
+### Ayrı kalanlar
+
+- `checking: Set<Int>`: task'ların `Verify` komutları. Agent değil, birden fazlası aynı anda çalışabilir; bir durum değil, bir küme.
+- `runsRest`: tek bir iş değil, task'ları art arda başlatan bir mod. İçindeyken `work` sırayla `building(1)`, `building(2)` … olur.
+- `AppState.runningSpecID` / `isAgentBusy`: spec'ler arası "aynı anda tek agent" kilidi. Değişmez.
+
+### Geliştirirken bak
+
+- `runBoard` adımlar arasında (`draft` bitti, `change` başlamadı) bugün `isRunning`'i kısa bir an `false` yapıyor. `work` da arada `.idle` olur; bugünkü davranış budur, değiştirme.
+- Tek olası davranış farkı: bugün merge sırasında Tell Mel ya da Run'ı kod engellemiyor; 2. adımdan sonra engellenir. Bunu yapmadan önce kullanıcıya göster, onay al.
+
+### Bitti sayılır
+
+- "Ne yapılıyor" bilgisi yalnızca `work`'te saklanıyor; eski alanlar ya hesaplanan ya da silinmiş.
+- Agent run'ı başlatan her yol aynı tek koşula bakıyor.
+- `preview(…)` en az 6 parametre kaybetti.
+- `BoardSessionTests`, `EndToEndTests` yeşil.
