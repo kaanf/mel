@@ -13,8 +13,9 @@ Her adım için geçerli:
 | --- | --- |
 | R1 · ROADMAP › Status'u ayıklamak | Kabul edildi |
 | R2 · `spec` kendini kaydetsin | Kabul edildi |
-| R3 · `Git` ve `GitHubCLI` arka planda | Konuşuluyor |
-| R4–R10 | Konuşulmadı |
+| R3 · `Git` ve `GitHubCLI` arka planda | Kabul edildi |
+| R4 · Kalan dosya işleri store'larda | Konuşuluyor |
+| R5–R10 | Konuşulmadı |
 
 ## R1 · ROADMAP › Status'u ayıklamak
 
@@ -91,3 +92,30 @@ Sadece üç başlık:
 - `SpecSession`'da elle `persist()` çağrısı kalmadı.
 - `BoardSessionTests` ve `EndToEndTests` yeşil.
 - Kullanıcı için davranış değişmedi.
+
+## R3 · `Git` ve `GitHubCLI` arka planda
+
+### Sorun
+
+`Git` (`MelSystem/Git.swift`) ve `GitHubCLI` (`MelSystem/GitHub.swift`) fonksiyonları senkron: bir süreç başlatıp bitmesini bekliyorlar. Ana aktörü boş tutmak için her çağıran onları `Task.detached { … }.value` ile sarıyor, öncesinde de `folder`, `branch`, `excluded` gibi değerleri yerel değişkenlere kopyalıyor. Bu kalıp `SpecSession`'da 23, `AppState`'te 7 yerde tekrar ediyor. Bir yerde sarmak unutulmuş: Run, `Git.isRepository`'yi ana aktörde çağırıyor (`SpecSession.swift:1260`); git yavaşsa pencere donar.
+
+### Yapılacak
+
+- Süreç başlatan her fonksiyon `async` olur ve kendisi ana aktörün dışında çalışır. `Git.run` ve `GitHubCLI.run` bunun tek yeri olur.
+- Fonksiyonları `@concurrent` ile işaretle. Uygulama hedefinde `SWIFT_APPROACHABLE_CONCURRENCY = YES` ve `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` açık; orada `nonisolated async` bir fonksiyon çağıranın aktöründe, yani ana aktörde çalışır. `@concurrent` bunu her ayarda önler (örnek: `MarkdownBlocksView.swift:5`).
+- Çağıranlar `try await Git.head(at: folder)` yazar; `Task.detached` sarmalları ve yerel kopyalar silinir.
+- Birkaç git çağrısını tek `Task.detached` içinde birlikte yapan yerler (örneğin branch okuyup değiştirmek, çakışmaya bakıp merge etmek) art arda `await`'e döner. Sıra aynı kalır.
+
+### Senkron kalanlar
+
+Süreç başlatmayan, `.git` içinden küçük bir dosya okuyan yardımcılar senkron kalır: `Git.branch` (`.git/HEAD`), `Git.origin` (`.git/config`), `gitDirectory`, `language`, `isAvailable`. `AppState.init` → `load` bunları senkron kullanıyor; `async` yapmak `init`'i değiştirmeyi gerektirir ve okuma zaten çok kısa.
+
+### Bu adımda yok
+
+`Task.detached` içindeki dosya işleri (örneğin `AppState`'te `FileManager.trashItem`) R4'ün konusu. R3 yalnızca git ve `gh`.
+
+### Bitti sayılır
+
+- `Mel/Session` içinde git ya da `gh` için `Task.detached` kalmadı.
+- `Git.isRepository` ana aktörde çağrılmıyor.
+- `GitHubCLITests`, `SystemTests`, `EndToEndTests` (`featureShipsThroughGitHub` dahil) yeşil.
