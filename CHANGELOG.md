@@ -6,6 +6,11 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+## [0.12.2] · 2026-11-28
+
+### Added
+- **Sent issues close themselves.** The pull request Mel opens after the last task says `Closes #12` for each task you sent to GitHub Issues (or `Closes YOG-102` for Linear, with its GitHub integration), so they close when it is merged.
+
 ### Fixed
 - **Send tasks to GitHub Issues works after a restart.** When Mel opened straight into a project, it didn't look for the gh command, so Create issues stayed disabled and building skipped pushing to GitHub and opening the pull request.
 
@@ -219,7 +224,8 @@ The first build: turn an idea into a four-file Markdown spec (PRODUCT, REQUIREME
 - Library of specs in the sidebar; missing folders can be located again.
 - Signed with Developer ID and notarized by Apple.
 
-[Unreleased]: https://github.com/kaanf/mel/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/kaanf/mel/compare/v0.12.2...HEAD
+[0.12.2]: https://github.com/kaanf/mel/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/kaanf/mel/compare/v0.12...v0.12.1
 [0.12]: https://github.com/kaanf/mel/compare/v0.11...v0.12
 [0.11]: https://github.com/kaanf/mel/compare/v0.10.1...v0.11

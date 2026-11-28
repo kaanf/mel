@@ -59,6 +59,8 @@ struct GitHubTests {
         #expect(body.contains("## What works now\n- Members can join the waitlist."))
         #expect(body.contains("## Decided while building\n- **Kept on the phone**: No server yet."))
         #expect(!body.contains("## Not done"))
+        #expect(!body.contains("Closes"))
+        #expect(PullRequest.body(slug: "waitlist", reports: [report], closes: ["#12", "#13"]).hasSuffix("\n\nCloses #12\nCloses #13"))
     }
 
     @Test func oldStateWithoutGitHubFieldsDecodes() throws {

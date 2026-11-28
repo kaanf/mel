@@ -89,7 +89,8 @@ public struct PullRequest: Codable, Hashable, Sendable {
     }
 
     /// What the pull request says: what works now and what was decided, from the tasks' reports.
-    public static func body(slug: String, reports: [BuildReport]) -> String {
+    /// `closes`: the sent issues of the done tasks ("#12", "YOG-102"), closed when it is merged.
+    public static func body(slug: String, reports: [BuildReport], closes: [String] = []) -> String {
         var lines = ["Built by Mel from `specs/\(slug)`, one commit per task, each checked before it was pushed."]
         let works = reports.flatMap(\.works)
         if !works.isEmpty { lines += ["", "## What works now"] + works.map { "- \($0)" } }
@@ -97,6 +98,7 @@ public struct PullRequest: Codable, Hashable, Sendable {
         if !decisions.isEmpty { lines += ["", "## Decided while building"] + decisions.map { "- **\($0.title)**: \($0.why)" } }
         let notDone = reports.flatMap(\.notDone)
         if !notDone.isEmpty { lines += ["", "## Not done"] + notDone.map { "- \($0)" } }
+        if !closes.isEmpty { lines += [""] + closes.map { "Closes \($0)" } }
         return lines.joined(separator: "\n")
     }
 }

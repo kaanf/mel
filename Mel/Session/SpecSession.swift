@@ -1139,7 +1139,8 @@ import MelSystem
         for task in tasks where spec.runs?[task.number]?.state == .done { spec.runs?[task.number]?.pushed = true }
         persist()
         guard spec.build == .done, spec.pullRequest == nil else { return await refreshPullRequest() }
-        let (title, body) = (spec.name, PullRequest.body(slug: slug, reports: tasks.compactMap { spec.runs?[$0.number]?.report }))
+        let closes = tasks.filter { spec.runs?[$0.number]?.state == .done }.compactMap { spec.issues?[$0.number] }
+        let (title, body) = (spec.name, PullRequest.body(slug: slug, reports: tasks.compactMap { spec.runs?[$0.number]?.report }, closes: closes))
         do {
             let output = try await Task.detached { try cli.createPullRequest(branch: branch, title: title, body: body, in: folder) }.value
             spec.pullRequest = PullRequest(created: output)
