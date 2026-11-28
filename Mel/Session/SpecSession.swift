@@ -197,7 +197,7 @@ import MelSystem
         lastError = nil
         guard work == .idle else { return }
         let prompt = await intakePrompt()
-        let end = await doing(.intake) { await run(prompt, step: .questions, resume: nil, persist: false, quick: .low) }
+        let end = await doing(.intake) { await quickRun(prompt, step: .questions, effort: .low, tools: true) }
         guard spec.stage == .discovery else { return }
         switch end {
         case .done(let reply):
@@ -285,10 +285,55 @@ import MelSystem
         }
     }
 
-    /// One agent run. Only one runs at a time across the app (`AppState.isAgentBusy`).
-    /// `quick`: a short run outside the spec's conversation, at that effort. The conversation's runs (drafts,
-    /// changes, rewrites) keep one model and effort on every turn, since a change invalidates its cache (OQ #36).
-    private func run(_ prompt: String, step: TokenStep, resume: String?, persist persistSession: Bool, tools: Bool = true, quick: AgentEffort? = nil, build: (task: Int, access: BuildAccess)? = nil) async -> RunEnd {
+    /// A short run outside the spec's conversation (intake, the plan's check), at its own effort.
+    private func quickRun(_ prompt: String, step: TokenStep, effort: AgentEffort, tools: Bool) async -> RunEnd {
+        await agentRun(step: step) { app in
+            AgentRequest(prompt: prompt, workingDirectory: projectFolder, persistSession: false, allowsTools: tools,
+                         model: app.model(for: ModelStep(step)), effort: effort)
+        }
+    }
+
+    /// A run in the spec's conversation (drafts, changes, rewrites): resumed, so what it already
+    /// holds comes from the prompt cache. Model and tools stay the same on every turn, since either
+    /// change invalidates the cache (OQ #36). A lost conversation is dropped; the caller runs again without it.
+    private func converse(_ prompt: String, step: TokenStep) async -> RunEnd {
+        let sent = sending
+        sending = [:]
+        let end = await agentRun(step: step, session: { [weak self] id in
+            guard let self else { return }
+            if spec.conversation == nil { spec.conversation = Conversation(id: id) } else { spec.conversation?.id = id }
+        }) { app in
+            AgentRequest(prompt: prompt, workingDirectory: projectFolder, resumeSessionID: spec.conversation?.id, persistSession: true,
+                         model: app.model(for: ModelStep(step)), effort: .medium)
+        }
+        switch end {
+        case .done(let reply):
+            spec.conversation?.saw(sent)
+            spec.conversation?.size += prompt.count + reply.count
+        case .stopped(.sessionNotFound):
+            spec.conversation = nil
+        case .stopped, .refused:
+            break
+        }
+        return end
+    }
+
+    /// A build run for `task` (0: the merge conflict, which belongs to no task): only `access` and what
+    /// the user allows (`ask`), at most `buildStepLimit` steps. Its session and tokens go on the task's run.
+    private func buildRun(_ prompt: String, task: Int, access: BuildAccess, resume: String?) async -> RunEnd {
+        await agentRun(step: .build, stepLimit: Self.buildStepLimit,
+                       session: { [weak self] id in self?.spec.opened(task, session: id) },
+                       spent: { [weak self] tokens in self?.spec.spent(tokens, on: task) }) { app in
+            AgentRequest(prompt: prompt, workingDirectory: projectFolder, resumeSessionID: resume, persistSession: true, build: access,
+                         model: app.model(for: .building), effort: .medium,
+                         ask: { [weak self] ask in await self?.ask(ask, task: task) ?? false })
+        }
+    }
+
+    /// One agent run; only one runs at a time across the app (`AppState.isAgentBusy`). Reads its events
+    /// into the live text, steps and tokens; `session` and `spent` take what belongs to the run's kind.
+    private func agentRun(step: TokenStep, stepLimit: Int? = nil, session: @escaping (String) -> Void = { _ in },
+                          spent: @escaping (Int) -> Void = { _ in }, request: (AppState) -> AgentRequest) async -> RunEnd {
         guard let app else { return .refused }
         guard !app.isAgentBusy else {
             lastError = "Another spec is running. Wait for it to finish or stop it."
@@ -300,11 +345,7 @@ import MelSystem
         }
         lastError = nil
         app.requestNotificationsOnce()
-        let model = app.model(for: build != nil ? .building : ModelStep(step))
-        let effort = quick ?? .medium
-        let asking = build.map { build in { @Sendable [weak self] (ask: PermissionAsk) async -> Bool in await self?.ask(ask, task: build.task) ?? false } }
-        let request = AgentRequest(prompt: prompt, workingDirectory: projectFolder, resumeSessionID: resume, persistSession: persistSession, allowsTools: tools,
-                                   build: build?.access, model: model, effort: effort, ask: asking)
+        let request = request(app)
         app.runningSpecID = spec.id
         self.runner = runner
         let task = Task { () -> RunEnd in
@@ -312,27 +353,25 @@ import MelSystem
             do {
                 loop: for try await event in runner.run(request) {
                     switch event {
-                    case .session(let id) where build != nil:
-                        spec.opened(build!.task, session: id)
-                    case .session(let id) where persistSession:
-                        if spec.conversation == nil { spec.conversation = Conversation(id: id) } else { spec.conversation?.id = id }
-                    case .session, .rateLimit:
+                    case .session(let id):
+                        session(id)
+                    case .rateLimit:
                         break
                     case .text(let text):
                         received(text)
                     case .step(let step):
                         activity.append(ActivityLine(at: .now, text: step))
                         // No --max-turns in Claude Code: a build run that loops is stopped here (OQ #42).
-                        if build != nil, activity.count > Self.buildStepLimit {
+                        if let stepLimit, activity.count > stepLimit {
                             await runner.stop()
-                            end = .stopped(.crashed("Stopped after \(Self.buildStepLimit) steps without finishing."))
+                            end = .stopped(.crashed("Stopped after \(stepLimit) steps without finishing."))
                             break loop
                         }
                     case .denied(let list):
                         denied += list
                     case .usage(let tokens):
                         spec.addTokens(tokens, to: step)
-                        if let build { spec.spent(tokens, on: build.task) }
+                        spent(tokens)
                     case .done(let result):
                         end = .done(result)
                         break loop
@@ -391,24 +430,6 @@ import MelSystem
         replies.removeValue(forKey: id)?.resume(returning: scope != nil)
     }
 
-    /// A run in the spec's conversation (drafts, changes, rewrites): resumed, so what it already
-    /// holds comes from the prompt cache. Model and tools stay the same on every turn, since either
-    /// change invalidates the cache. A lost conversation is dropped; the caller runs again without it.
-    private func converse(_ prompt: String, step: TokenStep) async -> RunEnd {
-        let sent = sending
-        sending = [:]
-        let end = await run(prompt, step: step, resume: spec.conversation?.id, persist: true)
-        switch end {
-        case .done(let reply):
-            spec.conversation?.saw(sent)
-            spec.conversation?.size += prompt.count + reply.count
-        case .stopped(.sessionNotFound):
-            spec.conversation = nil
-        case .stopped, .refused:
-            break
-        }
-        return end
-    }
 
     /// A new conversation starts before one grows past `Conversation.limit`.
     private func trimConversation() {
@@ -1037,7 +1058,7 @@ import MelSystem
         lastError = nil
         let values = ["name": spec.name, "approved": text(of: spec.written), "kinds": spec.size.kindsText,
                       "earlier": earlier.isEmpty ? "(none: this is the first check)" : earlier.joined(separator: "\n")]
-        switch await run(Prompt.analyze.build(values, language: spec.language), step: .checks, resume: nil, persist: false, tools: false, quick: .medium) {
+        switch await quickRun(Prompt.analyze.build(values, language: spec.language), step: .checks, effort: .medium, tools: false) {
         case .done(let reply):
             if let contradictions = try? AnalyzeResult.contradictions(in: reply) {
                 var result = AnalyzeResult.coverage(requirements: documents[.requirements] ?? "", experience: spec.size.files.contains(.experience) ? documents[.experience] ?? "" : nil, tasks: documents[.tasks] ?? "")
@@ -1291,7 +1312,7 @@ import MelSystem
         }
         projectAllowed = await ProjectStore.readAllowed(project: projectFolder)
         let access = BuildAccess(folders: task.changes, commands: commands, rules: projectAllowed + (taskAllowed[task.number] ?? []).sorted())
-        let end = await run(prompt, step: .build, resume: resume, persist: true, build: (task.number, access))
+        let end = await buildRun(prompt, task: task.number, access: access, resume: resume)
         work = .idle
         switch end {
         case .done(let reply) where BuildQuestion.parse(reply) != nil && BuildReport.parse(reply) == nil:
@@ -1501,7 +1522,7 @@ import MelSystem
         activity = []
         denied = []
         // Task 0: the merge belongs to no task; its tokens count toward building.
-        let end = await doing(.resolving) { await run(ConflictRun.prompt(base: base, branch: branch, files: conflict.files), step: .build, resume: nil, persist: true, build: (0, access)) }
+        let end = await doing(.resolving) { await buildRun(ConflictRun.prompt(base: base, branch: branch, files: conflict.files), task: 0, access: access, resume: nil) }
         let unfinished = Git.isMerging(in: folder)
         if case .done(let reply) = end, !unfinished {
             let report = BuildReport.parse(reply) ?? BuildReport()
