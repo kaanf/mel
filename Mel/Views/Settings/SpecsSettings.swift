@@ -130,6 +130,8 @@ struct SpecsSettings: View {
             if areas != nil { smallButton("Show Files") { state.showProjectSpec(of: project) } }
         }
         separator
+        allowed(in: project)
+        separator
         VStack(alignment: .leading, spacing: Theme.Space.x8) {
             Text("Rules every agent follows").textStyle(Theme.Text.body)
             Text("Saved in principles.md. Every spec and every task reads them first.")
@@ -172,6 +174,37 @@ struct SpecsSettings: View {
                 } else {
                     addRule(to: project)
                 }
+            }
+        }
+        .padding(EdgeInsets(top: Theme.Space.x10, leading: Theme.Space.x12, bottom: Theme.Space.x12, trailing: Theme.Space.x12))
+    }
+
+    /// OQ #40: what "Always allow in this project" saved; each run of a task may do these without asking.
+    private func allowed(in project: Project) -> some View {
+        let rules = state.allowedRules(of: project)
+        return VStack(alignment: .leading, spacing: Theme.Space.x8) {
+            Text("Allowed while building").textStyle(Theme.Text.body)
+            Text(rules.isEmpty ? "Nothing yet. When a task asks to run a command, Always allow in this project adds it here."
+                 : "Saved in .mel/allowed.txt. Tasks run these without asking.")
+                .textStyle(Theme.Text.captionLoose)
+                .foregroundStyle(Theme.Colors.secondaryLabel)
+            ForEach(rules, id: \.self) { rule in
+                HStack(alignment: .top, spacing: Theme.Space.x8) {
+                    Text(AllowedRule.label(rule)).textStyle(Theme.Text.codeCaptionLoose).frame(maxWidth: .infinity, alignment: .leading)
+                    Button {
+                        do { try state.disallow(rule, in: project) } catch { self.error = error.localizedDescription }
+                    } label: {
+                        DesignIcon(glyph: .close, size: Theme.Size.readyCheck, weight: 2)
+                            .foregroundStyle(Theme.Colors.secondaryLabel)
+                            .frame(width: Theme.Size.ruleRemove, height: Theme.Size.ruleRemove)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Stop allowing: \(AllowedRule.label(rule))")
+                }
+                .padding(.vertical, Theme.Space.x6)
+                .padding(.horizontal, Theme.Space.x8)
+                .background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.code))
             }
         }
         .padding(EdgeInsets(top: Theme.Space.x10, leading: Theme.Space.x12, bottom: Theme.Space.x12, trailing: Theme.Space.x12))

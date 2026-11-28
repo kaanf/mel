@@ -527,6 +527,13 @@ enum PreviewData {
         ])
         return SpecSession.preview(spec, documents: boardDocuments)
     }()
+    /// OQ #40: task 2 waits for the user's OK on a command its rules don't allow.
+    static let buildAskSession: SpecSession = {
+        var spec = buildReportSession.spec
+        spec.runs?[2] = TaskRun(state: .running)
+        return SpecSession.preview(spec, documents: boardDocuments, isRunning: true, runningTask: 2,
+                                   asks: [PermissionAsk(id: "toolu_1", tool: "Bash", detail: "pnpm install", rule: "Bash(pnpm install)")])
+    }()
     /// V2-20: Run on task 2 refused over uncommitted changes.
     static let buildBlockedSession = SpecSession.preview(buildReportSession.spec, documents: boardDocuments, blockedRun: .init(task: 2, files: ["androidApp/AppNavigation.kt", "shared/booking/Booking.kt", "README.md", "notes.txt"]))
     /// V2-3 with every task done.

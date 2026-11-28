@@ -67,7 +67,8 @@ struct ClaudeCodeTests {
 
     @Test func environmentIsAnAllowlist() {
         let env = claude.environment(path: "/opt/homebrew/bin:/usr/bin")
-        #expect(Set(env.keys) == ["HOME", "USER", "PATH", "TERM", "NO_COLOR"])
+        #expect(Set(env.keys) == ["HOME", "USER", "PATH", "TERM", "NO_COLOR", "MCP_TOOL_TIMEOUT"])
+        #expect(env["MCP_TOOL_TIMEOUT"] == "1800000")
         #expect(env["PATH"] == "/opt/homebrew/bin:/usr/bin")
         #expect(env["TERM"] == "dumb" && env["NO_COLOR"] == "1")
         #expect(env["USER"]?.isEmpty == false)
@@ -191,6 +192,18 @@ struct ClaudeCodeTests {
                             "Bash(sh check.sh)", "Bash(sh /\(root)/check.sh)",
                             "Edit(//\(root)/.gitignore)", "Write(//\(root)/.gitignore)", "Bash(git add *)",
                             "Bash(git restore --staged *)", "Bash(git rm --cached *)", "Bash(git commit *)"])
+    }
+
+    /// With Mel's permission server, what no rule allows is asked there; the user's allowed rules come last.
+    @Test func buildRunAsksMelForTheRest() {
+        var request = AgentRequest(prompt: "x", workingDirectory: folder, persistSession: true, build: BuildAccess(folders: [], commands: [], rules: ["Bash(pnpm install)"]))
+        #expect(claude.arguments(for: request)[claude.arguments(for: request).firstIndex(of: "--permission-prompts")! + 1] == "none")
+        request.permissionServer = URL(string: "http://127.0.0.1:5000/abc")
+        let args = claude.arguments(for: request)
+        #expect(args[args.firstIndex(of: "--permission-prompts")! + 1] == "host")
+        #expect(args[args.firstIndex(of: "--permission-prompt-tool")! + 1] == "mcp__mel__approve")
+        #expect(args[args.firstIndex(of: "--mcp-config")! + 1] == #"{"mcpServers":{"mel":{"type":"http","url":"http://127.0.0.1:5000/abc"}}}"#)
+        #expect(args.last == "Bash(pnpm install)")
     }
 
     @Test func effortIsPassedWhenSet() {

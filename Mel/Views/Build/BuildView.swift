@@ -207,6 +207,7 @@ struct BuildView: View {
     }
 
     private var pill: String {
+        if !session.asks.isEmpty, let number = session.runningTask { return "Task \(number) waits for your OK" }
         if let number = session.runningTask { return "Mel is building task \(number)" }
         if let (task, _) = asking { return "Task \(task.number) asks a question" }
         if session.isRunning { return "Mel is changing the files" }
@@ -1191,12 +1192,49 @@ struct BuildView: View {
         .surface(Theme.Colors.background, .storyCard, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
     }
 
+    /// OQ #40: the running task wants what its rules don't allow, and Claude Code waits. Click only:
+    /// Return never allows a command.
+    private func permissionCard(_ ask: PermissionAsk) -> some View {
+        let task = session.runningTask.flatMap { number in tasks.first { $0.number == number } }
+        let project = spec.project.path(percentEncoded: false)
+        return VStack(alignment: .leading, spacing: Theme.Space.x10) {
+            if let task {
+                Text("Task \(task.number) · \(task.title.capitalizedFirst)").textStyle(Theme.Text.captionBold).foregroundStyle(Theme.Colors.secondaryLabel)
+            }
+            Text(ask.isCommand ? "Run this command?" : "Change this file?").textStyle(Theme.Text.cardTitle)
+            Text(ask.isCommand ? ask.detail : ask.detail.replacingOccurrences(of: project.hasSuffix("/") ? project : project + "/", with: ""))
+                .textStyle(Theme.Text.codeCaptionLoose)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(Theme.Space.x8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.code))
+            Text(ask.isCommand ? "In \(spec.project.lastPathComponent). The task’s rules don’t cover it, so Claude Code waits for you."
+                 : "It’s outside the folders this task changes, so Claude Code waits for you.")
+                .textStyle(Theme.Text.captionLoose)
+                .foregroundStyle(Theme.Colors.secondaryLabel)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: Theme.Space.x8) {
+                Button("Allow Once") { session.answer(ask: ask.id, allow: .once) }.buttonStyle(BoardPillStyle(kind: .accent))
+                Button("Deny") { session.answer(ask: ask.id, allow: nil) }.buttonStyle(BoardPillStyle(kind: .white))
+            }
+            Button("Allow for this task") { session.answer(ask: ask.id, allow: .task) }.buttonStyle(DesignLinkStyle())
+            Button("Always allow in this project") { session.answer(ask: ask.id, allow: .project) }.buttonStyle(DesignLinkStyle())
+            Text("Deny and the task goes on without it; its report says what it needed.").textStyle(Theme.Text.caption).foregroundStyle(Theme.Colors.secondaryLabel)
+        }
+        .padding(Theme.Space.x14)
+        .surface(Theme.Colors.background, .storyCard, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
+    }
+
     private var aside: some View {
         // Scrolls when a question card and How building works don't fit.
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.x14) {
                 if let pull = spec.pullRequest { onGitHub(pull) }
-                if let (task, question) = asking {
+                if let ask = session.asks.first {
+                    Text("Mel needs you · \(session.asks.count)").textStyle(Theme.Text.boardTitle).accessibilityAddTraits(.isHeader)
+                    permissionCard(ask)
+                } else if let (task, question) = asking {
                     Text("Mel needs you · 1").textStyle(Theme.Text.boardTitle).accessibilityAddTraits(.isHeader)
                     questionCard(task, question)
                 }
@@ -1443,6 +1481,11 @@ extension BuildStep {
 
 #Preview("Changes not committed") {
     NavigationStack { BuildView(session: PreviewData.buildBlockedSession) }
+        .frame(width: 1036, height: 800)
+}
+
+#Preview("Task waits for an OK") {
+    NavigationStack { BuildView(session: PreviewData.buildAskSession) }
         .frame(width: 1036, height: 800)
 }
 

@@ -14,9 +14,14 @@ public struct AgentRequest: Sendable {
     public var model: AgentModel?
     /// nil: the model's own default effort.
     public var effort: AgentEffort?
+    /// A build run asks the user through this for what its rules don't allow (OQ #40); nil refuses it.
+    public var ask: (@Sendable (PermissionAsk) async -> Bool)?
+    /// Set by the runner: where `ask` is served for Claude Code's `--permission-prompt-tool`.
+    public var permissionServer: URL?
 
     public init(prompt: String, workingDirectory: URL, resumeSessionID: String? = nil, persistSession: Bool,
-                systemPrompt: String? = nil, allowsTools: Bool = true, build: BuildAccess? = nil, model: AgentModel? = .opus, effort: AgentEffort? = nil) {
+                systemPrompt: String? = nil, allowsTools: Bool = true, build: BuildAccess? = nil, model: AgentModel? = .opus, effort: AgentEffort? = nil,
+                ask: (@Sendable (PermissionAsk) async -> Bool)? = nil) {
         self.prompt = prompt
         self.workingDirectory = workingDirectory
         self.resumeSessionID = resumeSessionID
@@ -26,18 +31,21 @@ public struct AgentRequest: Sendable {
         self.build = build
         self.model = model
         self.effort = effort
+        self.ask = ask
     }
 }
 
 /// What a build run may do besides reading: write in the task's folders (anywhere in the project
-/// when it names none) and run these exact commands.
+/// when it names none) and run these exact commands, plus what the user allowed (`rules`, Claude Code's own syntax).
 public struct BuildAccess: Sendable, Hashable {
     public var folders: [String]
     public var commands: [String]
+    public var rules: [String]
 
-    public init(folders: [String], commands: [String]) {
+    public init(folders: [String], commands: [String], rules: [String] = []) {
         self.folders = folders
         self.commands = commands
+        self.rules = rules
     }
 }
 

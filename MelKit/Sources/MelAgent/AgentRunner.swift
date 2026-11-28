@@ -32,6 +32,17 @@ public actor AgentRunner: AgentRunning {
     }
 
     private func start(_ request: AgentRequest, _ continuation: AsyncThrowingStream<AgentEvent, Error>.Continuation) async {
+        var request = request
+        // A build run's asks wait for the user: served for this run only (OQ #40).
+        let server: PermissionServer?
+        do {
+            server = try request.build == nil ? nil : request.ask.map { try PermissionServer(ask: $0) }
+            try await server?.start()
+        } catch {
+            continuation.finish(throwing: error)
+            return
+        }
+        request.permissionServer = server?.url
         if path == nil {
             path = ([executable.deletingLastPathComponent().path, await ShellPath.loginPATH()])
                 .filter { !$0.isEmpty }.joined(separator: ":")
@@ -42,6 +53,7 @@ public actor AgentRunner: AgentRunning {
                                   environment: adapter.environment(path: path ?? ""),
                                   directory: request.workingDirectory)
         } catch {
+            server?.stop()
             continuation.finish(throwing: error)
             return
         }
@@ -59,6 +71,7 @@ public actor AgentRunner: AgentRunning {
 
         let watchdog = Task.detached { [timeout] in
             while !Task.isCancelled {
+                if server?.isWaiting == true { state.touch() }   // quiet while the user decides
                 let deadline = state.lastOutput + timeout
                 if ContinuousClock.now >= deadline { state.stop(.timeout); return }
                 try? await Task.sleep(until: deadline, clock: .continuous)
@@ -93,6 +106,7 @@ public actor AgentRunner: AgentRunning {
             let status = process.waitForExit()
             state.markExited()
             watchdog.cancel()
+            server?.stop()
             _ = stderrDone.wait(timeout: .now() + 1)
 
             let final = terminal ?? .failed(state.stopReason ?? .crashed(state.stderrTail.isEmpty

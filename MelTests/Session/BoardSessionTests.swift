@@ -71,6 +71,8 @@ final class BoardSessionTests {
         app.agent = .ready(executable: URL(filePath: "/usr/bin/true"), version: "test")
         app.notify = { [unowned self] title, _, _ in notifications.append(title) }
         app.authorizeNotifications = {}
+        app.notifyAsk = { [unowned self] title, _, _, _ in notifications.append(title) }
+        app.withdrawAsk = { _ in }
         let session = try app.createSpec(name: "Yoga Studio", idea: "Members book yoga classes.", size: size, project: nil, parent: parent)
         self.app = app
         return (session, runner)
@@ -554,6 +556,45 @@ final class BoardSessionTests {
         #expect(session.decisions.first?.reason == "2 hours")
         #expect(session.spec.runs?[1]?.question == nil)
         #expect(session.spec.runs?[1]?.report?.works == ["Spots are held for 2 hours."])
+    }
+
+    /// OQ #40: an ask waits for the user; spec files are refused unasked; Always allow saves the rule for the next run.
+    @Test func aRunAsksTheUserBeforeANewCommand() async throws {
+        let (session, runner) = try await readyFeature()
+        let repo = session.spec.project
+        try git(repo, "init", "--quiet")
+        try git(repo, "commit", "--quiet", "--allow-empty", "-m", "Start")
+        try await session.startBuilding(commitToGit: false, writeAgentsFile: false)
+        let root = repo.resolvingSymlinksInPath().path(percentEncoded: false).trimmingCharacters(in: ["/"])
+        let answers = Mutex<[Bool]>([])
+        runner.onRun { request in
+            guard let ask = request.ask else { return }
+            Task {
+                let spec = await ask(PermissionAsk(id: "a", tool: "Write", detail: "/" + root + "/specs/x/TASKS.md", rule: "Write(//" + root + "/specs/x/TASKS.md)"))
+                let install = await ask(PermissionAsk(id: "b", tool: "Bash", detail: "pnpm install", rule: "Bash(pnpm install)"))
+                answers.withLock { $0 = [spec, install] }
+            }
+        }
+        runner.add([[.session("build-1")]])
+        let running = Task { await session.run(session.tasks[0]) }
+        for _ in 0..<100 where session.asks.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(session.asks.map(\.detail) == ["pnpm install"])
+        #expect(notifications.contains("Task 1 wants to run a command"))
+        session.answer(ask: "b", allow: .project)
+        for _ in 0..<100 where answers.withLock({ $0.isEmpty }) { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(answers.withLock { $0 } == [false, true])
+        #expect(session.asks.isEmpty)
+        #expect(ProjectStore.readAllowed(project: repo) == ["Bash(pnpm install)"])
+        await session.stop()
+        await running.value
+
+        runner.onRun(nil)
+        runner.add([[.session("build-2")]])
+        let again = Task { await session.run(session.tasks[0]) }
+        for _ in 0..<100 where !runner.hasOpenRun { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(runner.requests.last?.build?.rules == ["Bash(pnpm install)"])
+        await session.stop()
+        await again.value
     }
 
     /// V2-21: Stop leaves the task stopped; Run again resumes its session; Undo stashes and it is ready again.

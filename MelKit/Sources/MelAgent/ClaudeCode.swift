@@ -56,12 +56,18 @@ public struct ClaudeCode: AgentAdapter {
             "--include-partial-messages",
             "--restricted", "--strict-mcp-config",
             "--tools", request.build != nil ? "Read,Glob,Grep,Edit,Write,Bash" : request.allowsTools ? "Read,Glob,Grep" : "",
-            "--permission-mode", "manual", "--permission-prompts", "none",
+            "--permission-mode", "manual",
             "--disable-slash-commands", "--no-chrome",
         ]
+        // What no rule allows goes to Mel's `approve` tool, or is refused when nobody can answer (fixture `build-run`).
+        if let server = request.permissionServer {
+            let config = #"{"mcpServers":{"mel":{"type":"http","url":"\#(server.absoluteString)"}}}"#
+            arguments += ["--permission-prompts", "host", "--permission-prompt-tool", PermissionServer.tool, "--mcp-config", config]
+        } else {
+            arguments += ["--permission-prompts", "none"]
+        }
         if let model = request.model { arguments += ["--model", model.rawValue] }
         if let effort = request.effort { arguments += ["--effort", effort.rawValue] }
-        // Anything not allowed here would ask, and nobody answers in --print: it is refused (fixture `build-run`).
         // Paths are absolute (`//…`): a relative rule follows the shell's directory after a `cd` (real run 2026-11-27).
         if let build = request.build {
             let root = request.workingDirectory.resolvingSymlinksInPath().path(percentEncoded: false).trimmingCharacters(in: ["/"])
@@ -77,7 +83,7 @@ public struct ClaudeCode: AgentAdapter {
             // .gitignore and unstaging: a check that installs (node_modules) would otherwise block the commit (2026-11-28).
             let git = ["Edit(//\(root)/.gitignore)", "Write(//\(root)/.gitignore)",
                        "Bash(git add *)", "Bash(git restore --staged *)", "Bash(git rm --cached *)", "Bash(git commit *)"]
-            arguments += ["--allowedTools"] + writes + commands + git
+            arguments += ["--allowedTools"] + writes + commands + git + build.rules
         }
         if let session = request.resumeSessionID { arguments += ["--resume", session] }
         if !request.persistSession { arguments.append("--no-session-persistence") }
@@ -86,8 +92,9 @@ public struct ClaudeCode: AgentAdapter {
     }
 
     /// Allowlist only: anything else (ANTHROPIC_API_KEY, CLAUDE_CODE_USE_BEDROCK, …) could switch to API billing.
+    /// MCP_TOOL_TIMEOUT: a permission ask may wait 30 minutes for the user (default 60 s, real run 2026-11-28).
     public func environment(path: String) -> [String: String] {
-        ["HOME": NSHomeDirectory(), "USER": NSUserName(), "PATH": path, "TERM": "dumb", "NO_COLOR": "1"]
+        ["HOME": NSHomeDirectory(), "USER": NSUserName(), "PATH": path, "TERM": "dumb", "NO_COLOR": "1", "MCP_TOOL_TIMEOUT": "1800000"]
     }
 
     // MARK: Stream

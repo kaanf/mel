@@ -6,6 +6,10 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+### Added
+- **Tasks ask before running something new.** When a task wants a command its rules don't cover, like `pnpm install`, Claude Code now waits instead of being refused. Mel shows the command on Build and in a notification: Allow Once or Deny, or allow it for the rest of the task or always in this project. Always-allowed commands are listed in Settings › Specs, where you can take them back. Spec files are never opened up.
+- **A sound of Mel's own** for its notifications.
+
 ## [0.12.2] · 2026-11-28
 
 ### Added

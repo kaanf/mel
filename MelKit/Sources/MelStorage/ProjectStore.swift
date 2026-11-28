@@ -55,6 +55,32 @@ public enum ProjectStore {
         try Data(lines.joined(separator: "\n").utf8).write(to: url, options: .atomic)
     }
 
+    // MARK: Allowed while building (OQ #40)
+
+    /// "Always in this project": Claude Code allow rules, one per line, in `.mel/allowed.txt` (not `.mel/project/`,
+    /// whose presence means the project was read).
+    public static func allowedFile(project: URL) -> URL { project.appending(path: ".mel/allowed.txt") }
+
+    public static func readAllowed(project: URL) -> [String] {
+        ((try? String(contentsOf: allowedFile(project: project), encoding: .utf8)) ?? "").split(whereSeparator: \.isNewline).map(String.init)
+    }
+
+    public static func addAllowed(_ rule: String, project: URL) throws {
+        let rules = readAllowed(project: project)
+        guard !rules.contains(rule) else { return }
+        try writeAllowed(rules + [rule], project: project)
+    }
+
+    public static func removeAllowed(_ rule: String, project: URL) throws {
+        try writeAllowed(readAllowed(project: project).filter { $0 != rule }, project: project)
+    }
+
+    private static func writeAllowed(_ rules: [String], project: URL) throws {
+        let url = allowedFile(project: project)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(rules.map { $0 + "\n" }.joined().utf8).write(to: url, options: .atomic)
+    }
+
     // MARK: The project spec (`specs/current/`, OQ #45)
 
     public static func projectSpecFolder(project: URL) -> URL {

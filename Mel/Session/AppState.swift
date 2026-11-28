@@ -57,6 +57,9 @@ import MelSystem
     /// Notifications; tests replace both.
     @ObservationIgnored var notify: (_ title: String, _ body: String, _ at: Date?) -> Void = { Notifier.post(title: $0, body: $1, at: $2) }
     @ObservationIgnored var authorizeNotifications: () async -> Void = { await Notifier.requestAuthorization() }
+    /// A build run's ask on a banner with Allow Once and Deny (OQ #40), and taking it off once answered in Mel.
+    @ObservationIgnored var notifyAsk: (_ title: String, _ body: String, _ spec: Spec.ID, _ ask: String) -> Void = { Notifier.ask(title: $0, body: $1, spec: $2.uuidString, ask: $3) }
+    @ObservationIgnored var withdrawAsk: (_ ask: String) -> Void = { Notifier.withdraw(ask: $0) }
     /// V2-3 Check it: a task's verify command in the project folder. Tests replace it.
     @ObservationIgnored var runCheck: @Sendable (_ command: String, _ folder: URL) async -> Check.Result = { await Check.run($0, in: $1) }
     @ObservationIgnored private var askedForNotifications = false
@@ -477,6 +480,33 @@ import MelSystem
         guard !askedForNotifications else { return }
         askedForNotifications = true
         Task { await authorizeNotifications() }
+        Notifier.listen { [weak self] spec, ask, allowed in
+            Task { @MainActor in
+                guard let self, let id = UUID(uuidString: spec), self.specs.contains(where: { $0.id == id }) else { return }
+                self.session(for: id).answer(ask: ask, allow: allowed ? .once : nil)
+            }
+        }
+    }
+
+    // MARK: Allowed while building (OQ #40)
+
+    /// Bumped on every change, so Settings › Specs reads `.mel/allowed.txt` again.
+    private var allowedChanges = 0
+
+    /// "Always in this project", as Claude Code rules.
+    func allowedRules(of project: Project) -> [String] {
+        _ = allowedChanges
+        return ProjectStore.readAllowed(project: project.folder)
+    }
+
+    func allow(_ rule: String, in folder: URL) throws {
+        try ProjectStore.addAllowed(rule, project: folder)
+        allowedChanges += 1
+    }
+
+    func disallow(_ rule: String, in project: Project) throws {
+        try ProjectStore.removeAllowed(rule, project: project.folder)
+        allowedChanges += 1
     }
 
     /// The runner for the detected executable, or nil while Claude Code isn't ready. One per

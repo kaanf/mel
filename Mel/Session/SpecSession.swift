@@ -37,6 +37,11 @@ import MelSystem
     struct BlockedRun: Hashable { var task: Int; var files: [String] }
     /// What the run's permission rules refused (`permission_denials`), for its report.
     private var denied: [String] = []
+    /// A build run waiting on the user (OQ #40), first asked first; Claude Code waits for each answer.
+    private(set) var asks: [PermissionAsk] = []
+    @ObservationIgnored private var replies: [PermissionAsk.ID: CheckedContinuation<Bool, Never>] = [:]
+    /// "Allow for this task": rules for the task's later asks and runs, until Mel quits.
+    @ObservationIgnored private var taskAllowed: [Int: Set<String>] = [:]
     /// Text of each file as Mel last wrote it (`.mel/approved/`), for the edit banner's Update and Undo.
     private(set) var snapshots: [DocKind: String] = [:]
     /// DECISIONS.md, newest first.
@@ -268,8 +273,9 @@ import MelSystem
         app.requestNotificationsOnce()
         let model = app.model(for: build != nil ? .building : ModelStep(step))
         let effort = quick ?? .medium
+        let asking = build.map { build in { @Sendable [weak self] (ask: PermissionAsk) async -> Bool in await self?.ask(ask, task: build.task) ?? false } }
         let request = AgentRequest(prompt: prompt, workingDirectory: projectFolder, resumeSessionID: resume, persistSession: persistSession, allowsTools: tools,
-                                   build: build?.access, model: model, effort: effort)
+                                   build: build?.access, model: model, effort: effort, ask: asking)
         app.runningSpecID = spec.id
         self.runner = runner
         isRunning = true
@@ -316,6 +322,8 @@ import MelSystem
             } catch {
                 end = .stopped(.crashed(error.localizedDescription))
             }
+            // An ask still open has nobody waiting for it any more.
+            for ask in asks { answer(ask: ask.id, allow: nil) }
             // Cleared here, before any waiter resumes, so a run started next isn't undone.
             self.runner = nil
             isRunning = false
@@ -324,6 +332,38 @@ import MelSystem
         }
         running = task
         return await task.value
+    }
+
+    /// Claude Code gives up on an ask after 30 minutes (MCP_TOOL_TIMEOUT); Mel says no a little before.
+    static let askTimeout: Duration = .seconds(25 * 60)
+
+    /// A build run's ask (OQ #40). Spec files are refused without asking and what the user already allowed for
+    /// this task or project goes through; anything else waits for Allow or Deny on the Build aside or a banner.
+    private func ask(_ ask: PermissionAsk, task: Int) async -> Bool {
+        if ask.isProtected(root: projectFolder.resolvingSymlinksInPath().path(percentEncoded: false)) { return false }
+        if taskAllowed[task, default: []].contains(ask.rule) || ProjectStore.readAllowed(project: projectFolder).contains(ask.rule) { return true }
+        asks.append(ask)
+        app?.notifyAsk("Task \(task) \(ask.isCommand ? "wants to run a command" : "wants to change a file")", ask.detail, spec.id, ask.id)
+        let expiry = Task { [weak self] in
+            try await Task.sleep(for: Self.askTimeout)
+            self?.answer(ask: ask.id, allow: nil)
+        }
+        defer { expiry.cancel() }
+        return await withCheckedContinuation { replies[ask.id] = $0 }
+    }
+
+    /// Allow for as long as `scope` says, or Deny (nil). From the Build aside or the banner.
+    func answer(ask id: PermissionAsk.ID, allow scope: PermissionScope?) {
+        guard let i = asks.firstIndex(where: { $0.id == id }) else { return }
+        let ask = asks.remove(at: i)
+        app?.withdrawAsk(id)
+        switch scope {
+        case .task: if let task = runningTask { taskAllowed[task, default: []].insert(ask.rule) }
+        case .project:
+            do { try app?.allow(ask.rule, in: projectFolder) } catch { lastError = "Couldn’t save the allowed command: \(error.localizedDescription)" }
+        case .once, nil: break
+        }
+        replies.removeValue(forKey: id)?.resume(returning: scope != nil)
     }
 
     /// A run in the spec's conversation (drafts, changes, rewrites): resumed, so what it already
@@ -1270,7 +1310,8 @@ import MelSystem
                 lastError = "Couldn’t write the task’s check: \(error.localizedDescription)"
             }
         }
-        let access = BuildAccess(folders: task.changes, commands: commands)
+        let access = BuildAccess(folders: task.changes, commands: commands,
+                                 rules: ProjectStore.readAllowed(project: projectFolder) + (taskAllowed[task.number] ?? []).sorted())
         let end = await run(prompt, step: .build, resume: resume, persist: true, build: (task.number, access))
         runningTask = nil
         switch end {
@@ -1772,7 +1813,7 @@ import MelSystem
         try? await store?.flushState()
     }
 
-    static func preview(_ spec: Spec, documents: [DocKind: String] = [:], liveText: String = "", activity: [ActivityLine] = [], isRunning: Bool = false, lastError: String? = nil, conflict: DocKind? = nil, snapshots: [DocKind: String] = [:], decisions: [Decision] = [], lastChange: ChangeResult? = nil, tellingTask: Int? = nil, runningTask: Int? = nil, blockedRun: BlockedRun? = nil, pullStatus: PullRequestStatus? = nil, pushError: String? = nil, mergeConflict: MergeConflict? = nil, resolveReport: BuildReport? = nil, telling: String? = nil, tellFound: [DocKind] = [], tellDraft: String = "") -> SpecSession {
+    static func preview(_ spec: Spec, documents: [DocKind: String] = [:], liveText: String = "", activity: [ActivityLine] = [], isRunning: Bool = false, lastError: String? = nil, conflict: DocKind? = nil, snapshots: [DocKind: String] = [:], decisions: [Decision] = [], lastChange: ChangeResult? = nil, tellingTask: Int? = nil, runningTask: Int? = nil, blockedRun: BlockedRun? = nil, pullStatus: PullRequestStatus? = nil, pushError: String? = nil, mergeConflict: MergeConflict? = nil, resolveReport: BuildReport? = nil, telling: String? = nil, tellFound: [DocKind] = [], tellDraft: String = "", asks: [PermissionAsk] = []) -> SpecSession {
         let session = SpecSession(spec: spec, documents: documents, liveText: liveText, activity: activity, isRunning: isRunning, lastError: lastError, conflict: conflict, snapshots: snapshots, decisions: decisions)
         session.lastChange = lastChange
         session.tellingTask = tellingTask
@@ -1785,6 +1826,7 @@ import MelSystem
         session.telling = telling
         session.tellFound = tellFound
         session.tellDraft = tellDraft
+        session.asks = asks
         return session
     }
 }
