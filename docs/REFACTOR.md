@@ -18,8 +18,9 @@ Her adım için geçerli:
 | R5 · "Mel şu an ne yapıyor" için tek değer | Kabul edildi |
 | R6 · `run(…)`'ı üçe bölmek | Kabul edildi |
 | R7 · Hatalar yerine göre | Kabul edildi |
-| R8 · Task durumu yalnızca `MelSpec`'ten değişsin | Konuşuluyor |
-| R9–R10 | Konuşulmadı |
+| R8 · Task durumu yalnızca `MelSpec`'ten değişsin | Kabul edildi |
+| R9 · `Spec`'in build alanlarını gruplamak | Konuşuluyor |
+| R10 | Konuşulmadı |
 
 ## R1 · ROADMAP › Status'u ayıklamak
 
@@ -296,3 +297,39 @@ private(set) var problems: [Place: String] = [:]
 - Her hata ait olduğu kartta ya da panelde görünüyor; iki yerin hatası birbirini silmiyor.
 - Debug build'de `-screen buildNoCommit`, `buildStopped`, `boardChanged` ve bir hata gösteren yeni bir preview ile bakıldı.
 - `BoardSessionTests`, `EndToEndTests` yeşil.
+
+## R8 · Task durumu yalnızca `MelSpec`'ten değişsin
+
+### Sorun
+
+Bir task'ın kaydı (`Spec.runs[n]`, `TaskRun`) iki yoldan değişiyor. Testli yol `MelSpec/Build.swift`'teki `Spec` metotları: `started`, `finished`, `retasked`, `based`, `reopen`, `startOver` (`BuildTests.swift`). Öteki yol `SpecSession`'ın kaydın içine doğrudan yazması; 10 yer:
+
+| Yer | Değişiklik | Yeni metot |
+| --- | --- | --- |
+| `SpecSession.swift:288` | oturum id'si | `opened(_ task:, session:)` |
+| `:310–311` | token ekle | `spent(_ tokens:, on task:)` |
+| `:1180` | done task'lar push edildi | `pushedDone()` |
+| `:1290–1291` | durdurulan task devam ediyor, soru silinir | `resumed(_ task:)` |
+| `:1321` | task soru sordu | `asked(_ task:, _ question:)` |
+| `:1327` | rapor geldi | `reported(_ task:, _ report:)` |
+| `:1334` | task durdu | `stopped(_ task:)` |
+| `:1338` (run reddedildi), `:1603` (Undo) | kayıt silinir | `reopen(_:)` ya da `forget(_:)`, aşağıya bak |
+
+Kalan 5 kullanım (`:1100`, `:1183`, `:1184`, `:1266` …) sadece okuma; dokunulmaz.
+
+### Yapılacak
+
+- Tablodaki her değişiklik `Spec`'in `mutating` metodu olur, `MelSpec/Build.swift`'te mevcut metotların yanında.
+- Her yeni metoda `BuildTests.swift`'te bir test: metodun etkisini kontrol eder (örneğin `stopped` durumu `.stopped` yapar ve oturum id'sini, token'ı, raporu korur).
+- `SpecSession` yalnızca bu metotları çağırır.
+
+### Geliştirirken bak
+
+- Kayıt silinen iki yer bugün yalnızca `runs[n] = nil` yapıyor. Var olan `reopen` aynısını yapıp ek olarak `build`'i `.done`'dan `.building`'e alıyor. Bu iki yerde `build` zaten `.done` olamıyorsa `reopen`'ı kullan, yeni metot ekleme. Olabiliyorsa davranış değişmesin diye `forget` ekle.
+- `token` eklemesi bir build run'ında sık gelir; metot sadece toplar, başka iş yapmaz.
+
+### Bitti sayılır
+
+- `Mel/` içinde `spec.runs?[…] =` ya da `spec.runs?[…]?.… =` ile yazma yok.
+- Her yeni metodun `BuildTests.swift`'te testi var.
+- `BuildTests`, `BoardSessionTests`, `EndToEndTests` yeşil.
