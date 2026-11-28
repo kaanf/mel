@@ -200,7 +200,8 @@ extension SpecTask {
         - Stop to ask only when the choice changes what users see or is hard to undo. Then end your reply with this instead, and nothing after it:
         {"question":{"title":"the question, in plain words","why":"why it matters","options":[{"label":"","means":"what it means for users","suggested":true}]}}
         - Read with Read, Grep and Glob, and write files with Edit and Write. Use the shell only for the check and git, from the project folder: no `cd`, no `git -C`, and a plain `-m` message to commit.
-        - You may change files only in the task's folders and .gitignore, run its check and commit. Keep what tools make (node_modules, build output) out of git with .gitignore; unstage with `git restore --staged <path>`. Don't run other commands to try it out: the check is the test, and anything else is refused. List under refused only what the task needed and couldn't do.
+        - The task's folders, .gitignore, its check and the commit need no permission. When the task can't be finished without changing a file outside them, make that edit anyway and keep it small: Mel asks the user, and you go on if they allow it. Don't stop or report it as refused before you tried. Never change specs/ or .mel/.
+        - Keep what tools make (node_modules, build output) out of git with .gitignore; unstage with `git restore --staged <path>`. Don't run other commands to try it out: the check is the test. List under refused only what the task needed and the user didn't allow.
         - Otherwise end your reply with one JSON object and nothing after it, written for someone who doesn't code:
         {"works":["what a user can do now, one plain sentence each"],"decisions":[{"title":"","why":"","instead":"the alternative and what it would mean"}],"notDone":[""],"refused":[""]}
         """

@@ -10,6 +10,9 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 - **Project settings.** A project's own settings left the app's Settings window: open them from the project menu at the top of the sidebar (PROJECT Settings…). They hold what Mel knows about the project, how the app works today, what tasks may do while building and the rules every agent follows.
 - **Let a project's tasks run anything.** In a project's settings, Tasks may run anything without asking: a task in that project runs any command and changes any file without a question. Spec files (`specs/` and `.mel/`) stay closed. Off by default, since a task can then also push, delete or install.
 
+### Fixed
+- **A task asks instead of giving up.** When a task needed a file outside its own folders, it stopped with "The run ended without a commit" and never asked. It now makes the change and Mel asks you to allow it, like it does for commands.
+
 ## [0.13.1] · 2026-11-28
 
 ### Fixed
