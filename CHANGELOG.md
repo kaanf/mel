@@ -6,6 +6,8 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+## [0.12.1] · 2026-11-28
+
 ### Fixed
 - **The window no longer grows past the screen.** After a long change summary under Tell Mel, the window could become taller than the screen, stop scrolling and refuse full screen.
 
@@ -214,7 +216,8 @@ The first build: turn an idea into a four-file Markdown spec (PRODUCT, REQUIREME
 - Library of specs in the sidebar; missing folders can be located again.
 - Signed with Developer ID and notarized by Apple.
 
-[Unreleased]: https://github.com/kaanf/mel/compare/v0.12...HEAD
+[Unreleased]: https://github.com/kaanf/mel/compare/v0.12.1...HEAD
+[0.12.1]: https://github.com/kaanf/mel/compare/v0.12...v0.12.1
 [0.12]: https://github.com/kaanf/mel/compare/v0.11...v0.12
 [0.11]: https://github.com/kaanf/mel/compare/v0.10.1...v0.11
 [0.10.1]: https://github.com/kaanf/mel/compare/v0.10...v0.10.1
