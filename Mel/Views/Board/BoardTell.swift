@@ -45,11 +45,10 @@ struct TellBar: View {
             HStack(alignment: .top, spacing: Theme.Space.x10) {
                 DoneMark(size: 18).padding(.top, 1)
                 VStack(alignment: .leading, spacing: Theme.Space.x2) {
-                    Text(TellPanel.line(change)).textStyle(Theme.Text.bodyBold).fixedSize(horizontal: false, vertical: true)
+                    Text(TellPanel.line(change)).textStyle(Theme.Text.bodyBold)
                     Text(TellPanel.note(change, highlighted: true))
                         .textStyle(Theme.Text.captionLoose)
                         .foregroundStyle(Theme.Colors.secondaryLabel)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Button { session.dismissChange() } label: {

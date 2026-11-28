@@ -6,6 +6,9 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+### Fixed
+- **The window no longer grows past the screen.** After a long change summary under Tell Mel, the window could become taller than the screen, stop scrolling and refuse full screen.
+
 ## [0.12] · 2026-11-28
 
 ### Added
