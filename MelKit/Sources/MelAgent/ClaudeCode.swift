@@ -142,7 +142,10 @@ public struct ClaudeCode: AgentAdapter {
 
         case "result":
             // Output + uncached input (OQ #26): cache reads would inflate the count about 5×.
-            var usage: [AgentEvent] = record.usage.map { [.usage(tokens: $0.output_tokens + $0.input_tokens + ($0.cache_creation_input_tokens ?? 0))] } ?? []
+            var usage: [AgentEvent] = record.usage.map { usage in
+                let cacheWrite = usage.cache_creation_input_tokens ?? 0
+                return [.usage(tokens: usage.output_tokens + usage.input_tokens + cacheWrite, output: usage.output_tokens, cacheWrite: cacheWrite)]
+            } ?? []
             if let denials = record.permission_denials, !denials.isEmpty {
                 usage.append(.denied(denials.map { "\($0.tool_name): " + ($0.tool_input?.command ?? $0.tool_input?.file_path.map(Self.shortPath) ?? "") }))
             }

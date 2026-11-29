@@ -78,7 +78,7 @@ struct V2FixtureTests {
     /// `result.usage` of a patch run: output 1364 + input 2 + cache creation 2957; its 649 cache-read tokens don't count (OQ #26).
     @Test func usageCountsOutputAndUncachedInput() throws {
         let events = try events("revise")
-        #expect(events.dropLast().last == .usage(tokens: 4_323))
+        #expect(events.dropLast().last == .usage(tokens: 4_323, output: 1_364, cacheWrite: 2_957))
         #expect(events.count { if case .usage = $0 { true } else { false } } == 1)
     }
 
@@ -88,7 +88,7 @@ struct V2FixtureTests {
     @Test func resumedChangeReadsTheConversationFromTheCache() throws {
         #expect(try fixtureText("claude-2.1.311-resumed-change.jsonl").contains(#""tools":["Glob","Grep","Read"]"#))
         let events = try events("resumed-change")
-        #expect(events.dropLast().last == .usage(tokens: 1_601))
+        #expect(events.dropLast().last == .usage(tokens: 1_601, output: 82, cacheWrite: 1_515))
         let change = try Change.decode(try result("resumed-change"))
         #expect(change.edits.map(\.file) == [.requirements])
         #expect(change.edits.first?.old == "THE APP SHALL open Terminal with Claude Code's own login command.")

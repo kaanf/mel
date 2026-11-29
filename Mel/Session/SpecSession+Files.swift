@@ -252,9 +252,11 @@ extension SpecSession {
     func filesText(_ kinds: [DocKind]) -> String {
         let unseen = spec.conversation?.unseen(kinds, in: documents) ?? kinds
         for kind in unseen { sending[kind] = documents[kind] ?? "" }
+        // A file sent whole needs none of Mel's edits to it.
+        spec.conversation?.pending?.removeAll { unseen.contains($0.file) }
         let held = kinds.filter { !unseen.contains($0) }
         guard !held.isEmpty else { return text(of: unseen) }
-        let note = "Unchanged since you last saw them in this conversation, with the edits you sent since applied: \(held.map(\.fileName).joined(separator: ", "))."
+        let note = "Unchanged since you last saw them in this conversation, with the edits since applied: \(held.map(\.fileName).joined(separator: ", "))."
         return unseen.isEmpty ? note : text(of: unseen) + "\n\n" + note
     }
 

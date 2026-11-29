@@ -49,4 +49,13 @@ extension Spec {
     public mutating func addTokens(_ count: Int, to step: TokenStep) {
         tokens = (tokens ?? [:]).merging([step: count], uniquingKeysWith: +)
     }
+
+    /// A conversation turn's tokens. Its cache writes start with the last turn's reply, read back once;
+    /// that part goes on the last turn's step (a draft's own file, not the Changes after it).
+    public mutating func addTurn(_ count: Int, output: Int, cacheWrite: Int, to step: TokenStep) {
+        let moved = min(cacheWrite, conversation?.last?.output ?? 0)
+        if moved > 0, let last = conversation?.last?.step { addTokens(moved, to: last) }
+        addTokens(count - moved, to: step)
+        conversation?.last = Conversation.Turn(step: step, output: output)
+    }
 }

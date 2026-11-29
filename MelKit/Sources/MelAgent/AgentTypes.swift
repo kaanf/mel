@@ -59,7 +59,7 @@ public enum AgentEvent: Sendable, Hashable {
     case text(String)                 // delta or whole message text
     case step(String)                 // "read specs/PRODUCT.md"
     case rateLimit(allowed: Bool, resetsAt: Date?)
-    case usage(tokens: Int)           // what the run counts on the board, just before done/failed
+    case usage(tokens: Int, output: Int = 0, cacheWrite: Int = 0)   // what the run counts on the board, just before done/failed
     case denied([String])             // build runs: what the permission rules refused, "Bash: mkdir -p greet"
     case done(result: String)         // final result text
     case failed(StopReason)

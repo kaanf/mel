@@ -208,7 +208,7 @@ final class BoardSessionTests {
         // ARCHITECTURE.md: the conversation holds the changed file, so it isn't sent again, nor are the idea and the context.
         #expect(runner.requests[3].resumeSessionID == "s1")
         #expect(!runner.requests[3].prompt.contains("offer the waitlist"))
-        #expect(runner.requests[3].prompt.contains("Unchanged since you last saw them in this conversation, with the edits you sent since applied: REQUIREMENTS.md."))
+        #expect(runner.requests[3].prompt.contains("Unchanged since you last saw them in this conversation, with the edits since applied: REQUIREMENTS.md."))
         #expect(!runner.requests[3].prompt.contains("Members book yoga classes."))
         #expect(runner.requests.count == 6)
         #expect(runner.requests[5].prompt.contains("Find only contradictions"))
@@ -316,7 +316,7 @@ final class BoardSessionTests {
         #expect(sent)
         #expect(runner.requests[5].prompt.contains("## Requests\n\n- Send a push when a spot is reserved.\n"))
         #expect(runner.requests[5].resumeSessionID == "s1")
-        #expect(runner.requests[5].prompt.contains("in this conversation, with the edits you sent since applied: REQUIREMENTS.md, ARCHITECTURE.md, TASKS.md."))
+        #expect(runner.requests[5].prompt.contains("in this conversation, with the edits since applied: REQUIREMENTS.md, ARCHITECTURE.md, TASKS.md."))
         #expect(!runner.requests[5].prompt.contains("### TASKS.md"))
         #expect(session.lastChange?.line == "Changed 1 place in REQUIREMENTS.md, 1 in TASKS.md")
         #expect(session.lastChange?.tokens == 1_800)
@@ -334,12 +334,17 @@ final class BoardSessionTests {
         #expect(try await onDisk(session, "TASKS.md") == tasks)
         #expect(try await onDisk(session, "DECISIONS.md").contains("Send a push") == false)
 
-        // The conversation still has the undone edits: the next run sends the files they touched.
+        // The conversation is told the Undo as edits; no file goes whole.
         runner.add([change()])
         await session.tell("Nothing.")
-        #expect(runner.requests[6].prompt.contains("### REQUIREMENTS.md"))
-        #expect(runner.requests[6].prompt.contains("### TASKS.md"))
-        #expect(!runner.requests[6].prompt.contains("### ARCHITECTURE.md"))
+        #expect(runner.requests[6].prompt.hasPrefix("Since your last turn Mel edited these files itself."))
+        #expect(runner.requests[6].prompt.contains(#""file":"tasks","new":"- [ ] 1. Booking store","old":"- [ ] 1. Booking store and push""#))
+        #expect(!runner.requests[6].prompt.contains("### REQUIREMENTS.md"))
+        #expect(!runner.requests[6].prompt.contains("### TASKS.md"))
+        // Told once.
+        runner.add([change()])
+        await session.tell("Nothing.")
+        #expect(!runner.requests[7].prompt.contains("Since your last turn"))
     }
 
     @Test func unplacedChangeChangesNothingUntilRewriteOrCancel() async throws {
@@ -407,7 +412,8 @@ final class BoardSessionTests {
         runner.add([change((.architecture, "- Gifts: sends gift cards.\n", ""), (.tasks, "- [ ] 2. Gift mail\n  - Priority: P2\n  - Covers: 2.1\n", ""))])
         await session.removeStory("2")
         #expect(runner.requests[5].prompt.contains("Story 2 “Gift cards” was removed from REQUIREMENTS.md, with criterion 2.1. Remove task 2."))
-        #expect(runner.requests[5].prompt.contains("## 2. Gift cards") == false)   // already cut by Mel
+        #expect(runner.requests[5].prompt.hasPrefix("Since your last turn Mel edited these files itself."))   // already cut by Mel
+        #expect(!runner.requests[5].prompt.contains("### REQUIREMENTS.md"))
         #expect(session.stories.map(\.id) == ["1"])
         #expect(session.documents[.tasks]?.contains("Gift") == false)
         #expect(session.documents[.architecture]?.contains("Gifts") == false)

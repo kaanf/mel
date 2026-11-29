@@ -171,6 +171,7 @@ extension SpecSession {
     func undoChange() {
         guard let change = lastChange, work == .idle else { return }
         for (kind, text) in change.before {
+            spec.conversation?.edited(kind, from: documents[kind] ?? "", to: text)
             documents[kind] = text
             write(text, for: kind)
             saveSnapshot(kind)
@@ -193,10 +194,10 @@ extension SpecSession {
         let kept = Change(edits: change.edits.enumerated().filter { $0.element.file == kind && !change.reverted.contains($0.offset) }.map(\.element))
         guard let before = change.before[kind], let text = kept.apply(to: [kind: before])?[kind] ?? (kept.edits.isEmpty ? before : nil) else { return }
         let final = text.trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
+        spec.conversation?.edited(kind, from: documents[kind] ?? "", to: final)
         documents[kind] = final
         write(final, for: kind)
         saveSnapshot(kind)
-        spec.conversation?.forget([kind])
         change.passages[kind] = kept.edits.map(\.new)
         lastChange = change
         refreshChecks()

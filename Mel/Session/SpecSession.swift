@@ -294,16 +294,18 @@ import MelSystem
     func converse(_ prompt: String, step: TokenStep) async -> RunEnd {
         let sent = sending
         sending = [:]
+        let prompt = spec.conversation?.pendingNote.map { $0 + "\n\n" + prompt } ?? prompt
         let end = await agentRun(step: step, session: { [weak self] id in
             guard let self else { return }
             if spec.conversation == nil { spec.conversation = Conversation(id: id) } else { spec.conversation?.id = id }
-        }) { app in
+        }, turn: true) { app in
             AgentRequest(prompt: prompt, workingDirectory: projectFolder, resumeSessionID: spec.conversation?.id, persistSession: true,
                          model: app.model(for: ModelStep(step)), effort: .medium)
         }
         switch end {
         case .done(let reply):
             spec.conversation?.saw(sent)
+            spec.conversation?.pending = nil
             spec.conversation?.size += prompt.count + reply.count
         case .stopped(.sessionNotFound):
             spec.conversation = nil
@@ -339,7 +341,7 @@ import MelSystem
     /// into the live text, steps and tokens; `session` and `spent` take what belongs to the run's kind.
     private func agentRun(step: TokenStep, stepLimit: Int? = nil, runner: (AppState) -> (any AgentRunning)? = { $0.agentRunner() },
                           session: @escaping (String) -> Void = { _ in },
-                          spent: @escaping (Int) -> Void = { _ in }, request: (AppState) -> AgentRequest) async -> RunEnd {
+                          spent: @escaping (Int) -> Void = { _ in }, turn: Bool = false, request: (AppState) -> AgentRequest) async -> RunEnd {
         guard let app else { return .refused }
         guard !app.isAgentBusy else {
             problems[place] = "Another spec is running. Wait for it to finish or stop it."
@@ -375,8 +377,8 @@ import MelSystem
                         }
                     case .denied(let list):
                         denied += list
-                    case .usage(let tokens):
-                        spec.addTokens(tokens, to: step)
+                    case .usage(let tokens, let output, let cacheWrite):
+                        if turn { spec.addTurn(tokens, output: output, cacheWrite: cacheWrite, to: step) } else { spec.addTokens(tokens, to: step) }
                         spent(tokens)
                     case .done(let result):
                         end = .done(result)

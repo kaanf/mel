@@ -208,6 +208,7 @@ extension SpecSession {
         guard work == .idle, let text = documents[.requirements], let moved = Story.move(id, toLater: toLater, in: text), moved != text else { return }
         documents[.requirements] = moved
         write(moved, for: .requirements)
+        spec.conversation?.edited(.requirements, from: text, to: moved)
         saveSnapshot(.requirements)
         refreshChecks()
     }
@@ -224,12 +225,14 @@ extension SpecSession {
         let requests = spec.written.compactMap { removal.instruction(for: $0) }
         documents[.requirements] = removal.requirements
         write(removal.requirements, for: .requirements)
+        spec.conversation?.edited(.requirements, from: before, to: removal.requirements)
         lastChange = nil
         if !requests.isEmpty, case let end = await doing(.changing(request: nil, task: nil), { await change(requests, answers: false) }), !end.isApplied {
             // All or nothing: the story goes back.
             spec.unplacedChange = nil
             documents[.requirements] = before
             write(before, for: .requirements)
+            spec.conversation?.edited(.requirements, from: removal.requirements, to: before)
             problems[.plan] = "Mel couldn't remove what was built on “\(removal.title)”. Nothing was changed."
             return
         }

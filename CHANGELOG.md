@@ -9,6 +9,10 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 ### Added
 - **Ask Mel about a question.** Not sure how to answer? Press **Ask Mel about this** on the question card and talk it through, for example "How would Kotlin and Spring Boot be?". Mel answers from your idea and your answers so far, and offers the options that fit as buttons. The talk never goes into your spec; only the answer you pick does.
 
+### Changed
+- **Fewer tokens after your own edits.** Moving a story to Later, Remove and Undo no longer send the whole file to Claude Code again on the next run; Mel tells it just what changed.
+- **Clearer token rows.** The tokens Claude Code spends reading a file back after writing it now show on that file's row, not under Changes.
+
 ## [0.16] · 2026-11-29
 
 ### Changed
