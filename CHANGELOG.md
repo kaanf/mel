@@ -6,6 +6,11 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+## [0.20] · 2026-11-29
+
+### Fixed
+- **Tell Mel can change a part's tests.** When you tell Mel to change what a part must do before it's done, its tests are written again from the new wording on the next run. Before, the old tests stayed locked and the part kept failing on a rule you had already changed.
+
 ## [0.19] · 2026-11-29
 
 ### Fixed
@@ -284,7 +289,8 @@ The first build: turn an idea into a four-file Markdown spec (PRODUCT, REQUIREME
 - Library of specs in the sidebar; missing folders can be located again.
 - Signed with Developer ID and notarized by Apple.
 
-[Unreleased]: https://github.com/kaanf/mel/compare/v0.19...HEAD
+[Unreleased]: https://github.com/kaanf/mel/compare/v0.20...HEAD
+[0.20]: https://github.com/kaanf/mel/compare/v0.19...v0.20
 [0.19]: https://github.com/kaanf/mel/compare/v0.18...v0.19
 [0.18]: https://github.com/kaanf/mel/compare/v0.17...v0.18
 [0.17]: https://github.com/kaanf/mel/compare/v0.16...v0.17
