@@ -26,7 +26,7 @@ struct MainView: View {
     private var content: some View {
         #if DEBUG
         // `-screen settings` / `specsSettings`: a pane in the window, for comparison with the drawn dialog.
-        if DebugScreen.current == .settings {
+        if DebugScreen.current == .settings || DebugScreen.current == .settingsTests {
             AgentSettings().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else if DebugScreen.current == .specsSettings {
             SpecsSettings().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).background(Theme.Colors.settingsBackground)

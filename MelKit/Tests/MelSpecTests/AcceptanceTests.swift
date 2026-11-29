@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import MelSpec
 
@@ -56,5 +57,18 @@ struct AcceptanceTests {
         #expect(prompt.contains("Another agent wrote this task's tests from the items above: tests/map.test.ts."))
         #expect(prompt.contains("Never change these test files; Mel fails the task if one changes: tests/map.test.ts, tests/start.test.ts."))
         #expect(task.testPrompt(slug: "game", of: 5).contains("each test's name starts with the item's id, like \"3a …\""))
+    }
+
+    /// V2-44: Looks right checks a try item, Change undoes it; Reopen clears only its part's.
+    @Test func triedItemsFollowTheirPart() {
+        var spec = Spec(name: "Game", idea: "x", folder: URL(filePath: "/tmp/game/specs/game"))
+        spec.tried("3c", true)
+        spec.tried("13a", true)
+        spec.tried("3c", true)
+        #expect(spec.tried == ["13a", "3c"])
+        spec.reopen(3)
+        #expect(spec.tried == ["13a"])
+        spec.tried("13a", false)
+        #expect(spec.tried == [])
     }
 }

@@ -54,8 +54,10 @@ extension SpecSession {
     private func writeTests(_ task: SpecTask) async -> Bool {
         work = .writingTests(task: task.number)
         activity = []
+        let start = Date.now
         let end = await testRun(task.testPrompt(slug: slug, of: tasks.count), task: task.number)
         work = .idle
+        testSpans[task.number] = start...Date.now
         let changed = await Git.uncommitted(in: projectFolder, excluding: melPaths) ?? []
         let tests = changed.filter(Acceptance.isTestPath)
         // nil: kept; "": quiet (stopped by the user, or the error is already on the card).
@@ -131,6 +133,14 @@ extension SpecSession {
         spec.finished(task.number, passed: true, byHand: true, of: tasks)
         await publish()
     }
+
+    /// V2-44: Looks right on a try item, or Change.
+    func tried(_ item: DoneItem, _ checked: Bool) {
+        spec.tried(item.id, checked)
+    }
+
+    /// The agent Settings names for the tests, for the Build card's lines.
+    var testWriter: String { app?.testAgent.name ?? TestAgent.claudeCode.name }
 
     func reopen(_ task: SpecTask) {
         spec.reopen(task.number)

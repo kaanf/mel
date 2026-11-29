@@ -8,6 +8,8 @@ struct DesignIcon: View {
         case chevronLeft, attach, flowArrowLong, flowBranch, file, folderOpen, pencil
         /// V2-42 Ask Mel: the speech bubble and Send.
         case bubble, arrowUp
+        /// V2-44 Your turn: a try item.
+        case eye
 
         /// SVG `d` attribute, as written in the `.dc.html` (circles written as two arcs).
         var path: String {
@@ -38,6 +40,7 @@ struct DesignIcon: View {
             case .pencil: "M10.5 2.5l3 3L6 13H3v-3z"
             case .bubble: "M2.5 3.5h11v7H8l-3 2.5v-2.5H2.5z"
             case .arrowUp: "M8 13V3M3.5 7.5L8 3l4.5 4.5"
+            case .eye: "M1.5 8C1.5 8 3.9 3.5 8 3.5C12.1 3.5 14.5 8 14.5 8C14.5 8 12.1 12.5 8 12.5C3.9 12.5 1.5 8 1.5 8zM8 6A2 2 0 1 1 8 10A2 2 0 1 1 8 6z"
             case .draftNow: "M3 3.5l5 4.5-5 4.5M8.5 3.5l5 4.5-5 4.5"
             case .inspector: "M3.75 2.75H12.25A2 2 0 0 1 14.25 4.75V11.25A2 2 0 0 1 12.25 13.25H3.75A2 2 0 0 1 1.75 11.25V4.75A2 2 0 0 1 3.75 2.75ZM10 2.75V13.25"
             case .plus: "M8 3v10M3 8h10"
@@ -70,7 +73,7 @@ struct DesignIcon: View {
             case .close: 2.6
             case .paperclip, .draftNow, .bell, .star, .warning, .attach, .flowArrowLong, .flowBranch, .file, .folderOpen, .pencil: 1.5
             case .chevronLeft: 2.2
-            case .bubble: 1.5
+            case .bubble, .eye: 1.5
             case .arrowUp: 2
             }
         }

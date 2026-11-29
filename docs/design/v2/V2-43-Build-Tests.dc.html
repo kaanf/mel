@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!--
+MEL SCREEN V2-43 · Build: tests first, then the part (OQ #55, 2026-11-29)
+Same component as V2-36-Build-Calm.dc.html with tests on; only scene differs. Build it as a state of that screen.
+Before a part is built, the agent Settings › Agents › Tests names (Codex here) writes its tests from the task's Done when items;
+the steps gain Tests first, a line says the tests are locked, and the checks are the Done when items by id. A try item
+waits for the user (dashed ring).
+-->
+<title>Build: tests first, then the part</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 880px">
+<dc-import name="V2-36-Build-Calm" scene="running" tests="{{yes}}" hint-size="100%,880px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":880}}'>
+class Component extends DCLogic {
+renderVals() {
+return { yes: true };
+}
+}
+</script>
+</body>
+</html>

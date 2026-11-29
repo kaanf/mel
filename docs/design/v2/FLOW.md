@@ -141,6 +141,9 @@ at the bottom of the column, the one-line result), this section wins. REQUIREMEN
 | V2-28 | V2-28-Questions-Intake.dc.html | Intake question, redesigned (start = "intake2") |
 | V2-29 | V2-29-Questions-Cards.dc.html | Decision cards, redesigned (start = "cards") |
 | V2-42 | V2-42-Ask-Center.dc.html | Ask Mel (OQ #54): "Ask Mel about this" on the intake card; the talk takes the center column, ‹ Plan or Close goes back, a Use chip answers the card (askLayout = "center"). V2-41 on the canvas is the dialog it was chosen over |
+| V2-43 | V2-43-Build-Tests.dc.html | Build, a part with Done when items (OQ #55): Tests is a step before the four, a line says the tests are locked, the checks are the items by id and a try item waits with a dashed ring (state of V2-36, tests = true, scene = "running") |
+| V2-44 | V2-44-Build-TryIt.dc.html | Build, a part done with tests: the report says who wrote the tests, Your turn lists each try item with Looks right (Change undoes) and Not right… (Tell Mel with the item) (state of V2-36, tests = true, scene = "report") |
+| V2-45 | V2-45-Settings-Tests.dc.html | Settings › Agents › Tests: who writes the tests (Claude Code or Codex) and its model; Codex's status, Sign In… or Install… (state of C4) |
 
 ## V2 · Spec upgrades from the competitor review
 

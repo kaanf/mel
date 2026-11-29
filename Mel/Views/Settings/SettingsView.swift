@@ -111,6 +111,12 @@ struct AgentSettings: View {
                 group("Models for each step") { models }
                 modelsNote
             }
+            VStack(alignment: .leading, spacing: Theme.Space.x6) {
+                group("Tests") { tests }
+                note(state.testAgent == .codex
+                     ? "Before each part is built, this agent writes its tests from the plan’s Done when items, and Mel locks them. Another AI than the one building checks the work. Codex runs on your ChatGPT plan."
+                     : "Before each part is built, this agent writes its tests from the plan’s Done when items, and Mel locks them. Claude Code builds the part in a separate run.")
+            }
             group("Detection") { searchPaths }
             HStack {
                 Spacer()
@@ -213,7 +219,8 @@ struct AgentSettings: View {
 
     private var models: some View {
         VStack(spacing: 0) {
-            ForEach(Array(ModelStep.allCases.enumerated()), id: \.element) { index, step in
+            // The tests' model is under Tests, with who writes them.
+            ForEach(Array(ModelStep.allCases.filter { $0 != .tests }.enumerated()), id: \.element) { index, step in
                 if index > 0 { separator.padding(.leading, Theme.Space.x12) }
                 HStack(spacing: Theme.Space.x8) {
                     Text(step.title).textStyle(Theme.Text.body).frame(maxWidth: .infinity, alignment: .leading)
@@ -231,11 +238,89 @@ struct AgentSettings: View {
 
     /// Under Models for each step: what a step's model changes, and why the files share one.
     private var modelsNote: some View {
-        Text("Claude Code runs each step with this model. The files and Tell Mel changes share one conversation, so on one model they come from its cache; a different model there reads the files again.")
+        note("Claude Code runs each step with this model. The files and Tell Mel changes share one conversation, so on one model they come from its cache; a different model there reads the files again.")
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
             .textStyle(Theme.Text.caption)
             .foregroundStyle(Theme.Colors.secondaryLabel)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, Theme.Space.x12)
+    }
+
+    // MARK: Tests (V2-45)
+
+    /// Who writes each task's tests before it is built, its model, and Codex's status when it is chosen.
+    private var tests: some View {
+        @Bindable var state = state
+        return VStack(spacing: 0) {
+            testRow("Written by") {
+                settingsValue(state.testAgent.name) {
+                    Picker("Written by", selection: $state.testAgent) {
+                        ForEach(TestAgent.allCases, id: \.self) { Text($0.name).tag($0) }
+                    }
+                }
+            }
+            separator.padding(.leading, Theme.Space.x12)
+            testRow("Model") {
+                if state.testAgent == .codex {
+                    settingsValue(state.codexModel.name) {
+                        Picker("Model", selection: $state.codexModel) {
+                            ForEach(CodexModel.allCases, id: \.self) { Text($0.name).tag($0) }
+                        }
+                    }
+                } else {
+                    settingsValue(state.model(for: .tests).name) {
+                        Picker("Model", selection: Binding(get: { state.model(for: .tests) }, set: { state.models[.tests] = $0 })) {
+                            ForEach(AgentModel.allCases, id: \.self) { Text($0.name).tag($0) }
+                        }
+                    }
+                }
+            }
+            if state.testAgent == .codex {
+                separator.padding(.leading, Theme.Space.x12)
+                testRow("Codex") { codexStatus }
+            }
+        }
+        .onChange(of: state.testAgent) { _, agent in
+            if agent == .codex { Task { await state.scanForCodex() } }
+        }
+    }
+
+    private func testRow(_ label: String, @ViewBuilder value: () -> some View) -> some View {
+        HStack(spacing: Theme.Space.x8) {
+            Text(label).textStyle(Theme.Text.body).frame(maxWidth: .infinity, alignment: .leading)
+            value()
+        }
+        .padding(.horizontal, Theme.Space.x12)
+        .frame(height: Theme.Size.settingsRowCompact)
+    }
+
+    /// Ready with its version; Sign In… or Install… when it can't run yet.
+    @ViewBuilder
+    private var codexStatus: some View {
+        HStack(spacing: Theme.Space.x6) {
+            switch state.codex {
+            case .ready(_, let version):
+                DesignIcon(glyph: .check, size: Theme.Size.smallCheck, weight: 2.2).foregroundStyle(Theme.Colors.success)
+                Text("\(version) · signed in with ChatGPT").textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.secondaryLabel)
+            case .notSignedIn:
+                StatusDot(style: .ring(Theme.Colors.secondaryLabel))
+                Text("Not signed in").textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.secondaryLabel)
+                Button("Sign In…", action: state.signInToCodex).buttonStyle(DesignLinkStyle())
+            case .missing:
+                StatusDot(style: .ring(Theme.Colors.secondaryLabel))
+                Text("Not found").textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.secondaryLabel)
+                Link("Install…", destination: URL(string: "https://developers.openai.com/codex/cli")!).buttonStyle(DesignLinkStyle())
+            case .checking:
+                Text("Looking for Codex…").textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.secondaryLabel)
+            case .broken(let message):
+                StatusDot(style: .ring(Theme.Colors.secondaryLabel))
+                Text(message).textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.secondaryLabel).lineLimit(1).truncationMode(.tail)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: Detection
@@ -305,6 +390,20 @@ struct AgentSettings: View {
 
 #Preview("Agents, not found") {
     AgentSettings().environment(PreviewData.appState(agent: .missing))
+}
+
+#Preview("Agents, tests by Codex") {
+    let state = PreviewData.appState(agent: PreviewData.ready)
+    state.testAgent = .codex
+    state.codex = .ready(executable: URL(filePath: "/opt/homebrew/bin/codex"), version: "0.172.0")
+    return AgentSettings().environment(state)
+}
+
+#Preview("Agents, Codex not signed in") {
+    let state = PreviewData.appState(agent: PreviewData.ready)
+    state.testAgent = .codex
+    state.codex = .notSignedIn(executable: URL(filePath: "/opt/homebrew/bin/codex"))
+    return AgentSettings().environment(state)
 }
 
 #Preview("General") {

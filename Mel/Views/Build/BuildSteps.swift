@@ -361,34 +361,60 @@ extension BuildView {
         }).count
         // When each phase began: the first step that reached it.
         let began = { (p: BuildPhase) in steps.first { (BuildPhase.of(step: $0.text, checks: checks) ?? .read) >= p }?.at }
+        // V2-43: a task with Done when test items gets its tests first, as a step before the four.
+        let tested = !task.testItems.isEmpty
+        let testing = session.testingTask == task.number
+        // "Claude · 0:52": the step's column is narrow.
+        let writer = session.testWriter.components(separatedBy: " ").first ?? session.testWriter
+        let testsWhen = session.testSpans[task.number].map { writer + " · " + elapsed(from: $0.lowerBound, to: $0.upperBound) } ?? writer
+        let bars: [(label: String, state: Int, when: String)] = (tested ? [("Tests", testing ? 1 : 0, testsWhen)] : [])
+            + BuildPhase.allCases.map { p in
+                let state = testing ? 2 : p < phase ? 0 : p == phase ? 1 : 2
+                return (p.label, state, testing ? " " : phaseWhen(p, state: state, files: files, began: began, checking: checking))
+            }
         return VStack(alignment: .leading, spacing: Theme.Space.x14) {
             HStack(alignment: .top, spacing: Theme.Space.x6) {
-                ForEach(BuildPhase.allCases, id: \.self) { p in
-                    let state = p < phase ? 0 : p == phase ? 1 : 2
+                ForEach(bars, id: \.label) { bar in
                     VStack(alignment: .leading, spacing: Theme.Space.x6) {
                         Capsule()
-                            .fill(state == 0 ? Theme.Colors.success : state == 1 ? Theme.Colors.accent : Theme.Colors.separatorLight)
+                            .fill(bar.state == 0 ? Theme.Colors.success : bar.state == 1 ? Theme.Colors.accent : Theme.Colors.separatorLight)
                             .frame(height: Theme.Size.phaseBar)
-                            .pulsing(state == 1)
-                        Text(p.label)
-                            .textStyle(state == 1 ? Theme.Text.calloutBold : Theme.Text.callout)
-                            .foregroundStyle(state == 2 ? Theme.Colors.secondaryLabel : Theme.Colors.label)
-                        Text(phaseWhen(p, state: state, files: files, began: began, checking: checking))
+                            .pulsing(bar.state == 1)
+                        Text(bar.label)
+                            .textStyle(bar.state == 1 ? Theme.Text.calloutBold : Theme.Text.callout)
+                            .foregroundStyle(bar.state == 2 ? Theme.Colors.secondaryLabel : Theme.Colors.label)
+                        Text(bar.when)
                             .textStyle(Theme.Text.caption)
                             .foregroundStyle(Theme.Colors.secondaryLabel)
+                            .lineLimit(1)
                             .monospacedDigit()
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Step \(phase.rawValue + 1) of 4: \(phase.label)")
+            .accessibilityLabel(testing ? "Writing the tests" : "Step \(phase.rawValue + 1) of 4: \(phase.label)")
+            if tested, !testing, spec.tests?[task.number] != nil {
+                let count = task.testItems.count
+                HStack(spacing: Theme.Space.x8) {
+                    DesignIcon(glyph: .lock, size: Theme.Size.lockIcon).foregroundStyle(Theme.Colors.bodyLabel).accessibilityHidden(true)
+                    Text("\(session.testWriter) wrote \(count) \(count == 1 ? "test" : "tests") from what this part must do. They are locked: the part can’t change them to pass.")
+                        .textStyle(Theme.Text.callout)
+                        .foregroundStyle(Theme.Colors.bodyLabel)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.vertical, Theme.Space.x8)
+                .padding(.horizontal, Theme.Space.x12)
+                .background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.box))
+                .accessibilityElement(children: .combine)
+            }
             HStack(alignment: .top, spacing: Theme.Space.x10) {
                 Circle().fill(Theme.Colors.accent).frame(width: Theme.Size.statusDot, height: Theme.Size.statusDot).padding(.top, Theme.Space.x5).pulsing()
                 VStack(alignment: .leading, spacing: Theme.Space.x2) {
-                    let status = checking ? nil : session.buildStatus
-                    Text(status?.title ?? steps.last.map { plain($0.text, verify: task.verify) } ?? "Starting Claude Code").textStyle(Theme.Text.bodyBold).lineLimit(2)
-                    Text(status.map(\.line).flatMap { $0.isEmpty ? nil : $0 } ?? phaseSentence(phase, checking: checking)).textStyle(Theme.Text.calloutLoose).foregroundStyle(Theme.Colors.bodyLabel).fixedSize(horizontal: false, vertical: true)
+                    let status = checking || testing ? nil : session.buildStatus
+                    Text(testing ? "Writing the tests" : status?.title ?? steps.last.map { plain($0.text, verify: task.verify) } ?? "Starting Claude Code").textStyle(Theme.Text.bodyBold).lineLimit(2)
+                    Text(testing ? "\(session.testWriter) writes a test for each Done when item. They fail until the part is built." : status.map(\.line).flatMap { $0.isEmpty ? nil : $0 } ?? phaseSentence(phase, checking: checking)).textStyle(Theme.Text.calloutLoose).foregroundStyle(Theme.Colors.bodyLabel).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -449,30 +475,41 @@ extension BuildView {
     /// The criteria this part makes work, as its checks.
     @ViewBuilder
     private func partChecks(_ task: SpecTask, phase: BuildPhase) -> some View {
-        let state: CheckMark = phase >= .check ? .now : .waiting
+        let state: CheckMark = phase >= .check && session.testingTask != task.number ? .now : .waiting
         VStack(alignment: .leading, spacing: Theme.Space.x8) {
-            Text("Checks for this part").textStyle(Theme.Text.calloutBold).foregroundStyle(Theme.Colors.bodyLabel)
-            if task.covers.isEmpty {
-                checkRow(task.verify.isEmpty ? "The plan has no check for it" : "The part’s check passes", state: task.verify.isEmpty ? .waiting : state)
+            // V2-43: the Done when items by id; a try item waits for the user.
+            Text(task.items.isEmpty ? "Checks for this part" : "Done when").textStyle(Theme.Text.calloutBold).foregroundStyle(Theme.Colors.bodyLabel)
+            if !task.items.isEmpty {
+                ForEach(task.testItems, id: \.id) { item in checkRow("\(item.id) · \(item.text)", state: state) }
+                ForEach(task.tryItems, id: \.id) { item in checkRow("\(item.id) · \(item.text)", state: .yours) }
+            } else {
+                if task.covers.isEmpty {
+                    checkRow(task.verify.isEmpty ? "The plan has no check for it" : "The part’s check passes", state: task.verify.isEmpty ? .waiting : state)
+                }
+                ForEach(task.covers, id: \.self) { id in checkRow(session.criteria[id] ?? id, state: state) }
             }
-            ForEach(task.covers, id: \.self) { id in checkRow(session.criteria[id] ?? id, state: state) }
         }
         .padding(Theme.Space.x14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
     }
 
-    private enum CheckMark { case now, waiting }
+    private enum CheckMark { case now, waiting, yours }
 
     private func checkRow(_ text: String, state: CheckMark) -> some View {
         HStack(alignment: .top, spacing: Theme.Space.x10) {
-            Circle()
-                .strokeBorder(state == .now ? Theme.Colors.accent : Theme.Colors.radioRing, lineWidth: state == .now ? 2 : 1.5)
-                .frame(width: Theme.Size.partIcon, height: Theme.Size.partIcon)
-                .pulsing(state == .now)
+            Group {
+                if state == .yours {
+                    Circle().strokeBorder(Theme.Colors.tertiary, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
+                } else {
+                    Circle().strokeBorder(state == .now ? Theme.Colors.accent : Theme.Colors.radioRing, lineWidth: state == .now ? 2 : 1.5)
+                }
+            }
+            .frame(width: Theme.Size.partIcon, height: Theme.Size.partIcon)
+            .pulsing(state == .now)
             VStack(alignment: .leading, spacing: Theme.Space.x1) {
-                Text(text).textStyle(Theme.Text.calloutLoose).foregroundStyle(state == .waiting ? Theme.Colors.secondaryLabel : Theme.Colors.label).fixedSize(horizontal: false, vertical: true)
-                Text(state == .now ? "Checking now" : "Waiting").textStyle(Theme.Text.caption).foregroundStyle(Theme.Colors.secondaryLabel)
+                Text(text).textStyle(Theme.Text.calloutLoose).foregroundStyle(state == .now ? Theme.Colors.label : state == .yours ? Theme.Colors.bodyLabel : Theme.Colors.secondaryLabel).fixedSize(horizontal: false, vertical: true)
+                Text(state == .now ? "Checking now" : state == .yours ? "You try this one when the part is done" : "Waiting").textStyle(Theme.Text.caption).foregroundStyle(Theme.Colors.secondaryLabel)
             }
         }
         .accessibilityElement(children: .combine)

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!--
+MEL SCREEN V2-44 · Build: a part done, your turn to try (OQ #55, 2026-11-29)
+Same component as V2-36-Build-Calm.dc.html with tests on; only scene differs. Build it as a state of that screen.
+The report names each test item by id and says the tests came first. Your turn: each try item as a card with how to try it,
+Looks right (marks it checked, Change undoes) and Not right… (opens Tell Mel with the item, which fixes the part).
+-->
+<title>Build: a part done, your turn to try</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 880px">
+<dc-import name="V2-36-Build-Calm" scene="report" tests="{{yes}}" hint-size="100%,880px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":880}}'>
+class Component extends DCLogic {
+renderVals() {
+return { yes: true };
+}
+}
+</script>
+</body>
+</html>

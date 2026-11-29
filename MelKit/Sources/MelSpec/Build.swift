@@ -222,6 +222,14 @@ extension Spec {
         tests = (tests ?? [:]).merging([task: files]) { _, new in new }
     }
 
+    /// V2-44 Looks right, and Change to undo it.
+    public mutating func tried(_ id: String, _ checked: Bool) {
+        var ids = tried ?? []
+        ids.removeAll { $0 == id }
+        if checked { ids.append(id) }
+        tried = ids
+    }
+
     /// The task's tests are committed: its build is judged from that commit.
     public mutating func rebased(_ task: Int, on commit: String) {
         runs?[task]?.base = commit
@@ -233,12 +241,14 @@ extension Spec {
     /// Reopen on a done task.
     public mutating func reopen(_ task: Int) {
         runs?[task] = nil
+        tried?.removeAll { $0.prefix { $0.isNumber } == String(task) }
         if build == .done { build = .building }
     }
 
     /// "Start over" once everything is built.
     public mutating func startOver() {
         runs = nil
+        tried = nil
         pullRequest = nil
         build = .building
     }

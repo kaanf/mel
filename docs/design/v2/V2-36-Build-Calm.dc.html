@@ -209,7 +209,7 @@ a{color:#0066d6}a:hover{color:#004fa8}
 </div>
 <div style="display: flex; gap: 20px; flex-wrap: wrap">
 <div style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
-<div role="list" aria-label="Steps of this part" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+<div role="list" aria-label="Steps of this part" style="{{phaseGrid}}">
 <sc-for list="{{phases}}" as="p" hint-placeholder-count="4">
 <div role="listitem" style="display: flex; flex-direction: column; gap: 6px">
 <span class="{{p.cls}}" style="{{p.bar}}"></span>
@@ -218,6 +218,12 @@ a{color:#0066d6}a:hover{color:#004fa8}
 </div>
 </sc-for>
 </div>
+<sc-if value="{{tests}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: 10px; background: #f5f5f7">
+<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#3a3a3c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7H11A1.5 1.5 0 0 1 12.5 8.5V12.5A1.5 1.5 0 0 1 11 14H5A1.5 1.5 0 0 1 3.5 12.5V8.5A1.5 1.5 0 0 1 5 7ZM5.5 7V5a2.5 2.5 0 0 1 5 0v2"></path></svg>
+<span style="flex: 1; min-width: 0; font-size: 12px; line-height: 16px; color: #3a3a3c">Codex wrote 3 tests from what this part must do. They are locked: the part can’t change them to pass.</span>
+</div>
+</sc-if>
 <div role="status" style="display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: rgba(0,122,255,0.06)">
 <span class="mel-pulse" style="flex: 0 0 8px; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: #007aff"></span>
 <span style="display: flex; flex-direction: column; gap: 2px">
@@ -241,7 +247,7 @@ Run the part’s checks
 </sc-if>
 </div>
 <div style="flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; background: #f5f5f7">
-<span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #3a3a3c">Checks for this part</span>
+<span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #3a3a3c">{{checksTitle}}</span>
 <sc-for list="{{liveChecks}}" as="k" hint-placeholder-count="3">
 <div style="display: flex; gap: 10px; align-items: flex-start">
 <span class="{{k.cls}}" aria-hidden="true" style="{{k.mark}}">{{k.glyph}}</span>
@@ -333,7 +339,7 @@ Run the part’s checks
 <span style="font-size: 12px; line-height: 16px; color: #6e6e73">14:21</span>
 </div>
 <section style="display: flex; flex-direction: column; gap: 8px">
-<h3 style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; color: #6e6e73">Works now · 3 checks passed</h3>
+<h3 style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; color: #6e6e73">{{worksTitle}}</h3>
 <sc-for list="{{works}}" as="w" hint-placeholder-count="3">
 <div style="display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: #f5f5f7">
 <span aria-hidden="true" style="flex: 0 0 30px; height: 30px; border-radius: 9px; background: rgba(36,138,61,0.12); display: flex; align-items: center; justify-content: center; color: #1e7a35">
@@ -349,6 +355,37 @@ Run the part’s checks
 </div>
 </sc-for>
 </section>
+<sc-if value="{{tests}}" hint-placeholder-val="{{false}}">
+<section aria-label="Your turn" style="display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; color: #6e6e73">Your turn · 1 thing to try</h3>
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; background: #ffffff; box-shadow: inset 0 0 0 1px {{tryRing}}">
+<div style="display: flex; gap: 12px; align-items: flex-start">
+<span aria-hidden="true" style="flex: 0 0 30px; height: 30px; border-radius: 9px; background: {{tryTile}}; display: flex; align-items: center; justify-content: center; color: {{tryTileInk}}">
+<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z"></path><circle cx="8" cy="8" r="2"></circle></svg>
+</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 14px; line-height: 19px; font-weight: 600">The schedule reads at a glance on a small phone</span>
+<span style="font-size: 12px; line-height: 17px; color: #3a3a3c">Open the app on a phone and look at this week’s schedule. A test can’t judge this one; you can.</span>
+<span style="font-size: 11px; line-height: 15px; color: #6e6e73">2d · from EXPERIENCE › Schedule</span>
+</span>
+</div>
+<sc-if value="{{tryOpen}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding-left: 42px">
+<button onClick="{{tryOk}}" style="height: 30px; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; border: 0; border-radius: 15px; background: #007aff; font: inherit; font-size: 12px; line-height: 16px; font-weight: 600; color: #ffffff">Looks right</button>
+<button onClick="{{tryNo}}" style="height: 30px; padding: 0 14px; border: 0; border-radius: 15px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.15); font: inherit; font-size: 12px; line-height: 16px; color: #1d1d1f">Not right…</button>
+<span style="font-size: 11px; line-height: 15px; color: #6e6e73">Not right opens Tell Mel with this item, and Mel fixes this part.</span>
+</div>
+</sc-if>
+<sc-if value="{{tryDone}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; gap: 6px; align-items: center; padding-left: 42px">
+<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#1e7a35" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"></path></svg>
+<span style="flex: 1; font-size: 12px; line-height: 16px; color: #1e7a35">You checked it</span>
+<button onClick="{{tryUndo}}" style="padding: 0; border: 0; background: transparent; font: inherit; font-size: 12px; line-height: 16px; color: #0066d6">Change</button>
+</div>
+</sc-if>
+</div>
+</section>
+</sc-if>
 <section style="display: flex; flex-direction: column; gap: 10px">
 <h3 style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; color: #6e6e73">Chosen for you · 2</h3>
 <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
@@ -655,11 +692,11 @@ Run the part’s checks
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"scene":{"editor":"enum","options":["running","question","allow","failed","stopped","report","dirty","showcase","conflict","pr"],"default":"running"},"pr":{"editor":"enum","options":["checks","ready","failed","merged"],"default":"ready"},"$preview":{"width":1360,"height":880}}'>
+<script type="text/x-dc" data-dc-script data-props='{"tests":{"editor":"boolean","default":false},"scene":{"editor":"enum","options":["running","question","allow","failed","stopped","report","dirty","showcase","conflict","pr"],"default":"running"},"pr":{"editor":"enum","options":["checks","ready","failed","merged"],"default":"ready"},"$preview":{"width":1360,"height":880}}'>
 class Component extends DCLogic {
 constructor(props) {
 super(props);
-this.state = { details: false, info: false, pending: null, scene: null, pr: null };
+this.state = { details: false, info: false, pending: null, scene: null, pr: null, tried: false };
 }
 journey(cur, links) {
 return ['Idea', 'Plan', 'Build'].map((label, i) => {
@@ -731,9 +768,12 @@ const pend = s.pending;
 const chk = (text, st) => ({ text: text, state: { pass: 'Passed', now: 'Checking now', fail: 'Failed', wait: 'Waiting' }[st], glyph: st === 'pass' ? '✓' : (st === 'fail' ? '!' : ''),
 cls: st === 'now' ? 'mel-pulse' : '', color: st === 'wait' ? '#6e6e73' : '#1d1d1f',
 mark: 'flex: 0 0 18px; width: 18px; height: 18px; margin-top: 0; box-sizing: border-box; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; line-height: 12px; font-weight: 700; ' + (st === 'pass' ? 'background: #248a3d; color: #ffffff' : (st === 'fail' ? 'background: #c25e00; color: #ffffff' : (st === 'now' ? 'border: 2px solid #007aff' : 'border: 1.5px solid #c7c7cc'))) });
-const liveChecks = failed
-? [chk('Members see this week’s classes with free spots', 'pass'), chk('They open a class and book it for one credit', 'pass'), chk('Without a connection they see the last schedule', 'fail')]
-: [chk('Members see this week’s classes with free spots', 'pass'), chk('They open a class and book it for one credit', 'now'), chk('Without a connection they see the last schedule', 'wait')];
+const tests = !!this.props.tests;
+const id = (x, t) => tests ? x + ' · ' + t : t;
+const liveChecks = (failed
+? [chk(id('2a', 'Members see this week’s classes with free spots'), 'pass'), chk(id('2b', 'They open a class and book it for one credit'), 'pass'), chk(id('2c', 'Without a connection they see the last schedule'), 'fail')]
+: [chk(id('2a', 'Members see this week’s classes with free spots'), 'pass'), chk(id('2b', 'They open a class and book it for one credit'), 'now'), chk(id('2c', 'Without a connection they see the last schedule'), 'wait')])
+.concat(tests ? [{ text: '2d · The schedule reads at a glance on a small phone', state: 'You try this one when the part is done', glyph: '', cls: '', color: '#3a3a3c', mark: 'flex: 0 0 18px; width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; border: 1.5px dashed #aeaeb2' }] : []);
 const choiceDefs = [
 { q: 'Without a connection', why: 'Your answer while building. Booking still needs a connection.', opts: ['Last schedule', '“You’re offline”'], chosen: 0 },
 { q: 'The week starts on', why: 'The plan didn’t say. Most studios plan their week from Monday.', opts: ['Monday', 'Today', 'Sunday'], chosen: 0 }
@@ -780,13 +820,17 @@ notShowcase: !showcase, isShowcase: showcase, isRunningScene: running || stopped
 heroTitle: working + ' of 9 things work',
 heroSub: inProgress ? 'The schedule adds 2 more when its checks pass.' : 'Next: buying a class pack.',
 caps: caps, stepsList: stepsList,
-phases: [phase('Read the plan', '0:04', 'done'), phase('Write', '1:40', 'done'), phase('Check', '1 of 3', 'now'), phase('Save', '', 'todo')],
+phases: (tests ? [phase('Tests', 'Codex · 0:52', 'done')] : []).concat([phase('Read the plan', '0:04', 'done'), phase('Write', '1:40', 'done'), phase('Check', '1 of 3', 'now'), phase('Save', '', 'todo')]),
+phaseGrid: 'display: grid; grid-template-columns: repeat(' + (tests ? 5 : 4) + ', minmax(0, 1fr)); gap: 6px',
+tests: tests, checksTitle: tests ? 'Done when' : 'Checks for this part', worksTitle: tests ? 'Works now · 3 tests passed, written before the part by Codex' : 'Works now · 3 checks passed',
+tryOpen: !s.tried, tryDone: s.tried, tryOk: () => this.setState({ tried: true }), tryNo: () => {}, tryUndo: () => this.setState({ tried: false }),
+tryRing: s.tried ? 'rgba(36,138,61,0.3)' : 'rgba(0,122,255,0.35)', tryTile: s.tried ? 'rgba(36,138,61,0.12)' : 'rgba(0,122,255,0.1)', tryTileInk: s.tried ? '#1e7a35' : '#0058b9',
 detailsOpen: s.details, toggleDetails: () => this.setState({ details: !s.details }), detailsLabel: s.details ? 'Hide details' : 'Details',
 liveChecks: liveChecks,
 works: [
-{ text: 'Members see this week’s classes with free spots', rule: 'WHEN a member opens the schedule THEN this week’s classes show with free spots · R-1.1', isCal: true, isOff: false, isTap: false },
-{ text: 'They open a class and book it for one credit', rule: 'WHEN a member books a class with free spots THEN one credit is used · R-1.2', isCal: false, isOff: false, isTap: true },
-{ text: 'Without a connection they see the last schedule', rule: 'WHEN there is no connection THEN the last schedule shows with when it was updated · R-1.4', isCal: false, isOff: true, isTap: false }
+{ text: 'Members see this week’s classes with free spots', rule: (tests ? '2a · ' : '') + 'WHEN a member opens the schedule THEN this week’s classes show with free spots · R-1.1', isCal: true, isOff: false, isTap: false },
+{ text: 'They open a class and book it for one credit', rule: (tests ? '2b · ' : '') + 'WHEN a member books a class with free spots THEN one credit is used · R-1.2', isCal: false, isOff: false, isTap: true },
+{ text: 'Without a connection they see the last schedule', rule: (tests ? '2c · ' : '') + 'WHEN there is no connection THEN the last schedule shows with when it was updated · R-1.4', isCal: false, isOff: true, isTap: false }
 ],
 choices: choices,
 areas: [

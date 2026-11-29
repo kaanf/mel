@@ -824,6 +824,10 @@ extension Theme.Colors {
     static let passedFill = Color(hex: 0x248A3D, opacity: 0.12, dark: 0x30D158, darkOpacity: 0.2)
     /// rgba(36,138,61,0.35) · the rail under a done step.
     static let railDone = Color(hex: 0x248A3D, opacity: 0.35, dark: 0x30D158, darkOpacity: 0.5)
+    /// rgba(0,122,255,0.35) · V2-44 a try item's card before the user checks it.
+    static let tryRing = Color(hex: 0x007AFF, opacity: 0.35, dark: 0x0A84FF, darkOpacity: 0.5)
+    /// rgba(36,138,61,0.3) · the same card once checked.
+    static let triedRing = Color(hex: 0x248A3D, opacity: 0.3, dark: 0x30D158, darkOpacity: 0.45)
 }
 
 extension Theme.Text {
@@ -845,6 +849,8 @@ extension Theme.Size {
     static let rail: CGFloat = 2
     /// A part row's state circle and a check's mark.
     static let partIcon: CGFloat = 18
+    /// V2-43 the locked tests line's lock.
+    static let lockIcon: CGFloat = 13
     /// The 4 steps' bars.
     static let phaseBar: CGFloat = 4
     /// The info popover.

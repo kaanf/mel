@@ -27,10 +27,17 @@ extension BuildView {
             }
             if !report.works.isEmpty {
                 VStack(alignment: .leading, spacing: Theme.Space.x8) {
-                    reportHeading("Works now · " + (run.byHand ? "no check in the plan" : "its check passed"))
+                    reportHeading("Works now · " + worksLine(task, run: run))
                     ForEach(Array(report.works.enumerated()), id: \.offset) { index, work in
                         workCard(work, id: report.id(of: index), checked: !run.byHand)
                     }
+                }
+            }
+            if !task.tryItems.isEmpty {
+                VStack(alignment: .leading, spacing: Theme.Space.x8) {
+                    let count = task.tryItems.count
+                    reportHeading("Your turn · \(count) \(count == 1 ? "thing" : "things") to try")
+                    ForEach(task.tryItems, id: \.id) { tryCard($0, task: task) }
                 }
             }
             if !report.decisions.isEmpty {
@@ -72,6 +79,66 @@ extension BuildView {
         .surface(Theme.Colors.background, .partCard, in: RoundedRectangle(cornerRadius: Theme.Radius.large))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Report: \(task.title)")
+    }
+
+    /// V2-44: how many tests passed and who wrote them, when the part had its tests first.
+    private func worksLine(_ task: SpecTask, run: TaskRun) -> String {
+        if run.byHand { return "no check in the plan" }
+        guard spec.tests?[task.number] != nil, !task.testItems.isEmpty else { return "its check passed" }
+        let count = task.testItems.count
+        return "\(count) \(count == 1 ? "test" : "tests") passed, written before the part by \(session.testWriter)"
+    }
+
+    /// V2-44: a try item, which no test can judge. Looks right checks it (Change undoes); Not right…
+    /// opens Tell Mel with the item, for this part.
+    private func tryCard(_ item: DoneItem, task: SpecTask) -> some View {
+        let tried = spec.tried?.contains(item.id) == true
+        return VStack(alignment: .leading, spacing: Theme.Space.x10) {
+            HStack(alignment: .top, spacing: Theme.Space.x12) {
+                DesignIcon(glyph: .eye, size: Theme.Size.workIcon / 2)
+                    .foregroundStyle(tried ? Theme.Colors.successLabel : Theme.Colors.likely)
+                    .frame(width: Theme.Size.workIcon, height: Theme.Size.workIcon)
+                    .background(tried ? Theme.Colors.passedFill : Theme.Colors.likelyPill, in: RoundedRectangle(cornerRadius: Theme.Radius.workIcon))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Theme.Space.x3) {
+                    Text(item.text).textStyle(Theme.Text.storyTitle).fixedSize(horizontal: false, vertical: true)
+                    Text("Try it yourself. A test can’t judge this one; you can.").textStyle(Theme.Text.calloutLoose).foregroundStyle(Theme.Colors.bodyLabel).fixedSize(horizontal: false, vertical: true)
+                    Text("\(item.id) · from TASKS › task \(task.number)").textStyle(Theme.Text.captionLoose).foregroundStyle(Theme.Colors.secondaryLabel)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Group {
+                if tried {
+                    HStack(spacing: Theme.Space.x6) {
+                        DesignIcon(glyph: .check, size: Theme.Size.smallCheck, weight: 2.2).foregroundStyle(Theme.Colors.successLabel)
+                        Text("You checked it").textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.successLabel).frame(maxWidth: .infinity, alignment: .leading)
+                        Button("Change") { session.tried(item, false) }.buttonStyle(DesignLinkStyle())
+                    }
+                } else {
+                    FlowLayout(spacing: Theme.Space.x8) {
+                        Button("Looks right") { session.tried(item, true) }
+                            .buttonStyle(BoardPillStyle(kind: .accent, height: Theme.Size.buildPill, padding: Theme.Space.x14))
+                        Button("Not right…") {
+                            session.tellDraft = "\(item.id) · \(item.text): not right yet. "
+                            telling = task
+                            isTelling = true
+                        }
+                        .buttonStyle(BoardPillStyle(height: Theme.Size.buildPill, padding: Theme.Space.x14))
+                        Text("Not right opens Tell Mel with this item, and Mel fixes this part.")
+                            .textStyle(Theme.Text.captionLoose)
+                            .foregroundStyle(Theme.Colors.secondaryLabel)
+                            .frame(height: Theme.Size.buildPill)
+                    }
+                }
+            }
+            .padding(.leading, Theme.Size.workIcon + Theme.Space.x12)
+        }
+        .padding(Theme.Space.x14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.Colors.background, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
+        .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(tried ? Theme.Colors.triedRing : Theme.Colors.tryRing, lineWidth: 1) }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Try: \(item.text)")
     }
 
     private func reportHeading(_ text: String) -> some View {

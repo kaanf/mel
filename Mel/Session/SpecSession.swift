@@ -136,6 +136,8 @@ import MelSystem
     @ObservationIgnored var reply = ""
     /// Tell Mel (V2-24 to V2-27): the words in the box and its attachments, kept while the panel is closed.
     var tellDraft = ""
+    /// When each task's tests were written this session, for the Build card's Tests step (V2-43).
+    var testSpans: [Int: ClosedRange<Date>] = [:]
     var tellFiles: [URL] = []
     /// V2-42 Ask Mel: the intake question it is open for, each question's talk, and the reply so far.
     var askQuestion: String?

@@ -525,6 +525,51 @@ enum PreviewData {
         spec.runs?[2] = nil
         return SpecSession.preview(spec, documents: boardDocuments)
     }()
+    /// OQ #55: tasks 1 and 2 with Done when items, each checked by a test or by the user.
+    private static let testedDocuments = boardDocuments.merging([.tasks: tasksMarkdown
+        .replacingOccurrences(of: "  - Verify: `./gradlew :shared:allTests", with: """
+              - Done when:
+                - 1a. WHEN a member books a class, THEN one credit is used. (test)
+                - 1b. WHEN the app restarts, THEN the booking is still there. (test)
+                - 1c. The booking screen feels calm and quick to read. (try)
+              - Verify: `./gradlew :shared:allTests
+            """)
+        .replacingOccurrences(of: "  - Verify: `./gradlew :androidApp:connectedCheck`", with: """
+              - Done when:
+                - 2a. WHEN a member opens the schedule, THEN this week’s classes show with free spots. (test)
+                - 2b. WHEN a member books a class with free spots, THEN one credit is used. (test)
+                - 2c. WHEN there is no connection, THEN the last schedule shows with when it was updated. (test)
+                - 2d. The schedule reads at a glance on a small phone. (try)
+              - Verify: `./gradlew :androidApp:connectedCheck`
+            """)]) { $1 }
+    /// V2-43: the tests for task 2 being written, before it is built.
+    static let buildTestingSession: SpecSession = {
+        let start = Date.now.addingTimeInterval(-40)
+        let steps = ["read AGENTS.md", "read specs/yoga-studio-booking/EXPERIENCE.md", "write androidApp/src/androidTest/ScheduleTest.kt"]
+        return SpecSession.preview(buildRunSession.spec, documents: testedDocuments, activity: steps.enumerated().map { ActivityLine(at: start.addingTimeInterval(Double($0.offset * 12)), text: $0.element) },
+                                   work: .writingTests(task: 2))
+    }()
+    /// V2-43: task 2 building against its locked tests.
+    static let buildTestedRunSession: SpecSession = {
+        var spec = buildRunSession.spec
+        spec.tests = [1: ["shared/booking/BookingTest.kt"], 2: ["androidApp/src/androidTest/ScheduleTest.kt"]]
+        let session = SpecSession.preview(spec, documents: testedDocuments, activity: buildRunSession.activity, work: .building(task: 2),
+                                          buildStatus: BuildStatus(title: "Checking the booking", line: "The test opens the schedule, picks a class and books it. One check is left after this."))
+        session.testSpans[2] = Date.now.addingTimeInterval(-186)...Date.now.addingTimeInterval(-134)
+        return session
+    }()
+    /// V2-44: task 1 done against its tests; one try item waits for the user.
+    static let buildTestedReportSession: SpecSession = {
+        var spec = buildTestedRunSession.spec
+        spec.runs?[2] = nil
+        return SpecSession.preview(spec, documents: testedDocuments)
+    }()
+    /// V2-44: the same, once the user checked it.
+    static let buildTriedReportSession: SpecSession = {
+        var spec = buildTestedReportSession.spec
+        spec.tried = ["1c"]
+        return SpecSession.preview(spec, documents: testedDocuments)
+    }()
     /// A task run in Mel whose check failed: Let Claude Code fix it goes on in its session (OQ #42).
     static let buildFailedInMelSession: SpecSession = {
         var spec = buildReportSession.spec

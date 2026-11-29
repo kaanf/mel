@@ -5,7 +5,7 @@ import MelSpec
 /// Debug builds only: `-screen <name>` opens one fixture state in the main window (design size
 /// 1280 × 800), so it can be captured and compared with its `.dc.html`.
 enum DebugScreen: String, CaseIterable {
-    case start, noAgent, new, newEmpty, ready, building, buildWorking, buildChanged, buildUnplaced, buildRun, buildQuestion, buildAsk, buildReport, buildStopped, buildTaskError, buildNoCommit, buildBlocked, built, settings, specsSettings, board, boardAsking, boardWaiting, boardWriting, boardStopped, boardUnplaced, boardChanged, boardEdited, startGitHub, startSignIn, startNoGitHub, buildPR, buildPRReady, buildPRFailed, buildMerged, builtInMel, mergeConflict, conflictResolved, mergedLocally, tellCompose, tellWorking, tellReview, tellUnplaced, projectSpec, newSplit, diagram, sendTasks
+    case start, noAgent, new, newEmpty, ready, building, buildWorking, buildChanged, buildUnplaced, buildRun, buildQuestion, buildAsk, buildReport, buildStopped, buildTaskError, buildNoCommit, buildBlocked, built, settings, specsSettings, board, boardAsking, boardWaiting, boardWriting, boardStopped, boardUnplaced, boardChanged, boardEdited, startGitHub, startSignIn, startNoGitHub, buildPR, buildPRReady, buildPRFailed, buildMerged, builtInMel, mergeConflict, conflictResolved, mergedLocally, tellCompose, tellWorking, tellReview, tellUnplaced, projectSpec, newSplit, diagram, sendTasks, buildTesting, buildTested, buildTry, settingsTests
 
     /// The Tell Mel panel opens by itself on these (V2-24 to V2-27); `review` shows the last change.
     var opensTell: (open: Bool, review: Bool) {
@@ -22,6 +22,14 @@ enum DebugScreen: String, CaseIterable {
 
     private static func pullRequest(_ session: SpecSession) -> AppState {
         PreviewData.appState([session.spec] + PreviewData.others, sessions: [session], github: .signedIn("kaanf"), remotes: PreviewData.remotes)
+    }
+
+    /// V2-45: Codex writes the tests.
+    private static var codexTests: AppState {
+        let state = PreviewData.appState([])
+        state.testAgent = .codex
+        state.codex = .ready(executable: URL(filePath: "/opt/homebrew/bin/codex"), version: "0.172.0")
+        return state
     }
 
     var state: AppState {
@@ -44,6 +52,10 @@ enum DebugScreen: String, CaseIterable {
         case .buildBlocked: PreviewData.appState([PreviewData.buildBlockedSession.spec], sessions: [PreviewData.buildBlockedSession])
         case .built: PreviewData.appState([PreviewData.builtSession.spec] + PreviewData.others, sessions: [PreviewData.builtSession])
         case .settings: PreviewData.appState([])
+        case .settingsTests: Self.codexTests
+        case .buildTesting: PreviewData.appState([PreviewData.buildTestingSession.spec], sessions: [PreviewData.buildTestingSession])
+        case .buildTested: PreviewData.appState([PreviewData.buildTestedRunSession.spec], sessions: [PreviewData.buildTestedRunSession])
+        case .buildTry: PreviewData.appState([PreviewData.buildTestedReportSession.spec], sessions: [PreviewData.buildTestedReportSession])
         case .specsSettings: PreviewData.appState([], contexts: [PreviewData.project.id: PreviewData.context])
         case .board: PreviewData.appState([PreviewData.board] + PreviewData.others, sessions: [PreviewData.boardSession])
         case .boardAsking: PreviewData.appState([PreviewData.boardAsking], sessions: [PreviewData.boardAskingSession])

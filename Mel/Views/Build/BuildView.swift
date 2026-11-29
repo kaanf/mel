@@ -620,6 +620,26 @@ struct BuildView: View {
         .frame(width: 1036, height: 800)
 }
 
+#Preview("V2-43 Writing the tests") {
+    NavigationStack { BuildView(session: PreviewData.buildTestingSession) }
+        .frame(width: 1036, height: 800)
+}
+
+#Preview("V2-43 Building against locked tests") {
+    NavigationStack { BuildView(session: PreviewData.buildTestedRunSession) }
+        .frame(width: 1036, height: 800)
+}
+
+#Preview("V2-44 Your turn to try") {
+    NavigationStack { BuildView(session: PreviewData.buildTestedReportSession, report: 1) }
+        .frame(width: 1036, height: 800)
+}
+
+#Preview("V2-44 You checked it") {
+    NavigationStack { BuildView(session: PreviewData.buildTriedReportSession, report: 1) }
+        .frame(width: 1036, height: 800)
+}
+
 #Preview("Task report") {
     NavigationStack { BuildView(session: PreviewData.buildReportSession, report: 1) }
         .frame(width: 1036, height: 800)

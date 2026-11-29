@@ -34,6 +34,8 @@ public struct Spec: Codable, Identifiable, Hashable, Sendable {
     public var runs: [Int: TaskRun]?
     /// Each task's test files, written and committed before it was built (OQ #55); no later run may change them.
     public var tests: [Int: [String]]?
+    /// The try items the user checked on a part's report (V2-44), by id ("2d"). Reopen clears its part's.
+    public var tried: [String]?
     /// How many tasks TASKS.md had at Start Building, for the sidebar's "Task 3 of 7".
     public var taskCount: Int?
     /// GH-4: the pull request Mel opened when the last task was done. Nil without GitHub or before that.
