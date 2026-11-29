@@ -176,7 +176,7 @@ Drawn 2026-11-28 (FLOW.md › "V2 · Build, calmer and visual"). One Build compo
 | **11.2 Layout and running** ✓ | Sidebar 244 pt, toolbar (one primary button: Building… / Build the rest; info popover: branch, tokens, what Claude Code may do). "N of M things work" from the plan's criteria (Swift, by id). Steps as a timeline: the open step a tray of part rows (done, next, waiting), others one line. The running card: 4 steps from tool events, the part's criteria (ticked together when Verify passes), elapsed time, Details, Stop. Mel's column: Up next, How Mel builds, Tell Mel. Scenes question, allow, failed, stopped and dirty in the new layout (V2-18, V2-39, V2-40, V2-21, V2-20). |
 | **11.3 Status line and report** ✓ | Build prompt: one plain status line at the start of each step, parsed from the stream; the report's decisions carry up to 3 options. The report card (V2-37): Works now as criteria cards (sentence, WHEN/THEN, id, Passed), Chosen for you chips (another chip fills Tell Mel; Send builds only that part again, a new commit), Not yet, the saved line with Reopen and Details. Fixtures re-recorded. |
 | **11.4 Showcase and merge** ✓ | V2-38: criteria grouped by `specs/current/` area, the choices, Before you merge → V2-34, Later → V2-10, Merge into main / Open a pull request, conflict (V2-23). With a GitHub repo the merge card is the pull request: checks running, ready, failed with Let Claude Code fix it, merged (GH-4, GH-5). |
-| **11.5 Ship** | New color tokens with Dark values, previews for every scene, tests, a real run, release. |
+| **11.5 Ship** ✓ | New color tokens with Dark values, previews for every scene, tests, a real run, release. |
 
 Gate G11: building costs no more than 3% over Wave 9's measured runs; nothing reaches main without Merge.
 
@@ -188,11 +188,7 @@ Later (OQ #52): a macOS notification when a part is ready or Mel needs you.
 
 **On `main`, not released:**
 
-- Errors show on the card or panel they belong to (R7).
-- Build: Copy prompt and its buttons removed; Mel always runs the tasks (11.1).
-- Build redrawn as V2-36: things that work, steps as a timeline, one large card, Mel's column (11.2).
-- Build: Claude Code's status line as the live sentence; the report as V2-37 with criteria cards and choice chips that rebuild one part (11.3).
-- Build: the built showcase (V2-38) grouped by the project spec's areas, one card to merge, the pull request in its place with GitHub (11.4).
+- Nothing yet.
 
 **Open follow-ups:**
 

@@ -6,11 +6,13 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+## [0.15] · 2026-11-29
+
 ### Changed
-- **Errors show where they happened.** A task's error appears on that task's card, a Tell Mel error in the Tell Mel panel, a merge error on the merge card and a project spec error on its card, instead of at the bottom of Build. One error no longer replaces another.
 - **A calmer Build.** Progress counts what your app can do, not tasks. The steps are a timeline; only the part being built, paused, stopped or failed is large, with its four steps (read the plan, write, check, save) and its checks. Mel's column says what's next and asks only when it needs you. Branch and tokens moved under the info button.
 - **See what each part made work.** While a part builds, Mel shows what it is doing in one plain sentence. When it's done, its report lists what works now with the plan's rule for each, and the choices Mel made as chips: pick another and Mel changes the spec and builds only that part again.
 - **Your first version, shown.** When every part is done, Build shows what the app can now do, grouped by area, the choices Mel made, and one card to merge it (or the pull request, with GitHub). Before you merge, Mel offers to write down how the app works now.
+- **Errors show where they happened.** A task's error appears on that task's card, a Tell Mel error in the Tell Mel panel, a merge error on the merge card and a project spec error on its card, instead of at the bottom of Build. One error no longer replaces another.
 
 ### Removed
 - **Copy prompt on Build.** Mel always builds each task itself with your Claude Code. Copy prompt, Check it, Mark done without the check, Copy fix prompt, Show prompt and Open Terminal here are gone; a failed check offers Let Claude Code fix it.
@@ -255,7 +257,8 @@ The first build: turn an idea into a four-file Markdown spec (PRODUCT, REQUIREME
 - Library of specs in the sidebar; missing folders can be located again.
 - Signed with Developer ID and notarized by Apple.
 
-[Unreleased]: https://github.com/kaanf/mel/compare/v0.14...HEAD
+[Unreleased]: https://github.com/kaanf/mel/compare/v0.15...HEAD
+[0.15]: https://github.com/kaanf/mel/compare/v0.14...v0.15
 [0.14]: https://github.com/kaanf/mel/compare/v0.13.1...v0.14
 [0.13.1]: https://github.com/kaanf/mel/compare/v0.13...v0.13.1
 [0.13]: https://github.com/kaanf/mel/compare/v0.12.2...v0.13
