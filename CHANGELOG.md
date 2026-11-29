@@ -6,9 +6,11 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+## [0.17] · 2026-11-29
+
 ### Added
 - **Ask Mel about a question.** Not sure how to answer? Press **Ask Mel about this** on the question card and talk it through, for example "How would Kotlin and Spring Boot be?". Mel answers from your idea and your answers so far, and offers the options that fit as buttons. The talk never goes into your spec; only the answer you pick does.
-- **Tests before each part.** Each task in the plan says what must hold for it to be done. Before Mel builds a part, another agent writes a test for each of those items, and the part can't change them to pass. Choose who writes them, Claude Code or Codex, and the model, in **Settings › Agents › Tests**. The build card shows the tests step and which tests are locked. When a part is done, anything a test can't judge waits for you under **Your turn**: press **Looks right**, or **Not right…** to tell Mel what to fix.
+- **Tests before each part.** Each task in the plan says what must hold for it to be done. Before Mel builds a part, another agent writes a test for each of those items, and the part can't change them to pass. Choose who writes them, Claude Code or Codex, and the model, in **Settings › Building**. The build card shows the tests step and which tests are locked. When a part is done, anything a test can't judge waits for you under **Your turn**: press **Looks right**, or **Not right…** to tell Mel what to fix.
 
 ### Changed
 - **Full screen works.** The title bar that slides down in full screen no longer covers the buttons at the top of the window, so you can reach the window buttons and leave full screen (or press ⌃⌘F).
@@ -272,7 +274,8 @@ The first build: turn an idea into a four-file Markdown spec (PRODUCT, REQUIREME
 - Library of specs in the sidebar; missing folders can be located again.
 - Signed with Developer ID and notarized by Apple.
 
-[Unreleased]: https://github.com/kaanf/mel/compare/v0.16...HEAD
+[Unreleased]: https://github.com/kaanf/mel/compare/v0.17...HEAD
+[0.17]: https://github.com/kaanf/mel/compare/v0.16...v0.17
 [0.16]: https://github.com/kaanf/mel/compare/v0.15...v0.16
 [0.15]: https://github.com/kaanf/mel/compare/v0.14...v0.15
 [0.14]: https://github.com/kaanf/mel/compare/v0.13.1...v0.14
