@@ -10,10 +10,17 @@ struct MelApp: App {
     @State private var isShowingNew = Self.startsOnNew
     /// Settings › General › Appearance, applied to every window (Settings too).
     @AppStorage("appearance") private var appearance = Appearance.system
+    /// In full screen the title bar slides down over the window's top edge on hover; the columns'
+    /// header rows start below it then, so it never covers their buttons.
+    @State private var isFullScreen = false
 
     var body: some Scene {
         WindowGroup {
             MainView(isShowingNew: $isShowingNew)
+                .padding(.top, isFullScreen ? Theme.Size.fullScreenTitleBar : 0)
+                .animation(.board, value: isFullScreen)
+                .task { for await _ in NotificationCenter.default.notifications(named: NSWindow.willEnterFullScreenNotification) { isFullScreen = true } }
+                .task { for await _ in NotificationCenter.default.notifications(named: NSWindow.willExitFullScreenNotification) { isFullScreen = false } }
                 .environment(state)
                 .task {
                     #if DEBUG

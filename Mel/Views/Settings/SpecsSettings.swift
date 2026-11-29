@@ -2,7 +2,7 @@ import SwiftUI
 import MelSpec
 
 /// V2-6 Settings › Specs (design/v2 V2-6-Settings-Specs): the defaults V2 stopped asking about.
-/// The current project's part moved to Project Settings… (user, 2026-11-28). Hidden (OQ #28): Default agent and "Ask me before
+/// The current project's part moved to Project Settings… (user, 2026-11-28); "When you start building" to Building. Hidden (OQ #28): Default agent and "Ask me before
 /// an agent changes the plan"; "Save specs to" is always `specs/`. Spec language isn't drawn (added in 0.4).
 struct SpecsSettings: View {
     @Environment(AppState.self) private var state
@@ -11,8 +11,6 @@ struct SpecsSettings: View {
     @AppStorage("whenThen") private var writesWhenThen = true
     @AppStorage("suggestSplit") private var suggestsSplit = true
     @AppStorage("showTokens") private var showsTokens = true
-    @AppStorage("writeAgentsFile") private var writesAgentsFile = true
-    @AppStorage("commitSpec") private var commitsSpec = true
     @State private var editors: [URL] = []
 
     var body: some View {
@@ -46,11 +44,6 @@ struct SpecsSettings: View {
                         }
                     }
                 }
-            }
-            settingsGroup("When you start building") {
-                settingsToggle("Write AGENTS.md", "Points every agent at the project, this spec and the task prompts.", $writesAgentsFile)
-                settingsSeparator
-                settingsToggle("Commit the spec to Git", "One commit with all spec files before the first task.", $commitsSpec)
             }
         }
         .foregroundStyle(Theme.Colors.label)

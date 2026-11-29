@@ -26,16 +26,26 @@ struct MainView: View {
     private var content: some View {
         #if DEBUG
         // `-screen settings` / `specsSettings`: a pane in the window, for comparison with the drawn dialog.
-        if DebugScreen.current == .settings || DebugScreen.current == .settingsTests {
+        if DebugScreen.current == .settings {
             AgentSettings().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        } else if DebugScreen.current == .settingsTests {
+            BuildingSettings().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).background(Theme.Colors.settingsBackground)
         } else if DebugScreen.current == .specsSettings {
             SpecsSettings().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).background(Theme.Colors.settingsBackground)
         } else {
-            flow
+            flowFading
         }
         #else
-        flow
+        flowFading
         #endif
+    }
+
+    /// Start → New → the library: a cross-fade instead of a cut.
+    private var flowFading: some View {
+        flow
+            .animation(.board, value: state.projects.isEmpty)
+            .animation(.board, value: hasStarted)
+            .animation(.board, value: startsFromIdea)
     }
 
     @ViewBuilder

@@ -288,6 +288,8 @@ enum Theme {
         /// 1280 × 800 · window size every screen is drawn at (default size of the main window).
         static let windowWidth: CGFloat = 1280
         static let windowHeight: CGFloat = 800
+        /// Full screen: the title bar that slides down on hover, kept clear above the header rows.
+        static let fullScreenTitleBar: CGFloat = 28
         /// 232 · sidebar width (B2–C2).
         static let sidebarWidth: CGFloat = 232
         /// 28 · sidebar row and segmented button height.

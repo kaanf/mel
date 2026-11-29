@@ -11,6 +11,8 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 - **Tests before each part.** Each task in the plan says what must hold for it to be done. Before Mel builds a part, another agent writes a test for each of those items, and the part can't change them to pass. Choose who writes them, Claude Code or Codex, and the model, in **Settings › Agents › Tests**. The build card shows the tests step and which tests are locked. When a part is done, anything a test can't judge waits for you under **Your turn**: press **Looks right**, or **Not right…** to tell Mel what to fix.
 
 ### Changed
+- **Full screen works.** The title bar that slides down in full screen no longer covers the buttons at the top of the window, so you can reach the window buttons and leave full screen (or press ⌃⌘F).
+- **Shorter Settings.** Settings has five tabs now: General, Agents, Models, Specs and Building. Building holds what happens when you start building and who writes the tests, so no tab runs off the screen.
 - **Fewer tokens after your own edits.** Moving a story to Later, Remove and Undo no longer send the whole file to Claude Code again on the next run; Mel tells it just what changed.
 - **Clearer token rows.** The tokens Claude Code spends reading a file back after writing it now show on that file's row, not under Changes.
 

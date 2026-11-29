@@ -38,6 +38,18 @@ func settingsValue(_ text: String, @ViewBuilder items: () -> some View) -> some 
     .fixedSize()
 }
 
+/// Agents and Models: a titled grey box of rows (C4).
+func settingsBox(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+    VStack(alignment: .leading, spacing: Theme.Space.x6) {
+        Text(title).textStyle(Theme.Text.bodyBold).padding(.horizontal, Theme.Space.x12).accessibilityAddTraits(.isHeader)
+        content().background(Theme.Colors.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.box))
+    }
+}
+
+var settingsBoxSeparator: some View {
+    Rectangle().fill(Theme.Colors.separator).frame(height: Theme.Size.hairline)
+}
+
 /// A titled box of rows (V2-6).
 func settingsGroup(_ title: String, @ViewBuilder content: () -> some View) -> some View {
     VStack(alignment: .leading, spacing: Theme.Space.x6) {
