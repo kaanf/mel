@@ -54,4 +54,17 @@ public enum Check {
         let lines = text.split(whereSeparator: \.isNewline).filter { !$0.allSatisfy(\.isWhitespace) }.suffix(tailLines)
         return Result(passed: process.terminationReason == .exit && process.terminationStatus == 0, output: lines.joined(separator: "\n"))
     }
+
+    /// The command's first word when it names a tool on the PATH (`godot`, `npm`). Nil for a path a
+    /// task may make (`./gradlew`) or a variable (`CI=1`).
+    public static func tool(of command: String) -> String? {
+        guard let word = command.split(whereSeparator: \.isWhitespace).first,
+              word.allSatisfy({ $0.isLetter || $0.isNumber || "._+-".contains($0) }) else { return nil }
+        return String(word)
+    }
+
+    /// The tool is on the PATH of the shell `run` uses.
+    public static func has(_ tool: String, in folder: URL) async -> Bool {
+        await run("command -v \(tool)", in: folder).passed
+    }
 }

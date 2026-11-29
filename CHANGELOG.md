@@ -6,6 +6,9 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+### Fixed
+- **A missing tool stops Run before it starts.** If a task's check needs a program that isn't installed on your Mac (for example Godot), Mel says so on the task's card instead of running Claude Code for nothing. Install it and press Run again.
+
 ## [0.17] · 2026-11-29
 
 ### Added

@@ -73,6 +73,7 @@ final class BoardSessionTests {
         app.authorizeNotifications = {}
         app.notifyAsk = { [unowned self] title, _, _, _ in notifications.append(title) }
         app.withdrawAsk = { _ in }
+        app.hasTool = { _, _ in true }
         let session = try app.createSpec(name: "Yoga Studio", idea: "Members book yoga classes.", size: size, project: nil, parent: parent)
         self.app = app
         return (session, runner)
@@ -441,6 +442,24 @@ final class BoardSessionTests {
         #expect(session.problems[.task(1)]?.contains("git repository") == true)
         #expect(session.problems[.tell] == tellError)
         #expect(session.problems[.plan] == nil)
+    }
+
+    /// A check whose tool isn't installed stops Run before the agent starts: no tokens, the task stays ready.
+    @Test func aMissingCheckToolStopsRunBeforeTheAgent() async throws {
+        let (session, runner) = try await readyFeature()
+        let repo = session.spec.project
+        try git(repo, "init", "--quiet")
+        try git(repo, "commit", "--quiet", "--allow-empty", "-m", "Start")
+        try await session.startBuilding(commitToGit: false, writeAgentsFile: false)
+        let store = session.tasks[0]
+        let requests = runner.requests.count
+        var asked: [String] = []
+        app?.hasTool = { tool, _ in await MainActor.run { asked.append(tool) }; return false }
+        await session.run(store)
+        #expect(asked == ["swift"])
+        #expect(session.problems[.task(1)]?.contains("needs swift") == true)
+        #expect(runner.requests.count == requests)
+        #expect(session.status(of: store) == .ready)
     }
 
     @Test func failedRemovalPutsTheStoryBack() async throws {

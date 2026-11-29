@@ -76,6 +76,8 @@ import MelSystem
     @ObservationIgnored var withdrawAsk: (_ ask: String) -> Void = { Notifier.withdraw(ask: $0) }
     /// A task's verify command in the project folder, after its run. Tests replace it.
     @ObservationIgnored var runCheck: @Sendable (_ command: String, _ folder: URL) async -> Check.Result = { await Check.run($0, in: $1) }
+    /// The check's tool is installed, asked before a run. Tests replace it.
+    @ObservationIgnored var hasTool: @Sendable (_ tool: String, _ folder: URL) async -> Bool = { await Check.has($0, in: $1) }
     @ObservationIgnored private var askedForNotifications = false
     /// Found by `scanGitHub`; tests set a fake script.
     @ObservationIgnored var gitHubCLI: GitHubCLI?

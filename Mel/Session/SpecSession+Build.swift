@@ -169,6 +169,11 @@ extension SpecSession {
             problems[.task(task.number)] = "Run needs a git repository in \(projectFolder.lastPathComponent)."
             return
         }
+        // A check that can't run here would cost a whole run that proves nothing.
+        if let tool = Check.tool(of: task.verify), await !app.hasTool(tool, projectFolder) {
+            problems[.task(task.number)] = "The check needs \(tool), which isn’t installed or isn’t on your shell’s PATH. Install it, then Run again."
+            return
+        }
         let status = status(of: task)
         let goesOn: Bool = switch status { case .stopped, .asking, .failed: true; default: false }
         let resume = goesOn ? spec.runs?[task.number]?.session : nil

@@ -66,6 +66,7 @@ final class EndToEndTests {
         app.developerFolder = parent.appending(path: "Developer", directoryHint: .isDirectory)
         app.notify = { [unowned self] title, _, _ in notifications.append(title) }
         app.authorizeNotifications = {}
+        app.hasTool = { _, _ in true }
         return (app, script)
     }
 

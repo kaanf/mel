@@ -22,4 +22,16 @@ struct CheckTests {
         let result = await Check.run("pwd", in: folder)
         #expect(result.output.contains(folder.resolvingSymlinksInPath().path.split(separator: "/").last ?? ""))
     }
+
+    @Test func toolIsTheCommandsFirstWordOnThePath() {
+        #expect(Check.tool(of: "godot --headless --path client") == "godot")
+        #expect(Check.tool(of: "swift test") == "swift")
+        #expect(Check.tool(of: "./gradlew -p server test") == nil)
+        #expect(Check.tool(of: "CI=1 npm test") == nil)
+    }
+
+    @Test func findsAToolOnTheShellsPath() async {
+        #expect(await Check.has("sh", in: folder))
+        #expect(!(await Check.has("no-such-tool-mel", in: folder)))
+    }
 }
