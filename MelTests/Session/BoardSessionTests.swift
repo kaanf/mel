@@ -576,7 +576,7 @@ final class BoardSessionTests {
         await session.clearBlockedRun(commit: false)
         #expect(Git.branch(at: repo) == "mel/" + session.spec.folder.lastPathComponent)
         let request = try #require(runner.requests.last)
-        #expect(request.build == BuildAccess(folders: [], commands: ["sh " + store.checkScript(slug: session.spec.folder.lastPathComponent)]))
+        #expect(request.build == BuildAccess(folders: [], commands: ["sh " + session.tasks[0].checkScript(slug: session.slug)]))
         #expect(request.model == .sonnet)
         #expect(request.effort == .medium)
         #expect(request.prompt.contains(#"{"works""#))
@@ -752,7 +752,9 @@ final class BoardSessionTests {
         let tests = runner.requests[5]
         #expect(tests.prompt.contains("- 1a. WHEN a member books, THEN a spot is held."))
         #expect(!tests.prompt.contains("1b."))
-        #expect(tests.model == .sonnet && tests.build != nil && tests.resumeSessionID == nil)
+        #expect(tests.model == .sonnet && tests.resumeSessionID == nil)
+        // The tests run may call the check, to see its tests load, and no earlier task's tests (none here).
+        #expect(tests.build == BuildAccess(folders: [], commands: ["sh " + session.tasks[0].checkScript(slug: session.slug)]))
         #expect(session.spec.tests?[1] == ["Tests/BookingTests/BookingTests.swift"])
         #expect(!FileManager.default.fileExists(atPath: repo.appending(path: "Package.swift").path(percentEncoded: false)))
         let build = runner.requests[6]

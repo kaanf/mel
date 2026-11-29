@@ -6,6 +6,9 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+### Fixed
+- **Tests that work from the start.** The agent that writes a part's tests now runs them once before Mel locks them, so a test that can't even load or compile is fixed right away instead of stopping the build later.
+
 ## [0.18] · 2026-11-29
 
 ### Fixed

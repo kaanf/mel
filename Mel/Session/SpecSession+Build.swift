@@ -51,11 +51,11 @@ extension SpecSession {
     /// The agent Settings names writes the task's tests from its test items. Mel keeps only test files
     /// (anything else goes into a stash the user can get back), checks that a test names every item and
     /// commits them. A run that fails or stops leaves nothing behind and the task ready again.
-    private func writeTests(_ task: SpecTask) async -> Bool {
+    private func writeTests(_ task: SpecTask, commands: [String]) async -> Bool {
         work = .writingTests(task: task.number)
         activity = []
         let start = Date.now
-        let end = await testRun(task.testPrompt(slug: slug, of: tasks.count), task: task.number)
+        let end = await testRun(task.testPrompt(slug: slug, of: tasks.count), task: task.number, commands: commands)
         work = .idle
         testSpans[task.number] = start...Date.now
         let changed = await Git.uncommitted(in: projectFolder, excluding: melPaths) ?? []
@@ -199,19 +199,7 @@ extension SpecSession {
         } else {
             spec.resumed(task.number)
         }
-        if resume == nil, !task.testItems.isEmpty, spec.tests?[task.number] == nil {
-            guard await writeTests(task) else { return }
-        }
-        uncommitted.remove(task.number)
-        work = .building(task: task.number)
-        activity = []
-        buildText = ""
-        buildStatus = nil
-        denied = []
-        let failed: String? = if case .failed(let output) = status { output } else { nil }
-        let prompt = resume == nil ? task.runPrompt(slug: slug, of: tasks.count, tests: spec.tests?[task.number] ?? [], locked: spec.lockedTests)
-            : answer.map(task.answerPrompt) ?? failed.map { task.fixRunPrompt(slug: slug, output: $0) } ?? "Go on with task \(task.number) from where you stopped; your changes are still there. End with the JSON object, as before."
-        // The check as one command the run may call (Claude Code splits compound commands for its rules).
+        // The check as one command the tests and build runs may call (Claude Code splits compound commands for its rules).
         var commands: [String] = []
         if !task.verify.isEmpty {
             let script = task.checkScript(slug: slug)
@@ -222,6 +210,18 @@ extension SpecSession {
                 problems[.task(task.number)] = "Couldn’t write the task’s check: \(error.localizedDescription)"
             }
         }
+        if resume == nil, !task.testItems.isEmpty, spec.tests?[task.number] == nil {
+            guard await writeTests(task, commands: commands) else { return }
+        }
+        uncommitted.remove(task.number)
+        work = .building(task: task.number)
+        activity = []
+        buildText = ""
+        buildStatus = nil
+        denied = []
+        let failed: String? = if case .failed(let output) = status { output } else { nil }
+        let prompt = resume == nil ? task.runPrompt(slug: slug, of: tasks.count, tests: spec.tests?[task.number] ?? [], locked: spec.lockedTests)
+            : answer.map(task.answerPrompt) ?? failed.map { task.fixRunPrompt(slug: slug, output: $0) } ?? "Go on with task \(task.number) from where you stopped; your changes are still there. End with the JSON object, as before."
         projectAllowed = await ProjectStore.readAllowed(project: projectFolder)
         let access = BuildAccess(folders: task.changes, commands: commands, rules: projectAllowed + (taskAllowed[task.number] ?? []).sorted(), locked: spec.lockedTests)
         let end = await buildRun(prompt, task: task.number, access: access, resume: resume)

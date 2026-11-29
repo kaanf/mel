@@ -50,7 +50,7 @@ extension SpecTask {
         - One test or more per item; each test's name starts with the item's id, like "\(testItems.first?.id ?? "\(number)a") …".
         - Test what a user can see or rely on, through the interfaces the plan names. Don't test how the code is written.
         - \(verify.isEmpty ? "Make the tests run with the project's test command." : "This command must run them: \(verify)")
-        - Don't run anything, don't change other files and don't commit: Mel checks and commits the tests.
+        \(verify.isEmpty ? "- Don't run anything" : "- Run `sh \(checkScript(slug: slug))` once you're done: the tests must load and compile, and fail only because the task isn't built yet. A missing type, function or screen the task makes is fine; a mistake in a test (a name the language or engine already uses, a helper that doesn't exist or returns nothing) isn't: fix it and run again. Run nothing else"), don't change other files (earlier tasks' tests are locked: write your own helpers) and don't commit: Mel commits the tests.
         - End with one line: the test files you wrote, separated by commas.
         """
     }

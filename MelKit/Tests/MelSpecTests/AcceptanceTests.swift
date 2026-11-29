@@ -57,6 +57,7 @@ struct AcceptanceTests {
         #expect(prompt.contains("Another agent wrote this task's tests from the items above: tests/map.test.ts."))
         #expect(prompt.contains("Never change these test files; Mel fails the task if one changes: tests/map.test.ts, tests/start.test.ts."))
         #expect(task.testPrompt(slug: "game", of: 5).contains("each test's name starts with the item's id, like \"3a …\""))
+        #expect(task.testPrompt(slug: "game", of: 5).contains("- Run `sh \(task.checkScript(slug: "game"))` once you're done: the tests must load and compile"))
     }
 
     /// V2-44: Looks right checks a try item, Change undoes it; Reopen clears only its part's.
