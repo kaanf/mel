@@ -6,6 +6,8 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+## [0.19] · 2026-11-29
+
 ### Fixed
 - **Tests that work from the start.** The agent that writes a part's tests now runs them once before Mel locks them, so a test that can't even load or compile is fixed right away instead of stopping the build later.
 
@@ -282,7 +284,8 @@ The first build: turn an idea into a four-file Markdown spec (PRODUCT, REQUIREME
 - Library of specs in the sidebar; missing folders can be located again.
 - Signed with Developer ID and notarized by Apple.
 
-[Unreleased]: https://github.com/kaanf/mel/compare/v0.18...HEAD
+[Unreleased]: https://github.com/kaanf/mel/compare/v0.19...HEAD
+[0.19]: https://github.com/kaanf/mel/compare/v0.18...v0.19
 [0.18]: https://github.com/kaanf/mel/compare/v0.17...v0.18
 [0.17]: https://github.com/kaanf/mel/compare/v0.16...v0.17
 [0.16]: https://github.com/kaanf/mel/compare/v0.15...v0.16
