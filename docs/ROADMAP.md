@@ -182,16 +182,17 @@ Gate G11: building costs no more than 3% over Wave 9's measured runs; nothing re
 
 Later (OQ #52): a macOS notification when a part is ready or Mel needs you.
 
-## Status (2026-11-28)
+## Status (2026-11-29)
 
-**Latest release:** v0.15 · 2026-11-29 · build 558 · https://github.com/kaanf/mel/releases/tag/v0.15
+**Latest release:** v0.16 · 2026-11-29 · build 560 · https://github.com/kaanf/mel/releases/tag/v0.16
 
 **On `main`, not released:**
 
-- Deeper Discovery (OQ #53): more questions, technology always asked, the idea's commitments kept, `## Stack` in ARCHITECTURE.md. Not yet seen in a real run.
+- Nothing yet.
 
 **Open follow-ups:**
 
+- Deeper Discovery (OQ #53, v0.16) not yet seen in a real run: re-create Kingdom and Dynasty and check the questions.
 - `AppState.swift` is 614 lines, over the 400 the refactor set for `Mel/Session`; the plan (R10) split only `SpecSession`. Splitting it too is undecided.
 - `CheckTests.passesOnExitZeroAndKeepsTheOutputsEnd` failed once in the full suite under load (passes alone).
 - A file / folder merge conflict: after an undone resolve run, git's `~HEAD` copies stay untracked and block Merge into main.

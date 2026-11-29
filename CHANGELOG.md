@@ -6,6 +6,8 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+## [0.16] · 2026-11-29
+
 ### Changed
 - **Mel asks more, and deeper.** A new product gets about 10 opening questions (a feature about 5), and each file can ask up to 6 more. Mel asks which technology to use, and adds the topics your kind of product needs, such as art style, camera and engine for a game. What your idea states outright, like "2D pixel art", is kept: a quick first version cuts features, never what the product is. ARCHITECTURE.md now opens with the stack.
 
@@ -260,7 +262,8 @@ The first build: turn an idea into a four-file Markdown spec (PRODUCT, REQUIREME
 - Library of specs in the sidebar; missing folders can be located again.
 - Signed with Developer ID and notarized by Apple.
 
-[Unreleased]: https://github.com/kaanf/mel/compare/v0.15...HEAD
+[Unreleased]: https://github.com/kaanf/mel/compare/v0.16...HEAD
+[0.16]: https://github.com/kaanf/mel/compare/v0.15...v0.16
 [0.15]: https://github.com/kaanf/mel/compare/v0.14...v0.15
 [0.14]: https://github.com/kaanf/mel/compare/v0.13.1...v0.14
 [0.13.1]: https://github.com/kaanf/mel/compare/v0.13...v0.13.1
