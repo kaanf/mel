@@ -184,16 +184,14 @@ Later (OQ #52): a macOS notification when a part is ready or Mel needs you.
 
 ## Status (2026-11-29)
 
-**Latest release:** v0.16 · 2026-11-29 · build 560 · https://github.com/kaanf/mel/releases/tag/v0.16
+**Latest release:** v0.17 · 2026-11-29 · build 569 · https://github.com/kaanf/mel/releases/tag/v0.17
 
 **On `main`, not released:**
 
-- Ask Mel about an intake question (V2-42, OQ #54): talk in the center column, Use chips answer the card. Not yet tried in a real run.
-- Verified tasks (OQ #55): Done when items, tests written before each task by Claude Code or Codex, locked; no-tests guard; phase-end recheck. Settings › Agents › Tests (V2-45), the Build card's Tests step and Done when items (V2-43) and Your turn (V2-44) built, compared in the Debug build (`-screen buildTesting`, `buildTested`, `buildTry`, `settingsTests`); no real run yet.
-- Fewer tokens (OQ #26, #36): Mel's own edits (scope move, Remove, Undo) told as edits instead of the whole file; a draft's read-back booked on its own row. Not yet measured in a real run.
-
 **Open follow-ups:**
 
+- v0.17 not yet seen in a real run: Ask Mel (OQ #54); tests written before each task by Claude Code or Codex, Your turn (OQ #55), and Codex's real token use; Mel's own edits told as edits (OQ #36). Re-create Kingdom and Dynasty and build a few tasks.
+- Full screen: the title bar inset (28 pt) is checked from a capture only, not by hand.
 - Deeper Discovery (OQ #53, v0.16) not yet seen in a real run: re-create Kingdom and Dynasty and check the questions.
 - `AppState.swift` is 614 lines, over the 400 the refactor set for `Mel/Session`; the plan (R10) split only `SpecSession`. Splitting it too is undecided.
 - `CheckTests.passesOnExitZeroAndKeepsTheOutputsEnd` failed once in the full suite under load (passes alone).
