@@ -32,6 +32,8 @@ public struct Spec: Codable, Identifiable, Hashable, Sendable {
     public var build: BuildState?
     /// V2-3: what the user did with each task, by number. Nil before the first prompt is copied.
     public var runs: [Int: TaskRun]?
+    /// Each task's test files, written and committed before it was built (OQ #55); no later run may change them.
+    public var tests: [Int: [String]]?
     /// How many tasks TASKS.md had at Start Building, for the sidebar's "Task 3 of 7".
     public var taskCount: Int?
     /// GH-4: the pull request Mel opened when the last task was done. Nil without GitHub or before that.
@@ -99,6 +101,8 @@ public enum AgentModel: String, Codable, CaseIterable, Hashable, Sendable {
 /// Settings › Agents › Models for each step (V2 Settings › Agents, 10.4): the `--model` of each kind of run.
 public enum ModelStep: String, CaseIterable, Hashable, Sendable {
     case questions, productFiles, architecture, tasks, checks, changes, building
+    /// The tests each task gets before it is built (OQ #55), when Claude Code writes them.
+    case tests
 
     public var title: String {
         switch self {
@@ -109,6 +113,7 @@ public enum ModelStep: String, CaseIterable, Hashable, Sendable {
         case .checks: "Analyze and checks"
         case .changes: "Tell Mel changes"
         case .building: "Building"
+        case .tests: "Tests"
         }
     }
 
@@ -116,7 +121,7 @@ public enum ModelStep: String, CaseIterable, Hashable, Sendable {
     /// model: a different one there loses the prompt cache and reads the files again.
     public var defaultModel: AgentModel {
         switch self {
-        case .questions, .checks, .building: .sonnet
+        case .questions, .checks, .building, .tests: .sonnet
         case .productFiles, .architecture, .tasks, .changes: .opus
         }
     }
@@ -134,6 +139,33 @@ public enum ModelStep: String, CaseIterable, Hashable, Sendable {
         case .checks: self = .checks
         case .changes: self = .changes
         case .build: self = .building
+        case .tests: self = .tests
+        }
+    }
+}
+
+/// Settings › Agents › Tests (OQ #55): who writes a task's tests before it is built. Another
+/// agent than the one building it checks the work independently.
+public enum TestAgent: String, Codable, CaseIterable, Hashable, Sendable {
+    case claudeCode, codex
+
+    public var name: String {
+        switch self {
+        case .claudeCode: "Claude Code"
+        case .codex: "Codex"
+        }
+    }
+}
+
+/// Codex's `--model` for the tests (`codex debug models`, codex-cli 0.172.0).
+public enum CodexModel: String, Codable, CaseIterable, Hashable, Sendable {
+    case sol = "gpt-6.2-sol"
+    case astra = "gpt-6.2-astra"
+
+    public var name: String {
+        switch self {
+        case .sol: "GPT-6.2-Sol"
+        case .astra: "GPT-6.2-Astra"
         }
     }
 }

@@ -189,6 +189,7 @@ Later (OQ #52): a macOS notification when a part is ready or Mel needs you.
 **On `main`, not released:**
 
 - Ask Mel about an intake question (V2-42, OQ #54): talk in the center column, Use chips answer the card. Not yet tried in a real run.
+- Verified tasks (OQ #55): Done when items, tests written before each task by Claude Code or Codex, locked; no-tests guard; phase-end recheck. Settings › Agents › Tests and the Build card's items and try list still to draw and build; no real run yet.
 
 **Open follow-ups:**
 

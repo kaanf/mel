@@ -217,6 +217,19 @@ extension Spec {
         runs?[task]?.state = .stopped
     }
 
+    /// The task's tests are written and committed (OQ #55).
+    public mutating func tested(_ task: Int, files: [String]) {
+        tests = (tests ?? [:]).merging([task: files]) { _, new in new }
+    }
+
+    /// The task's tests are committed: its build is judged from that commit.
+    public mutating func rebased(_ task: Int, on commit: String) {
+        runs?[task]?.base = commit
+    }
+
+    /// Every task's tests: no run may change them.
+    public var lockedTests: [String] { (tests ?? [:]).values.flatMap { $0 }.sorted() }
+
     /// Reopen on a done task.
     public mutating func reopen(_ task: Int) {
         runs?[task] = nil
@@ -241,6 +254,7 @@ extension SpecTask {
                      reads.isEmpty ? "Read AGENTS.md first." : "Read AGENTS.md first, then only: \(reads).",
                      "Build: \(title)" + (covers.isEmpty ? "." : " (requirements \(covers.joined(separator: ", "))).")]
         if !changes.isEmpty { lines.append("Change only \(changes.joined(separator: ", ")).") }
+        if !items.isEmpty { lines.append("Done when:\n" + items.map { "- \($0.id). \($0.text)" }.joined(separator: "\n")) }
         if !verify.isEmpty { lines.append("Done when this passes: \(verify)") }
         lines.append("When it's done, commit with a Conventional Commits message (feat:, fix: …) whose last line is: \(trailer(slug: slug))")
         lines.append("If the plan doesn’t fit what you find, stop and say why instead of changing the plan.")
@@ -252,9 +266,12 @@ extension SpecTask {
     public func checkScript(slug: String) -> String { "specs/\(slug)/.mel/checks/task-\(number).sh" }
 
     /// Run: the task's prompt plus when to ask and the report's shape (OQ #42: a few lines, no spec files).
-    public func runPrompt(slug: String, of total: Int) -> String {
+    /// `tests`: the files written for its items before this run (OQ #55); `locked`: every task's, which no run may change.
+    public func runPrompt(slug: String, of total: Int, tests: [String] = [], locked: [String] = []) -> String {
         let check = verify.isEmpty ? "" : "- Run the check only as `sh \(checkScript(slug: slug))` from the project folder; it runs the command above. Make scripts you write runnable with `chmod +x`. Run the check as its own command, never chained with `&&` or `;`.\n"
-        return buildPrompt(slug: slug, of: total) + "\n\nRules for this run:\n" + check + """
+        let written = tests.isEmpty ? "" : "- Another agent wrote this task's tests from the items above: \(tests.joined(separator: ", ")). Build the task so they pass.\n"
+        let lockedRule = locked.isEmpty ? "" : "- Never change these test files; Mel fails the task if one changes: \(locked.joined(separator: ", ")).\n"
+        return buildPrompt(slug: slug, of: total) + "\n\nRules for this run:\n" + check + written + lockedRule + """
         - Before each step, write one line for someone who doesn't code: `Status: what you're doing, in a few words — what it means for users, one sentence`. Nothing else outside the tools until the end.
         - Don't ask how to build it: the spec and AGENTS.md decide. Where they are silent, pick the simplest choice that fits and list it under decisions.
         - Stop to ask only when the choice changes what users see or is hard to undo. Then end your reply with this instead, and nothing after it:

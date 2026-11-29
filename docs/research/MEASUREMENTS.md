@@ -6,6 +6,10 @@ Token and time measurements from real Claude Code runs, moved from `ROADMAP.md` 
 
 - Kingdom and Dynasty (Product, Turkish, 193 KB of files) used 993k tokens: 54% change runs, 34% drafts, 11% the check; about three quarters was the written files sent again uncached. After resuming `Spec.conversation`: `resumed-change` read 10.4k from the cache, 1.6k counted. Not yet measured on a whole spec.
 
+## Codex tests run (2026-11-29, OQ #55)
+
+- codex-cli 0.172.0, GPT-6.2-Sol, low effort, one node:test file for a one-line function: 133,140 input tokens (105,728 cached), 239 output, so 27.7k counted. With the user's plugins on, 140,572 input. Codex's own prompt dominates a small run; a task's real tests cost will show in the first real build.
+
 ## Whole-product real runs and G9 (2026-11-27)
 
 - 2026-11-29 (11.5, G11): the same real run with the Wave 11 build prompt (Sonnet building): 2 tasks, 20.1k and 18.2k (38.3k building, against 44k for the same 2 tasks on Sonnet on 2026-11-27; one sample each), whole spec 89k. Status lines: 4 and 3 per task (`Status: Reading the project guide — …`, `Writing the tip math — the script will now print the tip and total instead of nothing.`), about 20 tokens each. Report ids on 18 of 19 works; every decision came with 2 or 3 options. Seen: task 1 wrote 12 works and a decision about its commit message, so the prompt now asks for one work per criterion and only decisions a user would notice (not re-recorded). The merge conflict run edited with a chained `sed … && git add … && git commit` that its rules don't cover, so it waited for an Allow nobody gave; the conflict prompt now asks for Edit / Write and separate git commands (not re-recorded), and the real-run test denies and notes every ask.

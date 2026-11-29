@@ -137,6 +137,19 @@ public enum Git {
         return status.split(whereSeparator: \.isNewline).map { String($0.dropFirst(3)) }
     }
 
+    /// Every path changed since `commit`, committed or not (OQ #55: a task's locked tests). Nil when git can't tell.
+    @concurrent public static func changed(since commit: String, in repo: URL) async -> [String]? {
+        guard let committed = try? await run(["diff", "--name-only", commit, "HEAD"], in: repo),
+              let open = await uncommitted(in: repo, excluding: []) else { return nil }
+        return Array(Set(committed.split(whereSeparator: \.isNewline).map(String.init) + open)).sorted()
+    }
+
+    /// Exactly `paths` put aside as a stash the user can get back, never a delete (a tests run's other files).
+    @concurrent public static func stash(paths: [String], message: String, in repo: URL) async throws {
+        guard !paths.isEmpty else { return }
+        try await run(["stash", "push", "--include-untracked", "--quiet", "-m", message, "--"] + paths, in: repo)
+    }
+
     /// The spec's branch, made from HEAD the first time.
     @concurrent public static func switchTo(branch: String, in repo: URL) async throws {
         if await hasBranch(branch, in: repo) {

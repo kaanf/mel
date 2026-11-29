@@ -22,6 +22,15 @@ import MelSystem
     }
 
     func model(for step: ModelStep) -> AgentModel { models[step] ?? step.defaultModel }
+    /// Settings › Agents › Tests (OQ #55): who writes each task's tests before it is built, and Codex's model.
+    var testAgent: TestAgent {
+        didSet { defaults.set(testAgent.rawValue, forKey: Self.testAgentKey) }
+    }
+    var codexModel: CodexModel {
+        didSet { defaults.set(codexModel.rawValue, forKey: Self.codexModelKey) }
+    }
+    /// Codex CLI, looked for only once it writes the tests.
+    var codex: AgentStatus = .missing
     /// Every spec of every project, found by scanning `specs/*/.mel/state.json`.
     var specs: [Spec] = []
     /// Library projects whose folder is gone; row title = folder name.
@@ -80,6 +89,9 @@ import MelSystem
     @ObservationIgnored private let library: Library
     @ObservationIgnored private var sessions: [Spec.ID: SpecSession] = [:]
     @ObservationIgnored private var runner: (executable: URL, runner: any AgentRunning)?
+    @ObservationIgnored private let codexAdapter: any AgentAdapter
+    @ObservationIgnored private let makeCodexRunner: @Sendable (URL) -> any AgentRunning
+    @ObservationIgnored private var codexRunner: (executable: URL, runner: any AgentRunning)?
     @ObservationIgnored private var isPreview = false
     /// Projects made by `createSpec` this launch; intake's name renames their folder.
     @ObservationIgnored private var ideaProjects: Set<Project.ID> = []
@@ -90,19 +102,26 @@ import MelSystem
     private static func oldModelKey(_ step: ModelStep) -> String {
         switch step {
         case .questions, .checks: "quickModel"
-        case .building: "buildModel"
+        case .building, .tests: "buildModel"
         case .productFiles, .architecture, .tasks, .changes: "writingModel"
         }
     }
     private static let currentProjectKey = "currentProject"
+    private static let testAgentKey = "testAgent"
+    private static let codexModelKey = "codexModel"
     private static let editorKey = "editorApp"
     private static let allowsAllKey = "allowAllWhileBuilding"
 
     /// Composition root passes `ClaudeCode()` and `{ AgentRunner(adapter: ClaudeCode(), executable: $0) }`;
     /// tests and previews pass fakes. Restores the project library and scans each project's specs.
-    init(adapter: any AgentAdapter, makeRunner: @escaping @Sendable (URL) -> any AgentRunning, defaults: UserDefaults = .standard) {
+    init(adapter: any AgentAdapter, makeRunner: @escaping @Sendable (URL) -> any AgentRunning, defaults: UserDefaults = .standard,
+         codex: any AgentAdapter = Codex(), makeCodexRunner: @escaping @Sendable (URL) -> any AgentRunning = { AgentRunner(adapter: Codex(), executable: $0) }) {
         self.adapter = adapter
         self.makeRunner = makeRunner
+        codexAdapter = codex
+        self.makeCodexRunner = makeCodexRunner
+        testAgent = defaults.string(forKey: Self.testAgentKey).flatMap(TestAgent.init) ?? .claudeCode
+        codexModel = defaults.string(forKey: Self.codexModelKey).flatMap(CodexModel.init) ?? .sol
         self.defaults = defaults
         library = Library(defaults: defaults, key: "projects")
         extraSearchPaths = defaults.stringArray(forKey: Self.searchPathsKey) ?? []
@@ -125,6 +144,18 @@ import MelSystem
     func scanForAgent() async {
         agent = .checking
         agent = await adapter.detect(extraPaths: extraSearchPaths)
+        if testAgent == .codex { await scanForCodex() }
+    }
+
+    func scanForCodex() async {
+        codex = .checking
+        codex = await codexAdapter.detect(extraPaths: extraSearchPaths)
+    }
+
+    /// Settings › Agents › Tests › Sign In… for Codex.
+    func signInToCodex() {
+        guard case .notSignedIn(let executable) = codex else { return }
+        try? SystemActions.openInTerminal(command: codexAdapter.loginCommand(executable: executable), in: FileManager.default.homeDirectoryForCurrentUser)
     }
 
     func session(for id: Spec.ID) -> SpecSession {
@@ -533,6 +564,16 @@ import MelSystem
         if let runner, runner.executable == executable { return runner.runner }
         let made = makeRunner(executable)
         runner = (executable, made)
+        return made
+    }
+
+    /// The runner for a task's tests: Codex when Settings says so and it is ready, else Claude Code.
+    func testRunner() -> (any AgentRunning)? {
+        guard testAgent == .codex else { return agentRunner() }
+        guard case .ready(let executable, _) = codex else { return nil }
+        if let codexRunner, codexRunner.executable == executable { return codexRunner.runner }
+        let made = makeCodexRunner(executable)
+        codexRunner = (executable, made)
         return made
     }
 

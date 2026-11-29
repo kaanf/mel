@@ -84,6 +84,8 @@ public struct ClaudeCode: AgentAdapter {
             let git = ["Edit(//\(root)/.gitignore)", "Write(//\(root)/.gitignore)",
                        "Bash(git add *)", "Bash(git restore --staged *)", "Bash(git rm --cached *)", "Bash(git commit *)"]
             arguments += ["--allowedTools"] + writes + commands + git + build.rules
+            // A deny rule wins over any allow rule.
+            if !build.locked.isEmpty { arguments += ["--disallowedTools"] + build.locked.flatMap { ["Edit(//\(root)/\($0))", "Write(//\(root)/\($0))"] } }
         }
         if let session = request.resumeSessionID { arguments += ["--resume", session] }
         if !request.persistSession { arguments.append("--no-session-persistence") }

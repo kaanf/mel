@@ -12,6 +12,8 @@ public struct AgentRequest: Sendable {
     public var build: BuildAccess?
     /// nil: the user's own Claude Code default.
     public var model: AgentModel?
+    /// Codex's `--model` (OQ #55); Claude Code uses `model`.
+    public var codexModel: CodexModel?
     /// nil: the model's own default effort.
     public var effort: AgentEffort?
     /// A build run asks the user through this for what its rules don't allow (OQ #40); nil refuses it.
@@ -41,11 +43,14 @@ public struct BuildAccess: Sendable, Hashable {
     public var folders: [String]
     public var commands: [String]
     public var rules: [String]
+    /// Test files written before the task was built (OQ #55): denied, whatever the rules allow.
+    public var locked: [String]
 
-    public init(folders: [String], commands: [String], rules: [String] = []) {
+    public init(folders: [String], commands: [String], rules: [String] = [], locked: [String] = []) {
         self.folders = folders
         self.commands = commands
         self.rules = rules
+        self.locked = locked
     }
 }
 

@@ -13,6 +13,8 @@ public struct SpecTask: Identifiable, Hashable, Sendable {
     public var changes: [String]
     /// The `## 1 · Foundation` heading it sits under ("Foundation"), or "" for a TASKS.md without phases.
     public var phase: String
+    /// `Done when:` (OQ #55): what must hold for the task to pass, each checked by a test or by the user.
+    public var items: [DoneItem] = []
     public var id: Int { number }
 
     public init(number: Int, title: String, priority: String, covers: [String], reads: String, verify: String, parallelWith: [Int] = [], changes: [String] = [], phase: String = "") {
@@ -31,8 +33,16 @@ public struct SpecTask: Identifiable, Hashable, Sendable {
     public static func parse(_ tasks: String) -> [SpecTask] {
         var result: [SpecTask] = []
         var phase = ""
+        /// The indent of the `- Done when:` line while its items follow.
+        var doneWhen: Int?
         for line in tasks.split(whereSeparator: \.isNewline) {
             let trimmed = line.trimming(while: \.isWhitespace)
+            let indent = line.count - trimmed.count
+            if let outer = doneWhen, indent > outer, !result.isEmpty, trimmed.hasPrefix("- ") {
+                if let item = DoneItem(line: trimmed.dropFirst(2)) { result[result.count - 1].items.append(item) }
+                continue
+            }
+            doneWhen = nil
             if line.hasPrefix("## ") {
                 // "## 2 · Booking and paying" → "Booking and paying"
                 let heading = line.dropFirst(3).trimming(while: \.isWhitespace)
@@ -56,6 +66,7 @@ public struct SpecTask: Identifiable, Hashable, Sendable {
                 case "Verify": result[result.count - 1].verify = value.trimmingCharacters(in: ["`"])
                 case "Parallel with": result[result.count - 1].parallelWith = list.compactMap { Int($0) }
                 case "Changes": result[result.count - 1].changes = list.map { $0.trimmingCharacters(in: ["`"]) }
+                case "Done when": doneWhen = indent
                 default: break
                 }
             }
@@ -80,8 +91,13 @@ public struct SpecTask: Identifiable, Hashable, Sendable {
             lines += covers.map { "- \($0) \(criteria[$0] ?? "(see REQUIREMENTS.md)")" }
             lines.append("")
         }
+        if !items.isEmpty {
+            lines += ["## Done when", ""]
+            lines += items.map { "- \($0.id). \($0.text) (\($0.kind.rawValue))" }
+            lines.append("")
+        }
         if !reads.isEmpty { lines += ["## Read first", "", reads, ""] }
-        if !verify.isEmpty { lines += ["## Done when", "", "`\(verify)` passes and every criterion above holds.", ""] }
+        if !verify.isEmpty { lines += ["## Check", "", "`\(verify)` passes and every criterion above holds.", ""] }
         return lines.joined(separator: "\n")
     }
 }

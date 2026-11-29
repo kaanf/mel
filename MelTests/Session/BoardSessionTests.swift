@@ -686,6 +686,120 @@ final class BoardSessionTests {
         await third.value
     }
 
+    // MARK: Tests before building (OQ #55)
+
+    private let testedTasks = "# Tasks\n\n## 1 · Booking\n\n- [ ] 1. Booking store\n  - Priority: P1\n  - Covers: 1.1\n  - Done when:\n    - 1a. WHEN a member books, THEN a spot is held. (test)\n    - 1b. The list reads at a glance. (try)\n  - Verify: `swift test`\n- [ ] 2. Gift mail\n  - Priority: P2\n  - Covers: 2.1\n"
+    private let noWorks = #"{"works":[],"decisions":[],"notDone":[],"refused":[]}"#
+
+    private func testedBuild() async throws -> (SpecSession, ScriptedRunner, URL) {
+        let (session, runner) = try makeSession([[.done(result: noQuestions)], file(requirements, session: "s1"), file(architecture), file(testedTasks), [.done(result: agree)]])
+        await session.start()
+        let repo = session.spec.project
+        try git(repo, "init", "--quiet")
+        try git(repo, "commit", "--quiet", "--allow-empty", "-m", "Start")
+        try await session.startBuilding(commitToGit: false, writeAgentsFile: false)
+        return (session, runner, repo)
+    }
+
+    nonisolated private static func write(_ repo: URL, _ path: String, _ text: String) {
+        let url = repo.appending(path: path)
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? text.write(to: url, atomically: true, encoding: .utf8)
+    }
+
+    /// The tests run keeps only test files and Mel commits them; the build run is told about them and may not change them.
+    @Test func testsAreWrittenAndLockedBeforeTheTaskIsBuilt() async throws {
+        let (session, runner, repo) = try await testedBuild()
+        let trailer = session.tasks[0].trailer(slug: session.slug)
+        app?.runCheck = { _, _ in Check.Result(passed: true, output: "✔ 1a holds a spot\nℹ tests 1") }
+        runner.onRun { request in
+            if request.prompt.contains("Write its tests first") {
+                Self.write(repo, "Tests/BookingTests/BookingTests.swift", "@Test(\"1a holds a spot\") func holds() {}\n")
+                Self.write(repo, "Package.swift", "// the tests run had no business here\n")
+            } else {
+                Self.commit(repo, "Store.swift", "store\n", "feat: store\n\n" + trailer)
+            }
+        }
+        runner.add([[.done(result: "Tests/BookingTests/BookingTests.swift")], [.session("build-1"), .done(result: noWorks)]])
+        await session.run(session.tasks[0])
+
+        #expect(runner.requests.count == 7)
+        let tests = runner.requests[5]
+        #expect(tests.prompt.contains("- 1a. WHEN a member books, THEN a spot is held."))
+        #expect(!tests.prompt.contains("1b."))
+        #expect(tests.model == .sonnet && tests.build != nil && tests.resumeSessionID == nil)
+        #expect(session.spec.tests?[1] == ["Tests/BookingTests/BookingTests.swift"])
+        #expect(!FileManager.default.fileExists(atPath: repo.appending(path: "Package.swift").path(percentEncoded: false)))
+        let build = runner.requests[6]
+        #expect(build.prompt.contains("Another agent wrote this task's tests from the items above: Tests/BookingTests/BookingTests.swift."))
+        #expect(build.build?.locked == ["Tests/BookingTests/BookingTests.swift"])
+        #expect({ if case .done = session.status(of: session.tasks[0]) { true } else { false } }())
+    }
+
+    @Test func aBuildThatChangesItsTestsFails() async throws {
+        let (session, runner, repo) = try await testedBuild()
+        let trailer = session.tasks[0].trailer(slug: session.slug)
+        app?.runCheck = { _, _ in Check.Result(passed: true, output: "ℹ tests 1") }
+        runner.onRun { request in
+            if request.prompt.contains("Write its tests first") {
+                Self.write(repo, "Tests/BookingTests.swift", "// 1a\n")
+            } else {
+                Self.commit(repo, "Tests/BookingTests.swift", "// 1a, made to pass\n", "feat: store\n\n" + trailer)
+            }
+        }
+        runner.add([[.done(result: "")], [.session("build-1"), .done(result: noWorks)]])
+        await session.run(session.tasks[0])
+        guard case .failed(let output) = session.status(of: session.tasks[0]) else { Issue.record("should fail"); return }
+        #expect(output.contains("must not change: Tests/BookingTests.swift"))
+    }
+
+    @Test func testsThatMissAnItemLeaveNothingAndTheTaskReady() async throws {
+        let (session, runner, repo) = try await testedBuild()
+        runner.onRun { _ in Self.write(repo, "Tests/BookingTests.swift", "// no ids here\n") }
+        runner.add([[.done(result: "")]])
+        await session.run(session.tasks[0])
+        #expect(runner.requests.count == 6)   // no build run
+        #expect(session.status(of: session.tasks[0]) == .ready)
+        #expect(session.problems[.task(1)] == "No test names 1a. Run again to write the tests again.")
+        #expect(session.spec.tests == nil)
+        #expect(!FileManager.default.fileExists(atPath: repo.appending(path: "Tests/BookingTests.swift").path(percentEncoded: false)))
+    }
+
+    @Test func aCheckThatRanNoTestsFails() async throws {
+        let (session, runner) = try await readyFeature()
+        let repo = session.spec.project
+        try git(repo, "init", "--quiet")
+        try git(repo, "commit", "--quiet", "--allow-empty", "-m", "Start")
+        try await session.startBuilding(commitToGit: false, writeAgentsFile: false)
+        let trailer = session.tasks[0].trailer(slug: session.slug)
+        app?.runCheck = { _, _ in Check.Result(passed: true, output: "No tests found, exiting with code 0") }
+        runner.onRun { _ in Self.commit(repo, "Store.swift", "store\n", "feat: store\n\n" + trailer) }
+        runner.add([[.session("build-1"), .done(result: noWorks)]])
+        await session.run(session.tasks[0])
+        guard case .failed(let output) = session.status(of: session.tasks[0]) else { Issue.record("should fail"); return }
+        #expect(output.hasPrefix("The check ran no tests"))
+    }
+
+    /// The last task of a phase runs every done task's check again.
+    @Test func theEndOfAPhaseRunsTheEarlierChecksAgain() async throws {
+        let (session, runner) = try await readyFeature()
+        let repo = session.spec.project
+        try git(repo, "init", "--quiet")
+        try git(repo, "commit", "--quiet", "--allow-empty", "-m", "Start")
+        try await session.startBuilding(commitToGit: false, writeAgentsFile: false)
+        let first = session.tasks[0].trailer(slug: session.slug), second = session.tasks[1].trailer(slug: session.slug)
+        let broken = Mutex(false)
+        app?.runCheck = { _, _ in broken.withLock { $0 } ? Check.Result(passed: false, output: "✖ 1.1 holds a spot") : Check.Result(passed: true, output: "ℹ tests 3") }
+        runner.onRun { request in Self.commit(repo, request.prompt.contains("Task 1 of") ? "Store.swift" : "Mail.swift", "x\n", "feat: x\n\n" + (request.prompt.contains("Task 1 of") ? first : second)) }
+        runner.add([[.session("build-1"), .done(result: noWorks)], [.session("build-2"), .done(result: noWorks)]])
+        await session.run(session.tasks[0])
+        #expect({ if case .done = session.status(of: session.tasks[0]) { true } else { false } }())
+        broken.withLock { $0 = true }
+        await session.run(session.tasks[1])
+        guard case .failed(let output) = session.status(of: session.tasks[1]) else { Issue.record("task 2 should fail"); return }
+        #expect(output.hasPrefix("Task 1's check fails now: `swift test`."))
+    }
+
     /// V2-21: Stop leaves the task stopped; Run again resumes its session; Undo stashes and it is ready again.
     @Test func aStoppedRunResumesOrIsUndone() async throws {
         let (session, runner) = try await readyFeature()

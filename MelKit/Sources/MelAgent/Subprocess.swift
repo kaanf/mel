@@ -9,8 +9,9 @@ enum Subprocess {
     }
 
     /// nil when the command can't start or doesn't exit within `timeout` seconds.
+    /// `stderr`: read it as part of stdout (`codex login status` writes there).
     static func run(_ executable: URL, _ arguments: [String], environment: [String: String]? = nil,
-                    timeout: TimeInterval = 5) async -> Output? {
+                    timeout: TimeInterval = 5, stderr: Bool = false) async -> Output? {
         await Task.detached {
             let process = Process()
             process.executableURL = executable
@@ -18,7 +19,7 @@ enum Subprocess {
             if let environment { process.environment = environment }
             let pipe = Pipe()
             process.standardOutput = pipe
-            process.standardError = FileHandle.nullDevice
+            process.standardError = stderr ? pipe : FileHandle.nullDevice
             process.standardInput = FileHandle.nullDevice
             do { try process.run() } catch { return nil }
 

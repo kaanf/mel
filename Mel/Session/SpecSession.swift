@@ -46,6 +46,8 @@ import MelSystem
         case checkingPlan
         /// V2-17: the task Mel is running with Claude Code.
         case building(task: Int)
+        /// OQ #55: the agent Settings names writes the task's tests before it is built.
+        case writingTests(task: Int)
         /// Claude Code is resolving the merge conflict.
         case resolving
         /// A pull request merge or Merge into main.
@@ -54,7 +56,13 @@ import MelSystem
     var work: Work = .idle
     /// A Claude Code run is going for this spec.
     var isRunning: Bool { work != .idle && work != .merging }
-    var runningTask: Int? { if case .building(let task) = work { task } else { nil } }
+    var runningTask: Int? {
+        switch work {
+        case .building(let task), .writingTests(let task): task
+        default: nil
+        }
+    }
+    var testingTask: Int? { if case .writingTests(let task) = work { task } else { nil } }
     /// Build: the task a running Tell Mel request came from; its check waits for the change (V2-12).
     var tellingTask: Int? { if case .changing(_, let task) = work { task } else { nil } }
     /// The request Mel is placing.
@@ -74,7 +82,7 @@ import MelSystem
         case .idle, .intake, .drafting, .checkingPlan, .changing(request: nil, _): .plan
         case .changing, .rewriting: .tell
         case .askingMel: .ask
-        case .building(let task): .task(task)
+        case .building(let task), .writingTests(let task): .task(task)
         case .resolving, .merging: .merge
         }
     }
@@ -317,17 +325,28 @@ import MelSystem
         }
     }
 
+    /// A task's tests (OQ #55), by the agent and model Settings names; nothing is resumed.
+    func testRun(_ prompt: String, task: Int) async -> RunEnd {
+        await agentRun(step: .tests, stepLimit: Self.buildStepLimit, runner: { $0.testRunner() }) { app in
+            var request = AgentRequest(prompt: prompt, workingDirectory: projectFolder, persistSession: false, build: BuildAccess(folders: [], commands: []),
+                                       model: app.model(for: .tests), effort: .medium)
+            request.codexModel = app.codexModel
+            return request
+        }
+    }
+
     /// One agent run; only one runs at a time across the app (`AppState.isAgentBusy`). Reads its events
     /// into the live text, steps and tokens; `session` and `spent` take what belongs to the run's kind.
-    private func agentRun(step: TokenStep, stepLimit: Int? = nil, session: @escaping (String) -> Void = { _ in },
+    private func agentRun(step: TokenStep, stepLimit: Int? = nil, runner: (AppState) -> (any AgentRunning)? = { $0.agentRunner() },
+                          session: @escaping (String) -> Void = { _ in },
                           spent: @escaping (Int) -> Void = { _ in }, request: (AppState) -> AgentRequest) async -> RunEnd {
         guard let app else { return .refused }
         guard !app.isAgentBusy else {
             problems[place] = "Another spec is running. Wait for it to finish or stop it."
             return .refused
         }
-        guard let runner = app.agentRunner() else {
-            problems[place] = "Claude Code isn't ready. Check Settings."
+        guard let runner = runner(app) else {
+            problems[place] = step == .tests && app.testAgent == .codex ? "Codex isn't ready. Check Settings › Agents." : "Claude Code isn't ready. Check Settings."
             return .refused
         }
         problems[place] = nil

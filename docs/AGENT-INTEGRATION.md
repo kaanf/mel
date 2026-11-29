@@ -164,9 +164,30 @@ Mel reaches GitHub through the user's `gh` (found in `/opt/homebrew/bin`, `/usr/
 | Checks | `gh pr view N --json state,statusCheckRollup` (check runs: `conclusion`; status contexts: `state`). Not only the repo's own: apps on the account add checks too (seen: Devin Review) |
 | Merge | `gh pr merge N --squash --delete-branch [--auto]`; gh then checks out the default branch and pulls |
 
-## Later: Codex
+## Codex: a task's tests (OQ #55)
 
-Not in the MVP. When added, it is a `CodexAdapter` (verify flags then):
+Codex writes a task's tests before it is built when Settings › Agents › Tests says so (`Codex` adapter, verified on codex-cli 0.172.0; fixtures `codex-0.172.0-tests-run.jsonl`, `codex-0.172.0-unknown-model.jsonl`):
+
+```
+codex exec --json --skip-git-repo-check -s workspace-write \
+  --disable plugins --disable hooks --disable apps --disable browser_use --disable computer_use \
+  -m gpt-6.2-sol -c model_reasoning_effort="medium" --ephemeral -
+```
+
+- The prompt goes on stdin (`-`); the process starts in the project folder. `-s read-only` for any other run.
+- The user's own plugins, hooks and apps stay off: with them a tiny run also called the context-mode MCP server (real run 2026-11-29). `-c mcp_servers={}` doesn't turn plugin servers off; `--disable plugins` does.
+- Events: `thread.started` (`thread_id`) → `session`; `item.started` `command_execution` → step `run <command>` (the `/bin/zsh -lc` wrapper dropped), `file_change` → `write` / `edit` per path; `item.completed` `agent_message` → text, and the last one is the reply; `turn.completed` (`usage`) → usage, then done; `turn.failed` / `error` → failed. An `item.completed` of type `error` is a warning and is skipped.
+- Tokens: output + input − cached input. A tiny tests run read 133k input tokens, 106k from the cache (27.7k counted): Codex's own prompt and tools are large.
+- Auth: `codex login status` writes to stderr: `Logged in using ChatGPT` is ready; an API key counts as signed out (Mel never bills an API). Login opens Terminal with `codex login`. The environment is an allowlist (no `OPENAI_API_KEY`).
+- Models offered: GPT-6.2-Sol (default) and GPT-6.2-Astra (`codex debug models`).
+
+Claude Code writes the tests with the same prompt when it is chosen (Settings › Agents › Models › Tests, Sonnet by default): a build-shaped run (`Read,Glob,Grep,Edit,Write,Bash`) writing anywhere in the project, no session kept.
+
+Either way Mel then keeps only test files (`Acceptance.isTestPath`), puts anything else aside as a stash, checks that a test names every test item (`3a`), commits them (`test: task N tests`, trailer `Mel-Tests: <slug>/N`) and locks them: the build run gets `--disallowedTools Edit(//<project>/<file>) Write(//<project>/<file>)` for every locked test (a deny wins over the allow rules), and the check fails when one changed since the tests' commit.
+
+## Later: Codex for other runs
+
+The rest of Codex stays post-MVP (OQ #7). When added, it is a `CodexAdapter` (verify flags then):
 
 ```
 codex exec --json --sandbox read-only --skip-git-repo-check -C <project folder> \

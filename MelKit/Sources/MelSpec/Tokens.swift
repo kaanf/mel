@@ -10,6 +10,8 @@ public enum TokenStep: String, Codable, CodingKeyRepresentable, CaseIterable, Ha
     case changes
     /// Tasks run in Mel (V2-17).
     case build
+    /// Each task's tests, written before it is built (OQ #55).
+    case tests
 
     public init(file kind: DocKind) {
         self = TokenStep(rawValue: kind.rawValue)!
@@ -21,6 +23,7 @@ public enum TokenStep: String, Codable, CodingKeyRepresentable, CaseIterable, Ha
         case .checks: "Checks"
         case .changes: "Changes"
         case .build: "Building"
+        case .tests: "Tests"
         default: DocKind(rawValue: rawValue)!.fileName
         }
     }

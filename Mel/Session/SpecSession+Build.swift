@@ -33,15 +33,101 @@ extension SpecSession {
             checking.remove(task.number)
             return
         }
-        let result = await app.runCheck(task.verify, projectFolder)
+        var result = await app.runCheck(task.verify, projectFolder)
+        if result.passed, Acceptance.ranNoTests(result.output) {
+            result = Check.Result(passed: false, output: "The check ran no tests, so it proves nothing. Make `\(task.verify)` run this task's tests.\n\(result.output)")
+        }
+        if result.passed, let changed = await changedTests(task), !changed.isEmpty {
+            result = Check.Result(passed: false, output: "These tests were written before the task was built and must not change: \(changed.joined(separator: ", ")). Put them back and make the code pass them.")
+        }
+        if result.passed, let broken = await phaseCheck(after: task) { result = broken }
         checking.remove(task.number)
         spec.finished(task.number, passed: result.passed, output: result.output, of: tasks)
         if result.passed { await publish() }
     }
 
+    // MARK: Tests before building (OQ #55)
+
+    /// The agent Settings names writes the task's tests from its test items. Mel keeps only test files
+    /// (anything else goes into a stash the user can get back), checks that a test names every item and
+    /// commits them. A run that fails or stops leaves nothing behind and the task ready again.
+    private func writeTests(_ task: SpecTask) async -> Bool {
+        work = .writingTests(task: task.number)
+        activity = []
+        let end = await testRun(task.testPrompt(slug: slug, of: tasks.count), task: task.number)
+        work = .idle
+        let changed = await Git.uncommitted(in: projectFolder, excluding: melPaths) ?? []
+        let tests = changed.filter(Acceptance.isTestPath)
+        // nil: kept; "": quiet (stopped by the user, or the error is already on the card).
+        var problem: String?
+        switch end {
+        case .done:
+            let missing = Acceptance.untested(task.testItems, in: await Self.read(tests, in: projectFolder))
+            if tests.isEmpty {
+                problem = "The tests run wrote no test files. Run again to try once more."
+            } else if !missing.isEmpty {
+                problem = "No test names \(missing.map(\.id).joined(separator: ", ")). Run again to write the tests again."
+            }
+        case .stopped(.user), .refused:
+            problem = ""
+        case .stopped(let reason):
+            problem = Self.message(reason)
+        }
+        do {
+            try await Git.stash(paths: problem == nil ? changed.filter { !tests.contains($0) } : changed,
+                                message: "Mel: put aside after task \(task.number)'s tests run", in: projectFolder)
+            if problem == nil {
+                try await Git.commit(paths: tests, message: "test: task \(task.number) tests\n\nMel-Tests: \(slug)/\(task.number)", in: projectFolder)
+                // The build run is judged from here: the tests' own commit isn't a change to them.
+                if let head = await Git.head(at: projectFolder) { spec.rebased(task.number, on: head) }
+            }
+        } catch {
+            problem = "Couldn’t keep the tests: \(error.localizedDescription)"
+        }
+        if let problem {
+            spec.reopen(task.number)
+            if !problem.isEmpty { problems[.task(task.number)] = problem }
+            return false
+        }
+        spec.tested(task.number, files: tests)
+        return true
+    }
+
+    @concurrent private static func read(_ paths: [String], in folder: URL) async -> [String] {
+        paths.compactMap { try? String(contentsOf: folder.appending(path: $0), encoding: .utf8) }
+    }
+
+    /// The locked tests the task's runs changed since it started; nil when git can't tell.
+    private func changedTests(_ task: SpecTask) async -> [String]? {
+        guard let base = spec.runs?[task.number]?.base, !spec.lockedTests.isEmpty,
+              let changed = await Git.changed(since: base, in: projectFolder) else { return nil }
+        return changed.filter(spec.lockedTests.contains)
+    }
+
+    /// The last task of a phase passed: every done task's check runs again, so a later task that broke an
+    /// earlier one fails here (OQ #55). Nil when all still pass.
+    private func phaseCheck(after task: SpecTask) async -> Check.Result? {
+        guard let app else { return nil }
+        let phase = tasks.filter { $0.phase == task.phase && $0.number != task.number }
+        guard phase.allSatisfy({ if case .done = status(of: $0) { true } else { false } }) else { return nil }
+        var seen: Set<String> = [task.verify]
+        for done in tasks where done.number != task.number && !done.verify.isEmpty && seen.insert(done.verify).inserted {
+            guard case .done = status(of: done) else { continue }
+            let result = await app.runCheck(done.verify, projectFolder)
+            if !result.passed {
+                return Check.Result(passed: false, output: "Task \(done.number)'s check fails now\(task.phase.isEmpty ? "" : ", at the end of \(task.phase)"): `\(done.verify)`. Fix it without changing its tests.\n\(result.output)")
+            }
+        }
+        return nil
+    }
+
     /// After a run of a task with no check in the plan: done once its commit is there.
     func markDone(_ task: SpecTask) async {
         guard await isCommitted(task) else { return }
+        if let broken = await phaseCheck(after: task) {
+            spec.finished(task.number, passed: false, output: broken.output, of: tasks)
+            return
+        }
         spec.finished(task.number, passed: true, byHand: true, of: tasks)
         await publish()
     }
@@ -98,6 +184,9 @@ extension SpecSession {
         } else {
             spec.resumed(task.number)
         }
+        if resume == nil, !task.testItems.isEmpty, spec.tests?[task.number] == nil {
+            guard await writeTests(task) else { return }
+        }
         uncommitted.remove(task.number)
         work = .building(task: task.number)
         activity = []
@@ -105,7 +194,7 @@ extension SpecSession {
         buildStatus = nil
         denied = []
         let failed: String? = if case .failed(let output) = status { output } else { nil }
-        let prompt = resume == nil ? task.runPrompt(slug: slug, of: tasks.count)
+        let prompt = resume == nil ? task.runPrompt(slug: slug, of: tasks.count, tests: spec.tests?[task.number] ?? [], locked: spec.lockedTests)
             : answer.map(task.answerPrompt) ?? failed.map { task.fixRunPrompt(slug: slug, output: $0) } ?? "Go on with task \(task.number) from where you stopped; your changes are still there. End with the JSON object, as before."
         // The check as one command the run may call (Claude Code splits compound commands for its rules).
         var commands: [String] = []
@@ -119,7 +208,7 @@ extension SpecSession {
             }
         }
         projectAllowed = await ProjectStore.readAllowed(project: projectFolder)
-        let access = BuildAccess(folders: task.changes, commands: commands, rules: projectAllowed + (taskAllowed[task.number] ?? []).sorted())
+        let access = BuildAccess(folders: task.changes, commands: commands, rules: projectAllowed + (taskAllowed[task.number] ?? []).sorted(), locked: spec.lockedTests)
         let end = await buildRun(prompt, task: task.number, access: access, resume: resume)
         work = .idle
         switch end {
