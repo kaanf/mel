@@ -184,11 +184,9 @@ Later (OQ #52): a macOS notification when a part is ready or Mel needs you.
 
 ## Status (2026-11-29)
 
-**Latest release:** v0.18 · 2026-11-29 · build 572 · https://github.com/kaanf/mel/releases/tag/v0.18
+**Latest release:** v0.19 · 2026-11-29 · build 575 · https://github.com/kaanf/mel/releases/tag/v0.19
 
 **On `main`, not released:**
-
-- The tests run calls the task's check once and can't change earlier tasks' tests (OQ #55).
 
 **Open follow-ups:**
 
