@@ -184,11 +184,9 @@ Later (OQ #52): a macOS notification when a part is ready or Mel needs you.
 
 ## Status (2026-11-29)
 
-**Latest release:** v0.19 · 2026-11-29 · build 575 · https://github.com/kaanf/mel/releases/tag/v0.19
+**Latest release:** v0.20 · 2026-11-29 · build 579 · https://github.com/kaanf/mel/releases/tag/v0.20
 
 **On `main`, not released:**
-
-- A task's tests are written again when Tell Mel or an edit changes its test items before it is done (OQ #55; Kingdom and Dynasty task 21 was stuck on a locked test for an item that changed).
 
 **Open follow-ups:**
 
