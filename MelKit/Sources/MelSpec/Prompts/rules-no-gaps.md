@@ -6,7 +6,7 @@
 > What happens to unused credits when a pack expires?
 
 - An open question is one short, concrete question. Never write TBD, TODO or placeholders.
-- After the file you may add up to 3 questions for the user whose answers would close the most important gaps, as one trailing comment; `about` names the topic in two or three words. Leave it out when you have none:
+- After the file you may add up to 6 questions for the user whose answers would close the most important gaps, as one trailing comment; `about` names the topic in two or three words. Leave it out when you have none:
 
 <!-- mel:questions
 [{"id":"q1","title":"Should a waitlist spot expire?","about":"full classes","why":"Sets criterion 1.2.","options":[{"label":"After 2 hours","note":"Frees the spot for others","suggested":true},{"label":"Never","note":"Simplest"}]}]

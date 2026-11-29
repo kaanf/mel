@@ -152,7 +152,7 @@ struct V2FormatTests {
         """
         #expect(DraftText.strippingMarkers(reply) == "# Requirements\n\n## 1. Book\n- 1.1 THE APP SHALL book.\n")
         let questions = DraftText.questions(in: reply, kind: .requirements)
-        #expect(questions.map(\.id) == ["r2-1", "r2-2", "r2-3"])
+        #expect(questions.map(\.id) == ["r2-1", "r2-2", "r2-3", "r2-4"])
         #expect(questions.allSatisfy { $0.round == .draft && $0.shapes == .requirements })
         #expect(DraftText.questions(in: "# No trailer", kind: .tasks).isEmpty)
     }

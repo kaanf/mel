@@ -42,7 +42,7 @@ public enum DraftText {
         guard let start = reply.range(of: "<!-- mel:questions", options: .backwards),
               let data = try? jsonObject(in: String(reply[start.upperBound...]), open: "[", close: "]"),
               let wire = try? JSONDecoder().decode([WireQuestion].self, from: data) else { return [] }
-        return wire.prefix(3).map { $0.question(round: .draft, shapes: kind) }
+        return wire.prefix(6).map { $0.question(round: .draft, shapes: kind) }
     }
 
     /// Cuts `text` before its last `##` heading: that section may be incomplete. Ends with a

@@ -109,7 +109,7 @@ Unplaced: nothing changes. `Spec.unplacedChange` keeps the reply and names the f
 
 The agent outputs only the file's Markdown; Mel shows the text deltas live and saves the final `result`. One comment is stripped before saving (and `<!-- mel:step N -->` lines, which drafts wrote before 0.5):
 
-- **Gap questions**: at most one trailing `<!-- mel:questions` + newline + JSON array of up to 3 questions (shape above; the model may leave out `shapes`, which then defaults to the file's kind) + newline + `-->` at the very end. Absent when there are no gaps. They become cards in "Mel needs you", next to one card per `[!OPEN QUESTION]` callout left in the file.
+- **Gap questions**: at most one trailing `<!-- mel:questions` + newline + JSON array of up to 6 questions (shape above; the model may leave out `shapes`, which then defaults to the file's kind) + newline + `-->` at the very end. Absent when there are no gaps. They become cards in "Mel needs you", next to one card per `[!OPEN QUESTION]` callout left in the file.
 
 The trailer is **split across text deltas** (recorded: `"<!-"` + `"- mel:questions\n["`). Strip from the accumulated text, never per delta, and hold back a trailing partial `<!--` from the live preview until it closes.
 

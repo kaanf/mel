@@ -188,7 +188,7 @@ Later (OQ #52): a macOS notification when a part is ready or Mel needs you.
 
 **On `main`, not released:**
 
-- Nothing yet.
+- Deeper Discovery (OQ #53): more questions, technology always asked, the idea's commitments kept, `## Stack` in ARCHITECTURE.md. Not yet seen in a real run.
 
 **Open follow-ups:**
 

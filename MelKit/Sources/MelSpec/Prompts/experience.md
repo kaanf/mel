@@ -61,6 +61,6 @@ Calm and light, one accent color, large tap targets.
 
 - One `## Flow <n> · <name>` section per flow, with `Covers:` listing the criteria it serves, the screens in order as a numbered list with criteria in parentheses, and branches as a bullet list.
 - `## Screens and states` is one table. Every screen lists what it shows when data is missing, slow, failing or offline. A state the criteria need but nobody has designed yet is prefixed `!`.
-- `## Visual direction` is a short paragraph on tone, color and controls.
+- `## Visual direction` covers the style, perspective and camera, color, type, assets (what is drawn, at what size) and controls, as concrete as the idea allows.
 
 {{rules}}

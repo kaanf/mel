@@ -173,12 +173,12 @@ public enum SpecSize: String, Codable, CaseIterable, Hashable, Sendable {
         }
     }
 
-    /// Round-1 questions the intake asks for (1–2, about 3, about 5).
+    /// Round-1 questions the intake asks for (1–2, about 5, about 10).
     public var intakeQuestions: Int {
         switch self {
         case .quickFix: 2
-        case .feature, .technical: 3
-        case .product: 5
+        case .feature, .technical: 5
+        case .product: 10
         }
     }
 
@@ -186,9 +186,9 @@ public enum SpecSize: String, Codable, CaseIterable, Hashable, Sendable {
     public var topics: [String] {
         switch self {
         case .quickFix: ["What happens now", "What should happen", "What must not change"]
-        case .feature: ["Goal", "Existing code it touches", "Edge cases", "Out of scope"]
+        case .feature: ["Goal", "Existing code it touches", "Libraries and services it needs", "Edge cases", "Out of scope"]
         case .technical: ["What changes and why", "What must keep working", "How to know it worked"]
-        case .product: ["Goal and success metric", "Users and roles", "Platforms", "Privacy and offline", "Out of scope"]
+        case .product: ["Goal and success metric", "Users and roles", "Core experience: what the user sees and does", "Look and feel", "Platforms", "Technology stack", "Data, storage and integrations", "Privacy and offline", "Out of scope"]
         }
     }
 
@@ -241,10 +241,10 @@ public enum DocKind: String, Codable, CodingKeyRepresentable, CaseIterable, Hash
     /// What a draft of this file works through, listed in its prompt under "Steps".
     public var draftSteps: [String] {
         switch self {
-        case .product: ["Read the idea and your answers", "Describe the problem and the goal", "Name the users and roles", "Set the scope and what is out of scope", "Define how success is measured", "Mark anything you didn’t confirm as an assumption"]
+        case .product: ["Read the idea and your answers", "Describe the problem and the goal", "Name the users and roles", "Describe the core experience: what the user sees and does", "Set the scope and what is out of scope", "Define how success is measured", "Mark anything you didn’t confirm as an assumption"]
         case .requirements: ["Read the approved files and your answers", "Write the stories with acceptance criteria", "Set priority P1 to P3 and mark the MVP line", "Add quality needs: privacy, speed, offline", "List edge cases for every P1 story", "Mark anything you didn’t confirm as an assumption", "Check that every criterion can be tested"]
-        case .experience: ["Read the approved files and your answers", "Map each flow and the criteria it covers", "List every screen with its states", "Flag states that are missing", "Set the visual direction", "Mark anything you didn’t confirm as an assumption"]
-        case .architecture: ["Read the approved files and the project context", "Lay out the modules and their boundaries", "Describe the data", "Describe the API and integrations", "Record the key decisions with reasons", "Mark anything you didn’t confirm as an assumption"]
+        case .experience: ["Read the approved files and your answers", "Map each flow and the criteria it covers", "List every screen with its states", "Flag states that are missing", "Set the visual direction: style, perspective, assets and controls", "Mark anything you didn’t confirm as an assumption"]
+        case .architecture: ["Read the approved files and the project context", "Name the stack: languages, frameworks, engines, libraries and storage", "Lay out the modules and their boundaries", "Describe the data", "Describe the API and integrations", "Record the key decisions with reasons", "Mark anything you didn’t confirm as an assumption"]
         case .tasks: ["Read the approved files", "Break the work into tasks", "Link each task to the criteria it covers", "Add what each task reads and how to verify it", "Mark tasks that can run in parallel", "Check that every P1 criterion has a task"]
         case .spec: ["Read the report and the code it touches", "Write how to reproduce what happens now", "Write what should happen as WHEN … THEN", "List what must not change", "Write the check that proves the fix", "List the code it touches"]
         }

@@ -37,12 +37,14 @@ Name: {{name}}
 ```markdown
 # Architecture
 
+## Stack
 ## Modules
 ## Data
 ## API
 ## Decisions
 ```
 
+- `## Stack`: one line per part (language, framework, engine or rendering, libraries, data store, realtime, hosting, tests): the tool, its major version and why it fits.
 - `## Modules`: each module, its path and what it owns. Reuse the modules in the project context; name new ones.
 - `## Data`: entities, fields and where they are stored.
 - `## API`: endpoints, events or functions other modules and services call.

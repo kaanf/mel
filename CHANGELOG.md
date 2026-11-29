@@ -6,6 +6,9 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+### Changed
+- **Mel asks more, and deeper.** A new product gets about 10 opening questions (a feature about 5), and each file can ask up to 6 more. Mel asks which technology to use, and adds the topics your kind of product needs, such as art style, camera and engine for a game. What your idea states outright, like "2D pixel art", is kept: a quick first version cuts features, never what the product is. ARCHITECTURE.md now opens with the stack.
+
 ## [0.15] · 2026-11-29
 
 ### Changed

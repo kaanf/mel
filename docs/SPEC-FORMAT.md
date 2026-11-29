@@ -49,7 +49,7 @@ Deleting `.mel/` loses the pipeline state, never the spec itself.
 
 Mel strips this from the reply before it writes the file (and `<!-- mel:step N -->` lines, which drafts wrote before 0.5):
 
-- An optional trailer at the very end, up to 3 questions the draft couldn't settle. Each becomes a card in "Mel needs you":
+- An optional trailer at the very end, up to 6 questions the draft couldn't settle. Each becomes a card in "Mel needs you":
 
 ```
 <!-- mel:questions
@@ -148,6 +148,7 @@ A state prefixed `!` is missing; the formatted view and the board's Flow flag it
 ```markdown
 # Architecture
 
+## Stack
 ## Modules
 ## Data
 ## API
