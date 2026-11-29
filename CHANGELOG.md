@@ -6,6 +6,8 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+## [0.18] · 2026-11-29
+
 ### Fixed
 - **A missing tool stops Run before it starts.** If a task's check needs a program that isn't installed on your Mac (for example Godot), Mel says so on the task's card instead of running Claude Code for nothing. Install it and press Run again.
 
@@ -277,7 +279,8 @@ The first build: turn an idea into a four-file Markdown spec (PRODUCT, REQUIREME
 - Library of specs in the sidebar; missing folders can be located again.
 - Signed with Developer ID and notarized by Apple.
 
-[Unreleased]: https://github.com/kaanf/mel/compare/v0.17...HEAD
+[Unreleased]: https://github.com/kaanf/mel/compare/v0.18...HEAD
+[0.18]: https://github.com/kaanf/mel/compare/v0.17...v0.18
 [0.17]: https://github.com/kaanf/mel/compare/v0.16...v0.17
 [0.16]: https://github.com/kaanf/mel/compare/v0.15...v0.16
 [0.15]: https://github.com/kaanf/mel/compare/v0.14...v0.15
