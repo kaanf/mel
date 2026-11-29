@@ -6,7 +6,9 @@ import MelSpec
 extension BuildView {
     /// The part whose report is the large card: the last one done while Mel waits for the next.
     var justReported: Int? {
-        guard session.runningTask == nil, session.asks.isEmpty, !allDone else { return nil }
+        // One large card at a time: a part paused, stopped or failed is that card.
+        guard session.runningTask == nil, session.asks.isEmpty, !allDone, session.blockedRun == nil,
+              !tasks.contains(where: { switch session.status(of: $0) { case .asking, .stopped, .failed: true; default: false } }) else { return nil }
         return tasks.filter { spec.runs?[$0.number]?.state == .done && spec.runs?[$0.number]?.report != nil }
             .max { (spec.runs?[$0.number]?.at ?? .distantPast) < (spec.runs?[$1.number]?.at ?? .distantPast) }?.number
     }

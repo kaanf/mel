@@ -201,7 +201,7 @@ Later (OQ #52): a macOS notification when a part is ready or Mel needs you.
 - A file / folder merge conflict: after an undone resolve run, git's `~HEAD` copies stay untracked and block Merge into main.
 - DECISIONS.md changes written while building aren't committed.
 - Board / Ready lag on a large spec: the parse-once fix (2026-11-27) was never profiled in the app.
-- Prompt changes not re-recorded with a real run: the build status line and report with ids and options (11.3), tasks.md `Changes:` and phases, the `.gitignore` / unstage rule, a new package's whole folder and lockfile, "make the edit, Mel asks".
+- Prompt changes not re-recorded with a real run: the report's one work per criterion and user-facing decisions only, the conflict run's Edit / Write and separate git commands (11.5), tasks.md `Changes:` and phases, the `.gitignore` / unstage rule, a new package's whole folder and lockfile, "make the edit, Mel asks".
 - Not yet seen in a real run: the Allow card for a file outside the task's folders (task 9 of Kingdom and Dynasty), Allow Once / Deny on the banner, a build question (V2-18 is covered only by fake runs).
 - `FileWatcherTests.ownWriteEqualToTheFileDoesNotHideALaterEdit` and `EndToEndTests.productOnTheBoard` (no `task-02.md`) each failed once under load (pass alone).
 

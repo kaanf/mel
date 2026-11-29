@@ -262,6 +262,7 @@ extension SpecTask {
         - Read with Read, Grep and Glob, and write files with Edit and Write. Use the shell only for the check and git, from the project folder: no `cd`, no `git -C`, and a plain `-m` message to commit.
         - The task's folders, .gitignore, its check and the commit need no permission. When the task can't be finished without changing a file outside them, make that edit anyway and keep it small: Mel asks the user, and you go on if they allow it. Don't stop or report it as refused before you tried. Never change specs/ or .mel/.
         - Keep what tools make (node_modules, build output) out of git with .gitignore; unstage with `git restore --staged <path>`. Don't run other commands to try it out: the check is the test. List under refused only what the task needed and the user didn't allow.
+        - In the report, one work per criterion the task covers (at most one more for anything else), and only decisions a user would notice or that are hard to undo; leave out how you wrote the code, its tests or the commit.
         - Otherwise end your reply with one JSON object and nothing after it, written for someone who doesn't code:
         {"works":[{"text":"what a user can do now, one plain sentence","id":"the criterion id it meets, or \"\""}],"decisions":[{"title":"what was decided, in a few words","why":"","options":["what you chose","one or two other ways, a few words each"]}],"notDone":[""],"refused":[""]}
         """
@@ -296,7 +297,7 @@ public enum ConflictRun {
 
         Rules for this run:
         - Resolve every conflict so both sides keep working: what \(base) changed and what the tasks built. Leave no conflict markers.
-        - You may change only these files, then `git add` them and `git commit --no-edit`. Don't run other commands.
+        - Change only these files, with Edit or Write (not sed or other shell edits). Then run `git add <file>` and `git commit --no-edit`, each as its own command, never chained with `&&` or `;`. Don't run other commands.
         - End your reply with one JSON object and nothing after it, written for someone who doesn't code:
         {"works":["what works now that both are in, one plain sentence each"],"decisions":[{"title":"","why":"","instead":"the alternative and what it would mean"}],"notDone":[""],"refused":[""]}
         """

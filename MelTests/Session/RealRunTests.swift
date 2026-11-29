@@ -44,6 +44,17 @@ final class RealRunTests {
         // New: one box, size Feature.
         let idea = "A command-line script bin/tip.sh that takes a bill amount and a tip percent and prints the tip and the total with two decimals. A negative or non-numeric amount gets a clear error and exit code 1. Plain POSIX sh, tested by tests/test.sh."
         let session = try app.createSpec(name: Spec.untitledName, idea: idea, size: .feature, project: project)
+        // Nobody clicks Allow here: every ask is noted and denied at once, so a run never waits 25 minutes.
+        let denier = Task { @MainActor in
+            while !Task.isCancelled {
+                if let ask = session.asks.first {
+                    note("ask denied: \(ask.detail)")
+                    session.answer(ask: ask.id, allow: nil)
+                }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+        defer { denier.cancel() }
         await session.start()
         note("intake: \(session.spec.name) · \(session.spec.questions.count) questions")
         var guardCount = 0
@@ -103,12 +114,13 @@ final class RealRunTests {
             note("task \(task.number) asks: \(question.title) → \(pick?.label ?? "-")")
             await session.answer(task, with: pick?.label ?? "Pick the simplest")
         }
+        note("last status line: \(session.buildStatus.map { "\($0.title) — \($0.line)" } ?? "none")")
         for task in session.tasks {
             let run = session.spec.runs?[task.number]
             note("task \(task.number) → \(session.status(of: task)) · tokens \(run?.tokens.map(TokenStep.text) ?? "-")")
             if let report = run?.report {
-                note("  works: \(report.works)")
-                note("  decisions: \(report.decisions.map { "\($0.title) (\($0.why); instead \($0.instead))" })")
+                note("  works: \(report.works) · ids \(report.ids ?? [])")
+                note("  decisions: \(report.decisions.map { "\($0.title) (\($0.why); options \($0.choices))" })")
                 note("  not done: \(report.notDone) · refused: \(report.refused)")
             }
         }
