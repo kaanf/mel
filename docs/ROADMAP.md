@@ -184,15 +184,13 @@ Later (OQ #52): a macOS notification when a part is ready or Mel needs you.
 
 ## Status (2026-11-29)
 
-**Latest release:** v0.17 · 2026-11-29 · build 569 · https://github.com/kaanf/mel/releases/tag/v0.17
+**Latest release:** v0.18 · 2026-11-29 · build 572 · https://github.com/kaanf/mel/releases/tag/v0.18
 
 **On `main`, not released:**
 
-- Run checks that the check's tool is installed before starting the agent.
-
 **Open follow-ups:**
 
-- v0.17 not yet seen in a real run: Ask Mel (OQ #54); tests written before each task by Claude Code or Codex, Your turn (OQ #55), and Codex's real token use; Mel's own edits told as edits (OQ #36). Re-create Kingdom and Dynasty and build a few tasks.
+- v0.17 not yet seen in a real run: Ask Mel (OQ #54); tests written before each task by Claude Code or Codex, Your turn (OQ #55), and Codex's real token use; Mel's own edits told as edits (OQ #36). Kingdom and Dynasty's task 2 (Godot client) is ready to run again: GUT is set up.
 - Full screen: the title bar inset (28 pt) is checked from a capture only, not by hand.
 - Deeper Discovery (OQ #53, v0.16) not yet seen in a real run: re-create Kingdom and Dynasty and check the questions.
 - `AppState.swift` is 614 lines, over the 400 the refactor set for `Mel/Session`; the plan (R10) split only `SpecSession`. Splitting it too is undecided.
