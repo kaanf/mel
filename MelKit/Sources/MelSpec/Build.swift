@@ -235,6 +235,15 @@ extension Spec {
         runs?[task]?.base = commit
     }
 
+    /// TASKS.md changed (Tell Mel, an edit): a task not yet done whose test items changed gets its tests
+    /// written again on its next run, so a locked test never holds it to an item that is gone.
+    public mutating func retested(from old: [SpecTask], to new: [SpecTask]) {
+        for task in new where tests?[task.number] != nil && runs?[task.number]?.state != .done {
+            guard let before = old.first(where: { $0.number == task.number }), before.testItems != task.testItems else { continue }
+            tests?[task.number] = nil
+        }
+    }
+
     /// Every task's tests: no run may change them.
     public var lockedTests: [String] { (tests ?? [:]).values.flatMap { $0 }.sorted() }
 

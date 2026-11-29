@@ -218,8 +218,10 @@ import MelSystem
         }
         if changed.contains(.tasks) || changed.contains(.spec) {
             // A Quick fix has no TASKS.md: its build is one task, the fix SPEC.md describes.
+            let before = tasks
             tasks = documents[.spec] != nil ? [SpecTask(number: 1, title: "the fix SPEC.md describes", priority: "", covers: [], reads: "SPEC.md", verify: "")] : SpecTask.parse(documents[.tasks] ?? "")
             steps = BuildStep.steps(tasks)
+            if !before.isEmpty { spec.retested(from: before, to: tasks) }
         }
         if changed.contains(.requirements) { stories = Story.parse(documents[.requirements] ?? "") }
         if changed.contains(.tasks) || changed.contains(.requirements) {

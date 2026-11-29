@@ -105,6 +105,24 @@ struct BuildTests {
         #expect(spec.criteria(of: more).working == ["1.1", "1.2"])
     }
 
+    @Test func changedTestItemsUnlockOnlyThatOpenTasksTests() {
+        let task = { (item: String) in SpecTask.parse("- [ ] 7. Invasions\n  - Done when:\n    - 7a. \(item) (test)\n    - 7b. Waves land. (test)") }
+        let old = task("Every fief's grain rises.") + SpecTask.parse("- [ ] 8. Map\n  - Done when:\n    - 8a. It draws. (test)")
+        let new = task("Player fiefs' grain rises.") + SpecTask.parse("- [ ] 8. Map\n  - Done when:\n    - 8a. It draws. (test)")
+        var spec = yoga
+        spec.tested(7, files: ["WarTest.kt"])
+        spec.tested(8, files: ["MapTest.kt"])
+        spec.retested(from: old, to: old)
+        #expect(spec.lockedTests == ["MapTest.kt", "WarTest.kt"])
+        spec.retested(from: old, to: new)
+        #expect(spec.lockedTests == ["MapTest.kt"])
+
+        spec.tested(7, files: ["WarTest.kt"])
+        spec.finished(7, passed: true, of: new)
+        spec.retested(from: new, to: old)
+        #expect(spec.lockedTests == ["MapTest.kt", "WarTest.kt"])
+    }
+
     @Test func promptsNameOnlyWhatTheTaskNeeds() {
         #expect(tasks[0].buildPrompt(slug: "yoga", of: 5) == """
         Task 1 of 5 in specs/yoga.

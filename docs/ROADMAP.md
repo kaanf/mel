@@ -188,6 +188,8 @@ Later (OQ #52): a macOS notification when a part is ready or Mel needs you.
 
 **On `main`, not released:**
 
+- A task's tests are written again when Tell Mel or an edit changes its test items before it is done (OQ #55; Kingdom and Dynasty task 21 was stuck on a locked test for an item that changed).
+
 **Open follow-ups:**
 
 - v0.17 not yet seen in a real run: Ask Mel (OQ #54); tests written before each task by Claude Code or Codex, Your turn (OQ #55), and Codex's real token use; Mel's own edits told as edits (OQ #36). Kingdom and Dynasty's task 2 (Godot client) is ready to run again: GUT is set up.
