@@ -138,6 +138,35 @@ final class BoardSessionTests {
 
     // MARK: - Intake, gating, check
 
+    /// V2-42: each question to Ask Mel is one run without tools outside the conversation; nothing is answered or written.
+    @Test func askMelTalksAboutTheQuestionWithoutAnsweringIt() async throws {
+        let (session, runner) = try makeSession([
+            [.done(result: intake)],
+            [.text("Packs suit a small studio."), .done(result: "Packs suit a small studio.\nGood: one checkout.\nUse: 1")],
+            [.done(result: "Desk payments need no provider.")],
+        ])
+        await session.start()
+        session.openAsk()
+        #expect(session.askQuestion == "pay")
+        await session.ask("Which is cheaper to build?")
+        #expect(runner.requests.count == 2)
+        #expect(runner.requests[1].allowsTools == false)
+        #expect(runner.requests[1].resumeSessionID == nil)
+        #expect(runner.requests[1].prompt.contains("How do members pay?\n\n1. Class packs\n2. At the desk"))
+        #expect(runner.requests[1].prompt.contains("## The user asks\n\nWhich is cheaper to build?"))
+        #expect(session.askThread.last?.reply == AskReply(text: "Packs suit a small studio.", good: "one checkout.", use: [0]))
+
+        await session.ask("And at the desk?")
+        #expect(runner.requests[2].prompt.contains("User: Which is cheaper to build?\nMel: Packs suit a small studio."))
+        #expect(session.askThread.count == 4)
+        #expect(session.spec.questions.allSatisfy { $0.answer == nil })
+        #expect(session.spec.written.isEmpty)
+
+        await session.answerIntake(.option(0, note: nil))
+        #expect(session.askQuestion == nil)
+        #expect(session.spec.intakeCard?.id == "phones")
+    }
+
     @Test func intakeThenFilesOneAtATimeBetweenAnswers() async throws {
         let (session, runner) = try makeSession([
             [.done(result: intake)],

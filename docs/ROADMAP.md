@@ -188,7 +188,7 @@ Later (OQ #52): a macOS notification when a part is ready or Mel needs you.
 
 **On `main`, not released:**
 
-- Nothing yet.
+- Ask Mel about an intake question (V2-42, OQ #54): talk in the center column, Use chips answer the card. Not yet tried in a real run.
 
 **Open follow-ups:**
 

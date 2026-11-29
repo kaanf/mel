@@ -140,6 +140,7 @@ at the bottom of the column, the one-line result), this section wins. REQUIREMEN
 | V2-27 | V2-27-Tell-Unplaced.dc.html | Tell Mel panel, couldn't be placed (tellPanel = "unplaced") |
 | V2-28 | V2-28-Questions-Intake.dc.html | Intake question, redesigned (start = "intake2") |
 | V2-29 | V2-29-Questions-Cards.dc.html | Decision cards, redesigned (start = "cards") |
+| V2-42 | V2-42-Ask-Center.dc.html | Ask Mel (OQ #54): "Ask Mel about this" on the intake card; the talk takes the center column, ‹ Plan or Close goes back, a Use chip answers the card (askLayout = "center"). V2-41 on the canvas is the dialog it was chosen over |
 
 ## V2 · Spec upgrades from the competitor review
 

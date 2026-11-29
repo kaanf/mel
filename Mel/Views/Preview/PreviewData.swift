@@ -300,6 +300,33 @@ enum PreviewData {
     }()
     static let boardAskingSession = SpecSession.preview(boardAsking)
 
+    /// V2-42 Ask Mel: a talk about "Until when can members cancel?", and a reply coming in.
+    static let askThread: [AskMessage] = [
+        .user("What do other small studios do?"),
+        .mel(AskReply(text: "Most small studios ask for 12 hours. It gives a member on the waitlist time to take the spot, and regulars rarely mind.",
+                      good: "Few empty mats, and members still feel free to cancel.", watch: "A morning class needs the cancel by the evening before.", use: [1])),
+        .user("And 24 hours?"),
+        .mel(AskReply(text: "Stricter: fewer empty spots, but new members find it harsh and cancel less honestly. Start with 12 and tighten it later if spots go unused.", use: [1, 2])),
+    ]
+    static var askSession: SpecSession {
+        let session = SpecSession.preview(boardAsking)
+        session.askQuestion = "q4"
+        session.askThreads = ["q4": askThread]
+        return session
+    }
+    static var askReplyingSession: SpecSession {
+        let session = SpecSession.preview(boardAsking, work: .askingMel)
+        session.askQuestion = "q4"
+        session.askThreads = ["q4": [.user("What do other small studios do?")]]
+        session.askLive = "Most small studios ask for 12 hours. It gives a member on the waitlist"
+        return session
+    }
+    static var askEmptySession: SpecSession {
+        let session = SpecSession.preview(boardAsking)
+        session.askQuestion = "q4"
+        return session
+    }
+
     /// V2-5: stopped while writing ARCHITECTURE.md.
     static let boardStopped: Spec = {
         var spec = PreviewData.spec(.board, docs(.approved, .approved, .approved, .stopped))

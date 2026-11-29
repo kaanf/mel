@@ -70,6 +70,7 @@ extension SpecSession {
     /// Answers the intake question on screen; after the last one the board starts writing.
     func answerIntake(_ answer: Answer) async {
         guard let card = spec.intakeCard else { return }
+        await closeAsk()
         spec.answer(card: card.id, answer)
         if let question = spec.questions.first(where: { $0.id == card.id }) { cover(question) }
         if spec.intakeCard == nil { await beginBoard() }
@@ -78,6 +79,7 @@ extension SpecSession {
     /// "Skip, write the plan now": the questions left become guesses.
     func skipIntake() async {
         guard spec.stage == .discovery else { return }
+        await closeAsk()
         await stop()
         problems[.plan] = nil
         await beginBoard()

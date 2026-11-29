@@ -7,6 +7,8 @@ import Foundation
 /// `whenThen` off, `ears.md` asks for EARS criteria instead (Settings › Specs, OQ #48).
 public enum Prompt: String, CaseIterable, Sendable {
     case project, intake
+    /// V2-42 Ask Mel: a reply about one intake question; nothing is written.
+    case ask
     case product, requirements, experience, architecture, tasks, spec
     /// One patch run across the written files; replies with a `Change`.
     case change

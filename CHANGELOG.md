@@ -6,6 +6,9 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+### Added
+- **Ask Mel about a question.** Not sure how to answer? Press **Ask Mel about this** on the question card and talk it through, for example "How would Kotlin and Spring Boot be?". Mel answers from your idea and your answers so far, and offers the options that fit as buttons. The talk never goes into your spec; only the answer you pick does.
+
 ## [0.16] · 2026-11-29
 
 ### Changed

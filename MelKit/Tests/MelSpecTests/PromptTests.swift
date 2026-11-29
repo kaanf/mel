@@ -27,6 +27,7 @@ struct PromptTests {
         #expect(placeholders(.change) == ["files", "reading", "project", "name", "idea", "requests", "attachments", "current", "kinds", "rules"])
         #expect(placeholders(.analyze) == ["name", "approved", "earlier", "kinds"])
         #expect(placeholders(.continue) == ["file", "partial"])
+        #expect(placeholders(.ask) == ["project", "name", "idea", "answers", "question", "options", "talk", "ask"])
     }
 
     @Test(arguments: Prompt.allCases)

@@ -14,6 +14,7 @@ struct BoardInbox: View {
 
     private var spec: Spec { session.spec }
     private var isAsking: Bool { spec.stage == .discovery }
+    private var asksMel: Bool { session.askQuestion != nil && session.askQuestion == spec.intakeCard?.id }
 
     private var title: String {
         if isAsking { return "Mel needs you" }
@@ -72,9 +73,9 @@ struct BoardInbox: View {
                             intakeRow(key: index + 1, label: option.label, likely: option.suggested)
                         }
                         .buttonStyle(.plain)
-                        .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [])
-                        // Return takes the likely answer.
-                        if option.suggested { button.background { Button("") { Task { await session.answerIntake(.option(index, note: nil)) } }.keyboardShortcut(.defaultAction).hidden() } } else { button }
+                        .keyboardShortcut(asksMel ? nil : KeyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: []))
+                        // Return takes the likely answer; not while typing to Ask Mel.
+                        if option.suggested, !asksMel { button.background { Button("") { Task { await session.answerIntake(.option(index, note: nil)) } }.keyboardShortcut(.defaultAction).hidden() } } else { button }
                     }
                     if freeCard == card.id {
                         freeAnswer(lines: Theme.Size.openAnswerLines, placeholder: "For example: at the desk for now, in the app from spring", save: "Use this answer") { text in
@@ -85,9 +86,10 @@ struct BoardInbox: View {
                             intakeRow(key: card.options.count + 1, label: "Something else…", likely: false, other: true)
                         }
                         .buttonStyle(.plain)
-                        .keyboardShortcut(KeyEquivalent(Character("\(card.options.count + 1)")), modifiers: [])
+                        .keyboardShortcut(asksMel ? nil : KeyboardShortcut(KeyEquivalent(Character("\(card.options.count + 1)")), modifiers: []))
                     }
                 }
+                askRow
             }
             .padding(Theme.Space.x16)
             .surface(Theme.Colors.background, .questionCard, in: RoundedRectangle(cornerRadius: Theme.Radius.panel))
@@ -117,6 +119,36 @@ struct BoardInbox: View {
                 .buttonStyle(DesignLinkStyle())
                 .padding(.vertical, Theme.Space.x4)
         }
+    }
+
+    /// V2-42: opens Ask Mel in the center for this question; the count says it was talked about.
+    private var askRow: some View {
+        let asked = session.askThreads[spec.intakeCard?.id ?? ""]?.filter(\.fromUser).count ?? 0
+        return HStack(spacing: Theme.Space.x8) {
+            Button {
+                if asksMel { Task { await session.closeAsk() } } else { session.openAsk() }
+            } label: {
+                HStack(spacing: Theme.Space.x6) {
+                    DesignIcon(glyph: .bubble, size: 12)
+                    Text("Ask Mel about this")
+                }
+                .textStyle(Theme.Text.calloutMedium)
+                .foregroundStyle(Theme.Colors.likely)
+                .padding(.horizontal, Theme.Space.x10)
+                .frame(height: Theme.Size.askControl)
+                .background(asksMel ? Theme.Colors.askButtonOpen : Theme.Colors.askButton, in: RoundedRectangle(cornerRadius: Theme.Radius.row))
+                .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.row))
+            }
+            .buttonStyle(.plain)
+            .help("Talk this question through with Mel before you answer")
+            Text(asked == 0 ? "Not sure? Talk it through first." : "\(asked) \(asked == 1 ? "question" : "questions") asked")
+                .textStyle(Theme.Text.caption)
+                .foregroundStyle(Theme.Colors.secondaryLabel)
+                .lineLimit(1)
+        }
+        .padding(.top, Theme.Space.x12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .top) { Rectangle().fill(Theme.Colors.separatorFaint).frame(height: 0.5) }
     }
 
     /// The intake questions already answered, above the one on screen, each with Change.

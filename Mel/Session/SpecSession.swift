@@ -25,7 +25,7 @@ import MelSystem
     var liveText: String
     var activity: [ActivityLine]
     /// Where an error shows: the card or panel of the work it came from (R7).
-    enum Place: Hashable { case plan, tell, task(Int), push, merge, send, projectSpec }
+    enum Place: Hashable { case plan, tell, ask, task(Int), push, merge, send, projectSpec }
     /// One error per place; a job starting again clears only its own place.
     var problems: [Place: String] = [:]
     var conflict: DocKind?
@@ -35,6 +35,8 @@ import MelSystem
     enum Work: Hashable {
         case idle
         case intake
+        /// V2-42: Mel answers what the user asked about the intake question.
+        case askingMel
         case drafting(DocKind)
         /// Tell Mel (its request, and on Build the task it came from), or the cards' answers, Remove,
         /// Restore and Update (no request).
@@ -71,6 +73,7 @@ import MelSystem
         switch work {
         case .idle, .intake, .drafting, .checkingPlan, .changing(request: nil, _): .plan
         case .changing, .rewriting: .tell
+        case .askingMel: .ask
         case .building(let task): .task(task)
         case .resolving, .merging: .merge
         }
@@ -126,6 +129,11 @@ import MelSystem
     /// Tell Mel (V2-24 to V2-27): the words in the box and its attachments, kept while the panel is closed.
     var tellDraft = ""
     var tellFiles: [URL] = []
+    /// V2-42 Ask Mel: the intake question it is open for, each question's talk, and the reply so far.
+    var askQuestion: String?
+    var askThreads: [String: [AskMessage]] = [:]
+    var askLive = ""
+    @ObservationIgnored var askReply = ""
     /// The files the reply of the request Mel is placing has named so far (V2-25's live steps).
     var tellFound: [DocKind] = []
     @ObservationIgnored var tellReply = ""
@@ -231,6 +239,13 @@ import MelSystem
             tellReply += text
             let named = DocKind.allCases.filter { tellReply.contains("\"\($0.rawValue)\"") || tellReply.contains($0.fileName) }
             if named != tellFound { tellFound = named }
+            return
+        case .askingMel:
+            askReply += text
+            let now = ContinuousClock.now
+            guard now - shownAt >= .milliseconds(200) else { return }
+            shownAt = now
+            askLive = AskReply.parse(askReply, options: 0).text
             return
         case .building:
             buildText += text

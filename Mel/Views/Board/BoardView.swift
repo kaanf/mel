@@ -22,15 +22,22 @@ struct BoardView: View {
     @AppStorage("writeAgentsFile") private var writesAgentsFile = true
 
     private var spec: Spec { session.spec }
-    private var status: BoardStatus { BoardStatus(spec: spec, isRunning: session.isRunning) }
+    private var status: BoardStatus { BoardStatus(spec: spec, isRunning: session.isRunning && !session.isAskingMel) }
+    /// V2-42: Ask Mel is open for the intake question on screen.
+    private var asksMel: Bool { session.askQuestion != nil && session.askQuestion == spec.intakeCard?.id }
     private var isAsking: Bool { spec.stage == .discovery }
     private var edited: DocKind? { spec.size.files.first { spec.docs[$0] == .edited } }
 
     var body: some View {
         VStack(spacing: 0) {
             header
-            main
+            if asksMel {
+                BoardAsk(session: session).transition(.opacity)
+            } else {
+                main
+            }
         }
+        .animation(.board, value: asksMel)
         // The header takes the hidden title bar's place, level with the traffic lights.
         .ignoresSafeArea(.container, edges: .top)
         .background(Theme.Colors.background)
@@ -77,7 +84,7 @@ struct BoardView: View {
                     .padding(EdgeInsets(top: 0, leading: Theme.Space.x20, bottom: Theme.Space.x8, trailing: Theme.Space.x20))
                     .transition(.drop)
             }
-            if session.isRunning {
+            if session.isRunning, !session.isAskingMel {
                 working
                     .padding(EdgeInsets(top: 0, leading: Theme.Space.x20, bottom: Theme.Space.x10, trailing: Theme.Space.x20))
                     .transition(.drop)
@@ -187,7 +194,7 @@ struct BoardView: View {
             .layoutPriority(1)
             Spacer(minLength: 0)
             HStack(spacing: Theme.Space.x8) {
-                if session.isRunning { ProgressView().controlSize(.mini) } else { status.dot }
+                if session.isRunning, !session.isAskingMel { ProgressView().controlSize(.mini) } else { status.dot }
                 Text(status.text).textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.bodyLabel).lineLimit(1)
             }
             .padding(.horizontal, Theme.Space.x12)
@@ -621,6 +628,11 @@ struct BoardSkeleton: View {
 
 #Preview("Asking") {
     NavigationStack { BoardView(session: PreviewData.boardAskingSession, openFile: .constant(nil)) }
+        .frame(width: 1036, height: 800)
+}
+
+#Preview("V2-42 Ask Mel") {
+    NavigationStack { BoardView(session: PreviewData.askSession, openFile: .constant(nil)) }
         .frame(width: 1036, height: 800)
 }
 

@@ -1063,6 +1063,37 @@ extension Theme.Elevation {
     static let tellResult = Theme.Elevation(ring: .ink(0.1), drop: Theme.Drop(y: 1, blur: 3, color: .black.opacity(0.05)))
 }
 
+// MARK: - Ask Mel (design/v2/V2-42-Ask-Center.dc.html)
+
+extension Theme.Colors {
+    /// rgba(0,122,255,0.08) · "Ask Mel about this" and a likely Use chip; 0.16 while Ask Mel is open.
+    static let askButton = Color(hex: 0x007AFF, opacity: 0.08, dark: 0x0A84FF, darkOpacity: 0.136)
+    static let askButtonOpen = Color(hex: 0x007AFF, opacity: 0.16, dark: 0x0A84FF, darkOpacity: 0.27)
+    /// rgba(36,138,61,0.07) Good and rgba(178,80,0,0.07) Watch out under a reply.
+    static let askGoodFill = Color(hex: 0x248A3D, opacity: 0.07, dark: 0x30D158, darkOpacity: 0.12)
+    static let askWatchFill = Color(hex: 0xB25000, opacity: 0.07, dark: 0xFF9F0A, darkOpacity: 0.12)
+    /// rgba(0,0,0,0.14) · Send with nothing typed.
+    static let askSendOff = Color.ink(0.14)
+}
+
+extension Theme.Size {
+    /// 600 · the talk's column; 24 Mel's mark beside a reply; 28 a Use chip, Send and Close.
+    static let askColumn: CGFloat = 600
+    static let askMark: CGFloat = 24
+    static let askControl: CGFloat = 28
+}
+
+extension Theme.Radius {
+    /// 16 · the user's bubble, 4 at its corner by the right edge.
+    static let askBubble: CGFloat = 16
+    static let askBubbleTail: CGFloat = 4
+}
+
+extension Theme.Elevation {
+    /// A likely Use chip: 1 pt inset accent 0.35; another: 1 pt inset 0.1.
+    static let askChipLikely = Theme.Elevation(ring: Theme.Colors.accentRing, ringWidth: 1, insetRing: true)
+}
+
 // MARK: - Motion
 
 extension Animation {
