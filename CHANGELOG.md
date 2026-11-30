@@ -10,6 +10,7 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 - The sidebar lists your specs in one list, the ones waiting for you first, without empty group headings. View › Hide Sidebar (⌃⌘S) hides it.
 - While a part builds, the build takes the whole window. Mel's column slides in when Mel needs you (a question, an Allow, a failed check) or when the build is ready to merge. Tell Mel sits in the header meanwhile (⌘K).
+- New, the plan and the build show Idea › Plan › Build at the top, so you see where a spec is. Plan takes you back to the plan from the build.
 
 ### Fixed
 

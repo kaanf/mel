@@ -4,7 +4,7 @@ import MelSpec
 /// Build (design/v2 V2-36-Build-Calm): Mel builds the first version part by part. Progress counts the
 /// criteria that work; the steps are a timeline whose open step lists its parts, and only the part being
 /// built, paused, stopped or failed is large. Technical facts sit under the toolbar's info button.
-/// ‹ Plan goes back to the board (V2-10). Mel's column slides in only when it has something for the user
+/// Plan in the steps control goes back to the board (V2-10). Mel's column slides in only when it has something for the user
 /// (a question, an Allow, a failed check, the merge); while a part simply builds the center takes the
 /// width and Tell Mel sits in the header.
 struct BuildView: View {
@@ -140,33 +140,16 @@ struct BuildView: View {
 
     // MARK: Toolbar
 
-    /// ‹ Plan, the spec's name and size, Send tasks, one primary button and the info button.
+    /// The spec's name and size, Idea › Plan › Build, Tell Mel (while Mel's column is closed), Send tasks,
+    /// one primary button and the info button.
     private var header: some View {
         HStack(spacing: Theme.Space.x12) {
-            Button { session.reopenPlan() } label: {
-                HStack(spacing: Theme.Space.x4) {
-                    DesignIcon(glyph: .chevronLeft, size: Theme.Size.rowChevron)
-                    Text("Plan").textStyle(Theme.Text.callout)
-                }
-                .foregroundStyle(Theme.Colors.label)
-                .padding(EdgeInsets(top: 0, leading: Theme.Space.x6, bottom: 0, trailing: Theme.Space.x10))
-                .frame(height: Theme.Size.button)
-                .background(Theme.Colors.chipFill, in: Capsule())
-                .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .help("Back to the plan. Start Building brings you here again.")
-            HStack(spacing: Theme.Space.x8) {
-                Text(spec.name).textStyle(Theme.Text.toolbarTitle).lineLimit(1)
-                Text(spec.size.boardLabel)
-                    .textStyle(Theme.Text.caption)
-                    .foregroundStyle(Theme.Colors.bodyLabel)
-                    .padding(.horizontal, Theme.Space.x8)
-                    .frame(height: Theme.Size.stepBadge)
-                    .background(Theme.Colors.chipFill, in: Capsule())
-                    .fixedSize()
-            }
-            .layoutPriority(1)
+            SpecTitle(name: spec.name, size: spec.size.boardLabel).layoutPriority(1)
+            Spacer(minLength: 0)
+            // Plan reopens the board (V2-10); Start Building there comes back.
+            StepsControl(current: .build, actions: [.plan: { session.reopenPlan() }])
+                .help("Plan goes back to the plan. Start Building brings you here again.")
+                .layoutPriority(2)
             Spacer(minLength: 0)
             if !showsAside {
                 Button { isTelling = true } label: {
@@ -203,6 +186,7 @@ struct BuildView: View {
                         .foregroundStyle(off ? Theme.Colors.secondaryLabel : Theme.Colors.onAccent)
                         .padding(.horizontal, Theme.Space.x14)
                         .frame(height: Theme.Size.buildPill)
+                        .fixedSize()
                         .background(off ? Theme.Colors.chipFill : Theme.Colors.accent, in: Capsule())
                         .contentShape(Capsule())
                 }

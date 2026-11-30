@@ -184,35 +184,46 @@ struct BoardView: View {
 
     // MARK: Header
 
-    /// The center's header: the spec's name and size, its status, and its tokens.
+    /// The center's header: the spec's name and size, Idea › Plan › Build, its status, and its tokens.
     private var header: some View {
         HStack(spacing: Theme.Space.x12) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(spec.name).textStyle(Theme.Text.bodyBold).lineLimit(1)
-                Text(spec.size.boardLabel).textStyle(Theme.Text.caption).foregroundStyle(Theme.Colors.secondaryLabel).lineLimit(1)
-            }
-            .layoutPriority(1)
+            SpecTitle(name: spec.name, size: spec.size.boardLabel).layoutPriority(1)
             Spacer(minLength: 0)
-            HStack(spacing: Theme.Space.x8) {
-                if session.isRunning, !session.isAskingMel { ProgressView().controlSize(.mini) } else { status.dot }
-                Text(status.text).textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.bodyLabel).lineLimit(1)
+            // Build opens once the plan is ready: the same as Start Building.
+            StepsControl(current: .plan, actions: canStartBuilding ? [.build: startBuilding] : [:])
+                .layoutPriority(2)
+            Spacer(minLength: 0)
+            // The words go first when the column is narrow; the dot stays, the words in its tooltip.
+            ViewThatFits(in: .horizontal) {
+                statusPill(text: true)
+                statusPill(text: false)
             }
-            .padding(.horizontal, Theme.Space.x12)
-            .frame(height: Theme.Size.button)
-            .background(Theme.Colors.statusPillFill, in: Capsule())
-            .accessibilityElement(children: .combine)
+            .help(status.text)
             if spec.gate != nil, !session.isRunning {
                 Button("Write it now") { Task { await session.writeNow() } }
                     .buttonStyle(DesignLinkStyle())
                     .help("Writes the next file without waiting. Open questions become guesses.")
             }
-            if showsTokens, spec.tokenTotal > 0 { TokenReadout(spec: spec) }
+            if showsTokens, spec.tokenTotal > 0 { TokenReadout(spec: spec).fixedSize() }
         }
         .padding(.horizontal, Theme.Space.x20)
         .frame(height: Theme.Size.columnHeader)
         // Where the title bar was: the whole row moves the window.
         .contentShape(Rectangle())
         .gesture(WindowDragGesture())
+    }
+
+    private func statusPill(text: Bool) -> some View {
+        HStack(spacing: Theme.Space.x8) {
+            if session.isRunning, !session.isAskingMel { ProgressView().controlSize(.mini) } else { status.dot }
+            if text { Text(status.text).textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.bodyLabel).lineLimit(1) }
+        }
+        .padding(.horizontal, text ? Theme.Space.x12 : Theme.Space.x10)
+        .frame(height: Theme.Size.button)
+        .fixedSize()
+        .background(Theme.Colors.statusPillFill, in: Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(status.text)
     }
 
     /// Over the inbox: Files and Start Building.
@@ -239,19 +250,23 @@ struct BoardView: View {
                 .buttonStyle(BoardPillStyle(kind: .quiet))
                 .help("One issue per task in GitHub Issues or Linear")
             }
-            Button("Start Building") {
-                Task {
-                    do { try await session.startBuilding(commitToGit: commitsSpec && session.canCommit, writeAgentsFile: writesAgentsFile) } catch {}
-                }
-            }
-            .buttonStyle(DesignButtonStyle(height: Theme.Size.button, leading: Theme.Space.x14, trailing: Theme.Space.x14))
-            .disabled(!spec.isReady || session.isRunning)
+            Button("Start Building", action: startBuilding)
+                .buttonStyle(DesignButtonStyle(height: Theme.Size.button, leading: Theme.Space.x14, trailing: Theme.Space.x14))
+                .disabled(!canStartBuilding)
         }
         .padding(.horizontal, Theme.Space.x20)
         .frame(height: Theme.Size.columnHeader)
         // Where the title bar was: the whole row moves the window.
         .contentShape(Rectangle())
         .gesture(WindowDragGesture())
+    }
+
+    private var canStartBuilding: Bool { spec.isReady && !session.isRunning }
+
+    private func startBuilding() {
+        Task {
+            do { try await session.startBuilding(commitToGit: commitsSpec && session.canCommit, writeAgentsFile: writesAgentsFile) } catch {}
+        }
     }
 
     /// ⌘1 to ⌘5 open the files in order; Esc goes back to the plan.

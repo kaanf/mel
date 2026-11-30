@@ -317,8 +317,8 @@ enum Theme {
         static let statusPillCompact: CGFloat = 160
         /// 44 · title bar row: sidebar top (traffic lights), A2/A3/A4x bar with the centered title.
         static let titleBar: CGFloat = 44
-        /// 52 · a column's header row (title, status, actions), where the window toolbar was.
-        static let columnHeader: CGFloat = 52
+        /// 56 · a column's header row (title, steps, actions), where the window toolbar was.
+        static let columnHeader: CGFloat = 56
         /// 15 · Project context house icon; 12 · spec row chevron; 14 · New Spec plus.
         static let projectIcon: CGFloat = 15
         static let chevron: CGFloat = 12
@@ -1098,6 +1098,21 @@ extension Theme.Radius {
 extension Theme.Elevation {
     /// A likely Use chip: 1 pt inset accent 0.35; another: 1 pt inset 0.1.
     static let askChipLikely = Theme.Elevation(ring: Theme.Colors.accentRing, ringWidth: 1, insetRing: true)
+}
+
+// MARK: - Steps control (FLOW.md › V2 · One whole; drawn on V2-1, V2-2, V2-36)
+
+extension Theme.Size {
+    /// 30 · the track; 26 · a step; 16 · its number badge; 2 · the track's padding and the gap between steps.
+    static let stepsTrack: CGFloat = 30
+    static let stepsItem: CGFloat = 26
+    static let stepsBadge: CGFloat = 16
+    static let stepsInset: CGFloat = 2
+}
+
+extension Theme.Text {
+    /// 10/12 bold · the number or check in a step's badge.
+    static let stepsBadge = Theme.TextStyle(size: 10, weight: .bold, lineHeight: 12)
 }
 
 // MARK: - Motion

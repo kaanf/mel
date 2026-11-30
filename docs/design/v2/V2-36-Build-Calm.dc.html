@@ -24,7 +24,8 @@ Purpose: the same Build as V2-17 (Mel runs the tasks), told as the app taking sh
   - With a GitHub repo (OQ #44, was GH-4): each part is pushed once its checks pass; when every part is done Mel opens one
     pull request. The showcase's merge card becomes the pull request (Merge pull request / Merge when checks pass, a
     failed GitHub check with Let Claude Code fix it, merged) and Mel's column shows it with GitHub's checks.
-Toolbar: title, steps, one primary button, and an info button (branch, tokens, what Claude Code may do).
+Toolbar: title, steps, Tell Mel (while Mel's column is closed), Send tasks (V2-35), one primary button, and an info
+  button (branch, tokens, what Claude Code may do).
   - A check failed: which criterion failed in plain words, the checks, the output under Details, Let Claude Code fix it
     (the same run goes on with the failed output) / Undo them. Nothing is saved until every check passes.
   - The live sentence ("Checking the booking" + one line) is Claude Code's own status line: the build prompt asks for one
@@ -108,6 +109,9 @@ a{color:#0066d6}a:hover{color:#004fa8}
 <sc-if value="{{tellInHeader}}" hint-placeholder-val="{{true}}">
 <button aria-label="Tell Mel" style="height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 10px; border: 0; border-radius: 15px; background: rgba(0,0,0,0.05); font: inherit; font-size: 12px; line-height: 16px; color: #1d1d1f">Tell Mel<span style="height: 18px; display: inline-flex; align-items: center; padding: 0 5px; border-radius: 5px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.1); font-size: 11px; line-height: 14px; color: #6e6e73">⌘K</span></button>
 </sc-if>
+<a href="V2-35-Plan-Export.dc.html" aria-label="Send tasks" title="Send tasks… One issue per task in GitHub Issues or Linear" style="width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 15px; background: rgba(0,0,0,0.05); color: #1d1d1f">
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V2M5 4.75 8 2l3 2.75M5.5 7H4.5a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-1"></path></svg>
+</a>
 <sc-if value="{{showPrimary}}" hint-placeholder-val="{{true}}">
 <button aria-disabled="{{primaryDisabled}}" style="{{primaryStyle}}">{{primaryLabel}}</button>
 </sc-if>

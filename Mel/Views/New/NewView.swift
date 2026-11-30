@@ -43,6 +43,38 @@ struct NewView: View {
     private var parts: [String]? { suggestsSplit && (planned == .feature || planned == .technical) ? SpecSize.splitParts(of: text) : nil }
 
     var body: some View {
+        VStack(spacing: 0) {
+            // Idea › Plan › Build: nothing to go to yet.
+            StepsControl(current: .idea)
+                .frame(maxWidth: .infinity)
+                .frame(height: Theme.Size.columnHeader)
+                // Where the title bar was: the whole row moves the window.
+                .contentShape(Rectangle())
+                .gesture(WindowDragGesture())
+            form
+        }
+        .background(Theme.Colors.background)
+        .ignoresSafeArea(.container, edges: .top)
+        .toolbar(removing: .title)
+        .navigationTitle("New")
+        .animation(.board, value: text.isEmpty)
+        .animation(.board, value: planned)
+        .animation(.board, value: files)
+        .animation(.easeOut(duration: 0.15), value: isFocused)
+        .onAppear { isFocused = true }
+        .onChange(of: idea) { (size, split) = (nil, nil) }
+        .animation(.board, value: split)
+        .fileImporter(isPresented: $isAttaching, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result { files += urls.filter { !files.contains($0) } }
+        }
+        .sheet(isPresented: $isNaming) { naming }
+        .alert("Couldn’t Start", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil; if startsAfterError { onStart() } } })) {
+        } message: {
+            Text(error ?? "")
+        }
+    }
+
+    private var form: some View {
         ScrollView {
             VStack(spacing: Theme.Space.x16) {
                 Text("What do you want to build?").textStyle(Theme.Text.title1).accessibilityAddTraits(.isHeader)
@@ -56,7 +88,7 @@ struct NewView: View {
                 if let parts, split == true {
                     HStack(spacing: Theme.Space.x8) {
                         DoneMark(size: 14)
-                        Text("Split. Mel plans “\(SpecSize.splitName(parts[0]))” first; “\(SpecSize.splitName(parts[1]))” waits under Needs you.")
+                        Text("Split. Mel plans “\(SpecSize.splitName(parts[0]))” first; “\(SpecSize.splitName(parts[1]))” waits in the sidebar.")
                             .textStyle(Theme.Text.calloutLoose)
                             .foregroundStyle(Theme.Colors.bodyLabel)
                     }
@@ -91,25 +123,6 @@ struct NewView: View {
         }
         .defaultScrollAnchor(.center)
         .scrollBounceBehavior(.basedOnSize)
-        .background(Theme.Colors.background)
-        .ignoresSafeArea(.container, edges: .top)
-        .toolbar(removing: .title)
-        .navigationTitle("New")
-        .animation(.board, value: text.isEmpty)
-        .animation(.board, value: planned)
-        .animation(.board, value: files)
-        .animation(.easeOut(duration: 0.15), value: isFocused)
-        .onAppear { isFocused = true }
-        .onChange(of: idea) { (size, split) = (nil, nil) }
-        .animation(.board, value: split)
-        .fileImporter(isPresented: $isAttaching, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
-            if case .success(let urls) = result { files += urls.filter { !files.contains($0) } }
-        }
-        .sheet(isPresented: $isNaming) { naming }
-        .alert("Couldn’t Start", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil; if startsAfterError { onStart() } } })) {
-        } message: {
-            Text(error ?? "")
-        }
     }
 
     private var box: some View {
@@ -260,7 +273,7 @@ struct NewView: View {
                 MelMark(size: 22)
                 Text("This reads like 2 separate specs").textStyle(Theme.Text.cardTitle)
             }
-            Text("Smaller specs get fewer questions and cheaper changes, and they can be built at the same time. Mel plans the first now; the second waits under Needs you.")
+            Text("Smaller specs get fewer questions and cheaper changes, and they can be built at the same time. Mel plans the first now; the second waits in the sidebar.")
                 .textStyle(Theme.Text.calloutLoose)
                 .foregroundStyle(Theme.Colors.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
