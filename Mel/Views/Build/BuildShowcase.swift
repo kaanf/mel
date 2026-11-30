@@ -263,8 +263,15 @@ extension BuildView {
                         .buttonStyle(BoardPillStyle(kind: .accent, height: Theme.Size.mergeButton, padding: Theme.Space.x16, text: Theme.Text.bodyBold))
                     Button("Push again") { Task { await session.publish() } }
                         .buttonStyle(BoardPillStyle(height: Theme.Size.mergeButton, padding: Theme.Space.x14, text: Theme.Text.body))
+                    // A flaky run or a bot's status can fail while the same check passed in another run;
+                    // GitHub lets the owner merge then, so Mel does too.
+                    Button("Merge anyway") { Task { await session.mergePullRequest(auto: false) } }
+                        .buttonStyle(BoardPillStyle(height: Theme.Size.mergeButton, padding: Theme.Space.x14, text: Theme.Text.body))
+                        .disabled(session.isMerging)
+                    if session.isMerging { ProgressView().controlSize(.small) }
                 }
                 Text("Fix it with Tell Mel or in your terminal on \(session.branch); Mel pushes what it saves next.").textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.secondaryLabel)
+                if let error = session.problems[.merge] { problem(error) }
             }
         } else {
             let pending = status?.pending.isEmpty == false

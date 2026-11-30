@@ -65,9 +65,9 @@ extension SpecSession {
         defer { work = .idle }
         do {
             try await cli.merge(pull.number, auto: auto, in: projectFolder)
-            problems[.push] = nil
+            problems[.merge] = nil
         } catch {
-            problems[.push] = "GitHub didn’t merge #\(pull.number): \(error.localizedDescription)"
+            problems[.merge] = "GitHub didn’t merge #\(pull.number): \(error.localizedDescription)"
             return
         }
         if auto {
