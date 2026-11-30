@@ -6,15 +6,15 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
-### Changed
+## [0.22] · 2026-11-30
 
-- The sidebar lists your specs in one list, the ones waiting for you first, without empty group headings. View › Hide Sidebar (⌃⌘S) hides it.
-- While a part builds, the build takes the whole window. Mel's column slides in when Mel needs you (a question, an Allow, a failed check) or when the build is ready to merge. Tell Mel sits in the header meanwhile (⌘K).
-- New, the plan and the build show Idea › Plan › Build at the top, so you see where a spec is. Plan takes you back to the plan from the build.
+### Changed
+- **A calmer layout.** The sidebar lists your specs in one list, the ones waiting for you first, without empty group headings. View › Hide Sidebar (⌃⌘S) hides it.
+- **The build gets the whole window.** While a part builds, Mel's column stays closed and Tell Mel sits in the header (⌘K). The column slides in when Mel needs you (a question, an Allow, a failed check) or when the build is ready to merge.
+- **You always see where a spec is.** New, the plan and the build show Idea › Plan › Build at the top. Plan takes you from the build back to the plan, Build takes you from a ready plan to building.
 
 ### Fixed
-
-- In full screen the empty band under the menu bar is gone.
+- **No empty band in full screen.** The strip under the menu bar is gone; the header starts at the top of the screen.
 
 ## [0.21] · 2026-11-30
 
@@ -305,7 +305,8 @@ The first build: turn an idea into a four-file Markdown spec (PRODUCT, REQUIREME
 - Library of specs in the sidebar; missing folders can be located again.
 - Signed with Developer ID and notarized by Apple.
 
-[Unreleased]: https://github.com/kaanf/mel/compare/v0.21...HEAD
+[Unreleased]: https://github.com/kaanf/mel/compare/v0.22...HEAD
+[0.22]: https://github.com/kaanf/mel/compare/v0.21...v0.22
 [0.21]: https://github.com/kaanf/mel/compare/v0.20...v0.21
 [0.20]: https://github.com/kaanf/mel/compare/v0.19...v0.20
 [0.19]: https://github.com/kaanf/mel/compare/v0.18...v0.19

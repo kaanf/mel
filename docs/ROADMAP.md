@@ -184,11 +184,9 @@ Later (OQ #52): a macOS notification when a part is ready or Mel needs you.
 
 ## Status (2026-11-30)
 
-**Latest release:** v0.21 · 2026-11-30 · build 583 · https://github.com/kaanf/mel/releases/tag/v0.21
+**Latest release:** v0.22 · 2026-11-30 · build 589 · https://github.com/kaanf/mel/releases/tag/v0.22
 
 **On `main`, not released:**
-
-- Layout: the sidebar is one list without groups; Build's Mel column opens only when Mel needs you (or for the merge), Tell Mel moves to the header; no full-screen inset; Idea › Plan › Build in the header of New, the board and Build (replaces ‹ Plan).
 
 **Open follow-ups:**
 
