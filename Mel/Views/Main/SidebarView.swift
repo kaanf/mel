@@ -79,7 +79,6 @@ struct SidebarView: View {
         .onKeyPress(.upArrow) { move(by: -1) }
         .onKeyPress(.downArrow) { move(by: 1) }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .navigationSplitViewColumnWidth(Theme.Size.boardSidebar)
         .toolbar(removing: .sidebarToggle)
         .fileImporter(isPresented: Binding(get: { isAdding || locating != nil }, set: { if !$0 { isAdding = false; locating = nil } }), allowedContentTypes: [.folder]) { result in
             guard case .success(let folder) = result else { return }

@@ -9,6 +9,7 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 ### Fixed
 
 - While a part was building, the window could no longer get narrower than it was, so it grew past the screen and full screen failed. It now shrinks and goes full screen again.
+- The sidebar is back to its full width; it had come up narrow, cutting project and spec names short.
 
 ## [0.20] · 2026-11-29
 

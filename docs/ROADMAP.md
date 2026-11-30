@@ -188,7 +188,7 @@ Later (OQ #52): a macOS notification when a part is ready or Mel needs you.
 
 **On `main`, not released:**
 
-- Build: the running part's two columns no longer set the window's minimum width (it grew with the window, past the screen; full screen failed).
+- Build: the running part's two columns no longer set the window's minimum width (it grew with the window, past the screen; full screen failed). The sidebar is 272 pt again (its width was ignored, it came up at 144).
 
 **Open follow-ups:**
 

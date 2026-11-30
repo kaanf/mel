@@ -82,6 +82,9 @@ struct MainView: View {
     private var library: some View {
         NavigationSplitView {
             SidebarView(isShowingNew: $isShowingNew, openFile: $openFile)
+                // Set here, on the split view's column: inside SidebarView it was ignored and the
+                // sidebar came up at its 144 pt default.
+                .navigationSplitViewColumnWidth(Theme.Size.boardSidebar)
         } detail: {
             ZStack {
                 if !isShowingNew, let spec = shownSpec {
