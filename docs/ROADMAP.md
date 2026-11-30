@@ -184,7 +184,7 @@ Later (OQ #52): a macOS notification when a part is ready or Mel needs you.
 
 ## Status (2026-11-30)
 
-**Latest release:** v0.21 · 2026-11-30 · https://github.com/kaanf/mel/releases/tag/v0.21
+**Latest release:** v0.21 · 2026-11-30 · build 583 · https://github.com/kaanf/mel/releases/tag/v0.21
 
 **On `main`, not released:**
 
