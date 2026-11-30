@@ -188,10 +188,11 @@ Later (OQ #52): a macOS notification when a part is ready or Mel needs you.
 
 **On `main`, not released:**
 
+- Layout: the sidebar is one list without groups; Build's Mel column opens only when Mel needs you (or for the merge), Tell Mel moves to the header; no full-screen inset.
+
 **Open follow-ups:**
 
 - v0.17 not yet seen in a real run: Ask Mel (OQ #54); tests written before each task by Claude Code or Codex, Your turn (OQ #55), and Codex's real token use; Mel's own edits told as edits (OQ #36). Kingdom and Dynasty's task 2 (Godot client) is ready to run again: GUT is set up.
-- Full screen: the title bar inset (28 pt) is checked from a capture only, not by hand.
 - Deeper Discovery (OQ #53, v0.16) not yet seen in a real run: re-create Kingdom and Dynasty and check the questions.
 - `AppState.swift` is 614 lines, over the 400 the refactor set for `Mel/Session`; the plan (R10) split only `SpecSession`. Splitting it too is undecided.
 - `CheckTests.passesOnExitZeroAndKeepsTheOutputsEnd` failed once in the full suite under load (passes alone).

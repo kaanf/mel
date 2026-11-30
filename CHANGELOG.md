@@ -6,6 +6,15 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+### Changed
+
+- The sidebar lists your specs in one list, the ones waiting for you first, without empty group headings. View › Hide Sidebar (⌃⌘S) hides it.
+- While a part builds, the build takes the whole window. Mel's column slides in when Mel needs you (a question, an Allow, a failed check) or when the build is ready to merge. Tell Mel sits in the header meanwhile (⌘K).
+
+### Fixed
+
+- In full screen the empty band under the menu bar is gone.
+
 ## [0.21] · 2026-11-30
 
 ### Fixed

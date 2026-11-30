@@ -2,8 +2,8 @@ import SwiftUI
 import MelSpec
 import UniformTypeIdentifiers
 
-/// The V2 sidebar (drawn on V2-1, V2-2, V2-3): the project, its specs as Needs you / Building /
-/// Done, New and the agent's status. Settings › Specs can list the open spec's files under it (V2-5).
+/// The V2 sidebar (drawn on V2-1, V2-2, V2-3): the project, its specs in one list (Needs you,
+/// Building, Done), New and the agent's status. Settings › Specs can list the open spec's files under it (V2-5).
 struct SidebarView: View {
     @Environment(AppState.self) private var state
     @Environment(\.openSettings) private var openSettings
@@ -31,36 +31,29 @@ struct SidebarView: View {
     private var specs: [Spec] { project.map(state.specs) ?? [] }
     private var selection: Spec.ID? { isShowingNew ? nil : state.selection }
 
-    private static let groups: [(title: String, build: BuildState?, empty: String)] = [
-        ("Needs you", nil, "Nothing waiting for you"), ("Building", .building, "Nothing is being built"), ("Done", .done, "Nothing done yet"),
-    ]
+    /// One list, no group headers: a window holds one project with a few specs, so the dot and the
+    /// note under the name tell the state. Needs you first, then Building, then Done.
+    private var listed: [Spec] {
+        let order: [BuildState?] = [nil, .building, .done]
+        return order.flatMap { build in specs.filter { $0.build == build } }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             projectButton
                 .padding(EdgeInsets(top: Theme.Size.sidebarTop, leading: Theme.Space.x8, bottom: Theme.Space.x8, trailing: Theme.Space.x8))
             ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.x10) {
-                    ForEach(Self.groups, id: \.title) { group in
-                        let rows = specs.filter { $0.build == group.build }
-                        VStack(alignment: .leading, spacing: Theme.Space.x1) {
-                            Text(group.title)
-                                .textStyle(Theme.Text.captionBold)
-                                .foregroundStyle(Theme.Colors.secondaryLabel)
-                                .padding(EdgeInsets(top: 0, leading: Theme.Space.x8, bottom: Theme.Space.x2, trailing: Theme.Space.x8))
-                                .accessibilityAddTraits(.isHeader)
-                            if rows.isEmpty {
-                                Text(group.empty)
-                                    .textStyle(Theme.Text.callout)
-                                    .foregroundStyle(Theme.Colors.emptyGroup)
-                                    .padding(.vertical, Theme.Space.x2)
-                                    .padding(.horizontal, Theme.Space.x8)
-                            }
-                            ForEach(rows) { spec in
-                                row(spec)
-                                if showsFiles, selection == spec.id, spec.stage == .board { files(of: spec) }
-                            }
-                        }
+                VStack(alignment: .leading, spacing: Theme.Space.x1) {
+                    if specs.isEmpty {
+                        Text("No specs yet")
+                            .textStyle(Theme.Text.callout)
+                            .foregroundStyle(Theme.Colors.emptyGroup)
+                            .padding(.vertical, Theme.Space.x2)
+                            .padding(.horizontal, Theme.Space.x8)
+                    }
+                    ForEach(listed) { spec in
+                        row(spec)
+                        if showsFiles, selection == spec.id, spec.stage == .board { files(of: spec) }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -270,7 +263,7 @@ struct SidebarView: View {
 
     /// ↑/↓ through the rows as listed.
     private func move(by step: Int) -> KeyPress.Result {
-        let order = Self.groups.flatMap { group in specs.filter { $0.build == group.build }.map(\.id) }
+        let order = listed.map(\.id)
         guard !order.isEmpty else { return .ignored }
         let index = selection.flatMap(order.firstIndex).map { min(max($0 + step, 0), order.count - 1) } ?? 0
         select(order[index])

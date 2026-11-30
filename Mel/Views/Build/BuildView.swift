@@ -4,7 +4,9 @@ import MelSpec
 /// Build (design/v2 V2-36-Build-Calm): Mel builds the first version part by part. Progress counts the
 /// criteria that work; the steps are a timeline whose open step lists its parts, and only the part being
 /// built, paused, stopped or failed is large. Technical facts sit under the toolbar's info button.
-/// ‹ Plan goes back to the board (V2-10). Mel's column asks and says what comes next; Tell Mel is at its foot.
+/// ‹ Plan goes back to the board (V2-10). Mel's column slides in only when it has something for the user
+/// (a question, an Allow, a failed check, the merge); while a part simply builds the center takes the
+/// width and Tell Mel sits in the header.
 struct BuildView: View {
     let session: SpecSession
     @Environment(\.openSettings) private var openSettings
@@ -75,7 +77,7 @@ struct BuildView: View {
         }
         // The header takes the hidden title bar's place, level with the traffic lights.
         .ignoresSafeArea(.container, edges: .top)
-        .inspector(isPresented: .constant(true)) {
+        .inspector(isPresented: Binding(get: { showsAside }, set: { _ in })) {
             VStack(spacing: 0) {
                 asideHeader
                 aside
@@ -98,6 +100,7 @@ struct BuildView: View {
         }
         .foregroundStyle(Theme.Colors.label)
         .background(Theme.Colors.background)
+        .animation(.board, value: showsAside)
         .animation(.board, value: spec.runs)
         .animation(.board, value: session.checking)
         .animation(.board, value: session.lastChange)
@@ -165,6 +168,24 @@ struct BuildView: View {
             }
             .layoutPriority(1)
             Spacer(minLength: 0)
+            if !showsAside {
+                Button { isTelling = true } label: {
+                    HStack(spacing: Theme.Space.x6) {
+                        MelMark(size: Theme.Size.markSmall)
+                        Text("Tell Mel").textStyle(Theme.Text.callout)
+                        KeyHint("⌘K")
+                    }
+                    .foregroundStyle(Theme.Colors.label)
+                    .padding(EdgeInsets(top: 0, leading: Theme.Space.x8, bottom: 0, trailing: Theme.Space.x6))
+                    .frame(height: Theme.Size.buildPill)
+                    .background(Theme.Colors.chipFill, in: Capsule())
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut("k", modifiers: .command)
+                .help("Tell Mel what a task turned up")
+                .transition(.opacity)
+            }
             Button { showsSend = true } label: {
                 Image(systemName: "square.and.arrow.up").font(.system(size: 12, weight: .medium))
                     .frame(width: Theme.Size.buildPill, height: Theme.Size.buildPill)
@@ -296,6 +317,12 @@ struct BuildView: View {
 
     private var failedTask: SpecTask? { tasks.first { if case .failed = session.status(of: $0) { true } else { false } } }
     private var stoppedTask: SpecTask? { tasks.first { session.status(of: $0) == .stopped } }
+    /// Mel's column: shown only when it holds something the center doesn't. Up next and the running
+    /// line repeat the timeline, so a part that just builds leaves the center the whole width.
+    private var showsAside: Bool {
+        needsYou || allDone || spec.pullRequest != nil || pendingChoice != nil || session.lastChange != nil
+    }
+
     private var needsYou: Bool { !session.asks.isEmpty || asking != nil || session.blockedRun != nil || session.mergeConflict != nil || failedTask != nil }
 
     private var melTitle: String {

@@ -288,8 +288,6 @@ enum Theme {
         /// 1280 × 800 · window size every screen is drawn at (default size of the main window).
         static let windowWidth: CGFloat = 1280
         static let windowHeight: CGFloat = 800
-        /// Full screen: the title bar that slides down on hover, kept clear above the header rows.
-        static let fullScreenTitleBar: CGFloat = 28
         /// 232 · sidebar width (B2–C2).
         static let sidebarWidth: CGFloat = 232
         /// 28 · sidebar row and segmented button height.
@@ -909,8 +907,8 @@ extension Theme.Elevation {
 }
 
 extension Theme.Size {
-    /// The center column's max width.
-    static let buildWidth: CGFloat = 760
+    /// The center column's max width: the whole center at 1280 pt while Mel's column is closed.
+    static let buildWidth: CGFloat = 960
     /// Mel's column (drawn 300; as wide as the board's inbox so a request has room).
     static let buildAside: CGFloat = 340
     /// The progress bar's segments.
