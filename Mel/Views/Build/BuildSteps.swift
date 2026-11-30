@@ -340,9 +340,14 @@ extension BuildView {
             // Side by side while both columns get their basis, as the drawing's flex-wrap.
             let wide = runningWidth >= Theme.Size.partMain + Theme.Size.partChecks + Theme.Space.x20
             let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Space.x20)) : AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Space.x20))
+            // Each column gets its basis and half the rest. Caps, not fixed widths: a width taken from
+            // `runningWidth` would raise the window's minimum as the window grows, until it no longer
+            // fits the screen or full screen.
+            let extra = (runningWidth - Theme.Size.partMain - Theme.Size.partChecks - Theme.Space.x20) / 2
             layout {
-                runningMain(task, phase: phase, checking: checking, checks: checks).layoutPriority(1)
-                partChecks(task, phase: phase).frame(width: wide ? Theme.Size.partChecks + (runningWidth - Theme.Size.partMain - Theme.Size.partChecks - Theme.Space.x20) / 2 : nil)
+                runningMain(task, phase: phase, checking: checking, checks: checks)
+                    .frame(minWidth: 0, maxWidth: wide ? Theme.Size.partMain + extra : nil)
+                partChecks(task, phase: phase).frame(minWidth: 0, maxWidth: wide ? Theme.Size.partChecks + extra : nil)
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { runningWidth = $0 }
         }
