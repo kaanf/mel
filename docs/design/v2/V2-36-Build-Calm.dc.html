@@ -36,6 +36,12 @@ Prop pr (scene "pr"): "checks" | "ready" | "failed" | "merged".
 States on the canvas: V2-36 (running), V2-18 (question), V2-39 (allow), V2-40 (failed), V2-21 (stopped), V2-37 (report), V2-20 (dirty),
   V2-38 (showcase), V2-23 (conflict), GH-4 (pr), GH-5 (pr = merged). Buttons move between them in Play.
 Later: "You can leave. Mel lets you know" becomes a macOS notification when a part is ready or Mel needs you (not built yet).
+Layout 2026-11-30 (the user): the sidebar is one list without group headings (a window holds one project with a spec
+  or two, so Needs you / Building / Done were mostly empty lines); the dot and the line under the name tell the state,
+  Needs you first. Mel's column slides in only when it holds something the center doesn't: a question, an Allow, a
+  failed check, your changes first, a merge conflict, the merge or pull request, a chosen chip. While a part simply
+  builds (running, report, stopped) the center takes the width (960 at most) and Tell Mel is a header button (⌘K):
+  Up next and the running line only repeated the timeline.
 Chosen 2026-11-28. Replaces V2-3, V2-11 to V2-14, V2-17, V2-19 and V2-22 (removed). Mel always runs the tasks.
 Comes from: V2-2 Board (Start Building). Goes to: V2-10 (Plan in the steps control), V2-34 (update the project spec).
 -->
@@ -70,21 +76,15 @@ a{color:#0066d6}a:hover{color:#004fa8}
 </span>
 </button>
 </div>
-<div style="flex: 1; padding: 6px 8px 0; display: flex; flex-direction: column; gap: 12px">
-<div style="display: flex; flex-direction: column; gap: 1px">
-<span style="padding: 0 8px 2px; font-size: 11px; line-height: 14px; font-weight: 600; color: #6e6e73">{{sideGroup}}</span>
+<div style="flex: 1; padding: 6px 8px 0; display: flex; flex-direction: column; gap: 1px">
 <a href="#" aria-current="page" style="min-height: 40px; display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 8px; background: rgba(0,0,0,0.07); color: #1d1d1f; text-decoration: none">
 <span style="{{sideDot}}"></span>
 <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; line-height: 18px; font-weight: 500">Yoga Studio Booking</span><span style="font-size: 11px; line-height: 14px; color: #6e6e73">{{sideMeta}}</span></span>
 </a>
-</div>
-<div style="display: flex; flex-direction: column; gap: 1px">
-<span style="padding: 0 8px 2px; font-size: 11px; line-height: 14px; font-weight: 600; color: #6e6e73">Done</span>
 <a href="#" style="min-height: 40px; display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 8px; color: #1d1d1f; text-decoration: none">
 <span style="flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: #248a3d"></span>
 <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; line-height: 18px">Double booking on fast taps</span><span style="font-size: 11px; line-height: 14px; color: #6e6e73">Merged yesterday</span></span>
 </a>
-</div>
 </div>
 <div style="padding: 10px; display: flex; flex-direction: column; gap: 8px; border-top: 0.5px solid rgba(0,0,0,0.08)">
 <a href="V2-1-New.dc.html" style="height: 30px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 8px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.06); font-size: 13px; line-height: 18px; font-weight: 500; color: #1d1d1f; text-decoration: none">New<span style="font-size: 11px; line-height: 14px; color: #6e6e73">⌘N</span></a>
@@ -105,6 +105,9 @@ a{color:#0066d6}a:hover{color:#004fa8}
 </sc-for>
 </nav>
 </div>
+<sc-if value="{{tellInHeader}}" hint-placeholder-val="{{true}}">
+<button aria-label="Tell Mel" style="height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 10px; border: 0; border-radius: 15px; background: rgba(0,0,0,0.05); font: inherit; font-size: 12px; line-height: 16px; color: #1d1d1f">Tell Mel<span style="height: 18px; display: inline-flex; align-items: center; padding: 0 5px; border-radius: 5px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.1); font-size: 11px; line-height: 14px; color: #6e6e73">⌘K</span></button>
+</sc-if>
 <sc-if value="{{showPrimary}}" hint-placeholder-val="{{true}}">
 <button aria-disabled="{{primaryDisabled}}" style="{{primaryStyle}}">{{primaryLabel}}</button>
 </sc-if>
@@ -125,7 +128,7 @@ a{color:#0066d6}a:hover{color:#004fa8}
 </sc-if>
 
 <div style="flex: 1; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 8px 24px 24px">
-<div style="max-width: 760px; display: flex; flex-direction: column; gap: 20px">
+<div style="max-width: 960px; display: flex; flex-direction: column; gap: 20px">
 
 <sc-if value="{{isDirty}}" hint-placeholder-val="{{false}}">
 <div role="alert" style="display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border-radius: 16px; background: #fff7ed; box-shadow: inset 0 0 0 0.5px rgba(178,80,0,0.35)">
@@ -544,6 +547,7 @@ Run the part’s checks
 </div>
 </main>
 
+<sc-if value="{{showAside}}" hint-placeholder-val="{{false}}">
 <aside aria-label="Mel" style="max-height: 100%; flex: 1 1 300px; max-width: 100%; min-width: 0; box-sizing: border-box; border-left: 0.5px solid rgba(0,0,0,0.08); background: #fbfbfd; display: flex; flex-direction: column">
 <div style="flex: 0 0 auto; padding: 18px 20px 10px; display: flex; flex-direction: column; gap: 6px">
 <h2 style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 700">{{melTitle}}</h2>
@@ -688,6 +692,7 @@ Run the part’s checks
 </button>
 </div>
 </aside>
+</sc-if>
 
 </div>
 </div>
@@ -791,7 +796,7 @@ style: 'height: 28px; padding: 0 12px; border: 0; border-radius: 14px; font: inh
 }));
 return {
 journey: this.journey(2, ['V2-1-New.dc.html', 'V2-10-Board-Plan.dc.html', null]),
-sideGroup: needsYou ? 'Needs you' : (prMerged ? 'Done' : (showcase ? 'Built' : 'Building')),
+showAside: needsYou || showcase || pr || !!pend, tellInHeader: !(needsYou || showcase || pr || !!pend),
 sideDot: failed ? dot('#c25e00') : needsYou ? dot('#007aff') : (stopped ? dot('#c25e00') : (showcase || report ? dot('#248a3d') : dot('#007aff', true))),
 sideMeta: pr ? { checks: 'Pull request #14 · checks running', ready: 'Pull request #14 · ready to merge', failed: 'Pull request #14 · a check failed', merged: 'Merged just now · #14' }[prs]
 : { running: 'Building the schedule', question: 'A question about the schedule', allow: 'Claude Code waits for you', failed: 'A check failed on the schedule', stopped: 'You stopped the schedule', report: '2 of 6 parts done', dirty: 'Your changes come first', showcase: 'Ready to merge', conflict: 'Merge stopped' }[sc],
