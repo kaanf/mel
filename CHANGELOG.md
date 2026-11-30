@@ -6,10 +6,11 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
-### Fixed
+## [0.21] · 2026-11-30
 
-- While a part was building, the window could no longer get narrower than it was, so it grew past the screen and full screen failed. It now shrinks and goes full screen again.
-- The sidebar is back to its full width; it had come up narrow, cutting project and spec names short.
+### Fixed
+- **The window fits the screen again, and full screen works.** While a part was building, the window could no longer get narrower than it was, so it grew past the edge of the screen and full screen failed with an error. It now shrinks as you'd expect and goes full screen again.
+- **The sidebar is back to its full width.** It had come up narrow, cutting project and spec names short.
 
 ## [0.20] · 2026-11-29
 
@@ -294,7 +295,8 @@ The first build: turn an idea into a four-file Markdown spec (PRODUCT, REQUIREME
 - Library of specs in the sidebar; missing folders can be located again.
 - Signed with Developer ID and notarized by Apple.
 
-[Unreleased]: https://github.com/kaanf/mel/compare/v0.20...HEAD
+[Unreleased]: https://github.com/kaanf/mel/compare/v0.21...HEAD
+[0.21]: https://github.com/kaanf/mel/compare/v0.20...v0.21
 [0.20]: https://github.com/kaanf/mel/compare/v0.19...v0.20
 [0.19]: https://github.com/kaanf/mel/compare/v0.18...v0.19
 [0.18]: https://github.com/kaanf/mel/compare/v0.17...v0.18

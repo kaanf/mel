@@ -182,13 +182,11 @@ Gate G11: building costs no more than 3% over Wave 9's measured runs; nothing re
 
 Later (OQ #52): a macOS notification when a part is ready or Mel needs you.
 
-## Status (2026-11-29)
+## Status (2026-11-30)
 
-**Latest release:** v0.20 · 2026-11-29 · build 579 · https://github.com/kaanf/mel/releases/tag/v0.20
+**Latest release:** v0.21 · 2026-11-30 · https://github.com/kaanf/mel/releases/tag/v0.21
 
 **On `main`, not released:**
-
-- Build: the running part's two columns no longer set the window's minimum width (it grew with the window, past the screen; full screen failed). The sidebar is 272 pt again (its width was ignored, it came up at 144).
 
 **Open follow-ups:**
 
