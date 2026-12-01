@@ -135,7 +135,7 @@ public enum ModelStep: String, CaseIterable, Hashable, Sendable {
     public init(_ step: TokenStep) {
         switch step {
         case .questions: self = .questions
-        case .product, .requirements, .experience, .spec: self = .productFiles
+        case .product, .requirements, .experience, .spec, .features: self = .productFiles
         case .architecture: self = .architecture
         case .tasks: self = .tasks
         case .checks: self = .checks
@@ -194,8 +194,12 @@ public enum SpecLanguage: String, Codable, CaseIterable, Hashable, Sendable {
 
 /// V2.md §4. The size fixes the files and their order.
 public enum SpecSize: String, Codable, CaseIterable, Hashable, Sendable {
+    /// `product` is a V2 spec holding a whole product (Kingdom and Dynasty, OQ #62); New no longer offers it.
+    /// `project` writes the project spec in `specs/project/` (V3.md §3, OQ #61).
+    case quickFix, feature, technical, product, project
+
     /// In the order the size chip on New cycles (V2-1).
-    case quickFix, feature, technical, product
+    public static let newSizes: [SpecSize] = [.quickFix, .feature, .technical, .project]
 
     public var files: [DocKind] {
         switch self {
@@ -204,6 +208,8 @@ public enum SpecSize: String, Codable, CaseIterable, Hashable, Sendable {
         // Design first (V2-1): the change to how it is built, then what it must keep doing.
         case .technical: [.architecture, .requirements, .tasks]
         case .product: [.product, .requirements, .experience, .architecture, .tasks]
+        // FEATURES after ARCHITECTURE: how the work splits depends on how it is built (V3.md §3).
+        case .project: [.product, .architecture, .experience, .features]
         }
     }
 
@@ -212,7 +218,7 @@ public enum SpecSize: String, Codable, CaseIterable, Hashable, Sendable {
         switch self {
         case .quickFix: 2
         case .feature, .technical: 5
-        case .product: 10
+        case .product, .project: 10
         }
     }
 
@@ -222,24 +228,25 @@ public enum SpecSize: String, Codable, CaseIterable, Hashable, Sendable {
         case .quickFix: ["What happens now", "What should happen", "What must not change"]
         case .feature: ["Goal", "Existing code it touches", "Libraries and services it needs", "Edge cases", "Out of scope"]
         case .technical: ["What changes and why", "What must keep working", "How to know it worked"]
-        case .product: ["Goal and success metric", "Users and roles", "Core experience: what the user sees and does", "Look and feel", "Platforms", "Technology stack", "Data, storage and integrations", "Privacy and offline", "Out of scope"]
+        case .product, .project: ["Goal and success metric", "Users and roles", "Core experience: what the user sees and does", "Look and feel", "Platforms", "Technology stack", "Data, storage and integrations", "Privacy and offline", "Out of scope"]
         }
     }
 
-    /// Quick fix has one file: nothing to check against.
-    public var hasAnalyze: Bool { self != .quickFix }
+    /// Quick fix has one file: nothing to check against. The project spec has no criteria or tasks to check by ID,
+    /// and a contradiction run on it costs more than it finds (token budget).
+    public var hasAnalyze: Bool { self != .quickFix && self != .project }
 
     /// Only a new product works without a project: it gets a new folder.
-    public var needsProject: Bool { self != .product }
+    public var needsProject: Bool { self != .product && self != .project }
 
     /// V2-1's guess from the user's words (OQ #27): a bug is a Quick fix, a new app a New
-    /// product, anything else a Feature. Without a project it is always a New product.
+    /// project, anything else a Feature. Without a project it is always a New project.
     public static func guess(from idea: String, hasProject: Bool) -> SpecSize {
-        guard hasProject else { return .product }
+        guard hasProject else { return .project }
         let text = idea.lowercased()
         if text.contains(/bug|crash|broken|wrong|double|fails|error|fix/) { return .quickFix }
         if text.contains(/refactor|migrat|upgrade|speed up|performance|faster|rewrite the|move to|switch to|replace the/) { return .technical }
-        if text.contains(/an app|new app|a platform|for my|from scratch|website for/) { return .product }
+        if text.contains(/an app|new app|a platform|for my|from scratch|website for/) { return .project }
         return .feature
     }
 
@@ -268,6 +275,8 @@ public enum SpecSize: String, Codable, CaseIterable, Hashable, Sendable {
 
 public enum DocKind: String, Codable, CodingKeyRepresentable, CaseIterable, Hashable, Sendable {
     case product, requirements, experience, architecture, tasks, spec
+    /// `specs/project/FEATURES.md` (V3.md §4).
+    case features
 
     public var fileName: String { rawValue.uppercased() + ".md" }
     public var title: String { rawValue.capitalized }
@@ -280,6 +289,7 @@ public enum DocKind: String, Codable, CodingKeyRepresentable, CaseIterable, Hash
         case .experience: ["Read the approved files and your answers", "Map each flow and the criteria it covers", "List every screen with its states", "Flag states that are missing", "Set the visual direction: style, perspective, assets and controls", "Mark anything you didn’t confirm as an assumption"]
         case .architecture: ["Read the approved files and the project context", "Name the stack: languages, frameworks, engines, libraries and storage", "Lay out the modules and their boundaries", "Describe the data", "Describe the API and integrations", "Record the key decisions with reasons", "Mark anything you didn’t confirm as an assumption"]
         case .tasks: ["Read the approved files", "Break the work into tasks", "Link each task to the criteria it covers", "Add what each task reads and how to verify it", "Mark tasks that can run in parallel", "Check that every P1 criterion has a task"]
+        case .features: ["Read the approved files", "Split the product into features a user can see, each small enough for one spec", "Put them in build order, each on the ones before it", "Mark the first version with the MVP line", "Name what each feature needs"]
         case .spec: ["Read the report and the code it touches", "Write how to reproduce what happens now", "Write what should happen as WHEN … THEN", "List what must not change", "Write the check that proves the fix", "List the code it touches"]
         }
     }

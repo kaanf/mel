@@ -3,7 +3,7 @@ import Foundation
 /// Where a spec's tokens went: the rows of the token popover, in order (FLOW.md › V2, V2-9).
 public enum TokenStep: String, Codable, CodingKeyRepresentable, CaseIterable, Hashable, Sendable {
     case questions
-    case product, requirements, experience, architecture, tasks, spec
+    case product, requirements, experience, architecture, tasks, spec, features
     /// Analyze and impact runs.
     case checks
     /// Patch runs and whole-file rewrites.

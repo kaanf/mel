@@ -165,6 +165,10 @@ struct BoardView: View {
         } else if isAsking {
             BoardAsking(idea: spec.idea, known: session.answeredQuestions.filter { $0.answer != .agentDecides }.compactMap(\.answerText))
                 .frame(maxWidth: Theme.Size.askingMaxWidth, alignment: .leading)
+        } else if spec.size == .project {
+            ProjectBoard(session: session) { open($0) }
+                .frame(maxWidth: Theme.Size.projectBoardWidth, alignment: .leading)
+                .frame(maxWidth: .infinity)
         } else {
             BoardPlan(session: session) { open($0) }
         }
@@ -239,8 +243,8 @@ struct BoardView: View {
             .buttonStyle(BoardPillStyle())
             .accessibilityValue(showsFiles ? "Shown" : "Hidden")
             .help("The spec's Markdown files and their state")
-            // V2-35: once the plan is ready.
-            if spec.isReady {
+            // V2-35: once the plan is ready. The project spec has no tasks: its features are built one at a time.
+            if spec.isReady, spec.size != .project {
                 Button { showsSend = true } label: {
                     HStack(spacing: Theme.Space.x6) {
                         Image(systemName: "square.and.arrow.up").font(.system(size: 12, weight: .medium))
@@ -250,9 +254,11 @@ struct BoardView: View {
                 .buttonStyle(BoardPillStyle(kind: .quiet))
                 .help("One issue per task in GitHub Issues or Linear")
             }
-            Button("Start Building", action: startBuilding)
-                .buttonStyle(DesignButtonStyle(height: Theme.Size.button, leading: Theme.Space.x14, trailing: Theme.Space.x14))
-                .disabled(!canStartBuilding)
+            if spec.size != .project {
+                Button("Start Building", action: startBuilding)
+                    .buttonStyle(DesignButtonStyle(height: Theme.Size.button, leading: Theme.Space.x14, trailing: Theme.Space.x14))
+                    .disabled(!canStartBuilding)
+            }
         }
         .padding(.horizontal, Theme.Space.x20)
         .frame(height: Theme.Size.columnHeader)
@@ -261,7 +267,7 @@ struct BoardView: View {
         .gesture(WindowDragGesture())
     }
 
-    private var canStartBuilding: Bool { spec.isReady && !session.isRunning }
+    private var canStartBuilding: Bool { spec.isReady && !session.isRunning && spec.size != .project }
 
     private func startBuilding() {
         Task {
@@ -403,7 +409,7 @@ struct BoardStatus {
         if spec.analyze == .running { return "Checking the files" }
         if isRunning { return "Placing your change…" }
         if spec.docs.values.contains(.edited) { return "Waiting: update or keep?" }
-        if spec.isReady { return "Plan is ready" }
+        if spec.isReady { return spec.size == .project ? "Project spec is ready" : "Plan is ready" }
         if let gate = spec.gate { return "\(gate.file.fileName) starts after \(Self.answers(gate.answers))" }
         let open = spec.openCards.count
         return open > 0 ? "Waiting for \(Self.answers(open))" : "Waiting"
@@ -432,6 +438,7 @@ extension SpecSize {
         case .feature: "Feature"
         case .technical: "Technical change"
         case .product: "New product"
+        case .project: "New project"
         }
     }
 }

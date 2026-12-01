@@ -19,8 +19,10 @@ struct PromptTests {
         for kind in DocKind.allCases {
             // REQUIREMENTS.md and SPEC.md also get how the app works today (OQ #45).
             let expected = [.requirements, .spec].contains(kind) ? Self.drafting.union(["today"]) : Self.drafting
-            #expect(placeholders(Prompt(drafting: kind)) == expected)
+            #expect(placeholders(Prompt(drafting: kind, size: .feature)) == expected)
         }
+        #expect(placeholders(.projectArchitecture) == Self.drafting)
+        #expect(placeholders(.projectExperience) == Self.drafting)
         #expect(placeholders(.project) == ["mode", "areas"])
         #expect(placeholders(.intake) == ["size", "files", "project", "name", "idea", "attachments", "topics", "count", "kinds"])
         #expect(placeholders(.rewrite) == ["file", "files", "project", "name", "idea", "instruction", "approved", "current", "steps", "rules"])
@@ -40,12 +42,29 @@ struct PromptTests {
 
     @Test(arguments: DocKind.allCases)
     func draftingPromptsAskForStepsAndShowTheFormat(_ kind: DocKind) {
-        let text = Prompt(drafting: kind).build([:])
+        let text = Prompt(drafting: kind, size: .feature).build([:])
         #expect(text.contains("You are writing \(kind.fileName)"))
         #expect(text.contains("# \(kind.title)\n"))
         #expect(text.contains("## Steps"))
         #expect(!text.contains("mel:step"))   // no markers: the board shows no checklist
         #expect(text.contains("Never write TBD, TODO or placeholders."))
+    }
+
+    /// V3: a New project writes the whole product's ARCHITECTURE and EXPERIENCE, then FEATURES.md.
+    @Test func newProjectPromptsShowTheirFormat() throws {
+        #expect(SpecSize.project.files.map { Prompt(drafting: $0, size: .project) } == [.product, .projectArchitecture, .projectExperience, .features])
+        let architecture = Prompt.projectArchitecture.build([:])
+        #expect(architecture.contains("You are writing ARCHITECTURE.md for the project spec"))
+        #expect(architecture.contains("## Rules\n"))
+        #expect(!Prompt.projectExperience.build([:]).contains("Covers:"))
+        // The sample FEATURES.md is what Mel parses.
+        let features = Prompt.features.build([:])
+        let start = try #require(features.range(of: "```markdown\n")).upperBound
+        let sample = String(features[start..<(try #require(features.range(of: "```", range: start..<features.endIndex))).lowerBound])
+        let list = FeatureList.parse(sample)
+        #expect(list.features.map(\.title) == ["Account and sign-in", "Class schedule", "Waitlist"])
+        #expect(list.mvpCount == 2)
+        #expect(list.features[2].needs == [2])
     }
 
     @Test func fillGapsPicksTheRules() {

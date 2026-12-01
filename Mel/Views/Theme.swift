@@ -1115,6 +1115,40 @@ extension Theme.Text {
     static let stepsBadge = Theme.TextStyle(size: 10, weight: .bold, lineHeight: 12)
 }
 
+// MARK: - Project spec (design/v2/V3-0-Project-Writing, V3-1-Project-Features)
+
+extension Theme.Colors {
+    /// Writing pill: rgba(137,68,171,0.1) on #7a3a99.
+    static let draftingPill = Color(hex: 0x8944AB, opacity: 0.1, dark: 0xBF5AF2, darkOpacity: 0.17)
+    static let draftingLabel = Color(hex: 0x7A3A99, dark: 0xD9A2F5)
+    /// The Later pill: rgba(0,0,0,0.04).
+    static let laterPill = Color.ink(0.04)
+    /// The row of the first-version line: #fafafa, its dashes #c7c7cc.
+    static let mvpLineFill = Color(hex: 0xFAFAFA, dark: 0x262628)
+    static let mvpLineDash = Color(hex: 0xC7C7CC, dark: 0x48484A)
+}
+
+extension Theme.Text {
+    /// V3-1's project name: 24/30 bold, -0.02em.
+    static let projectTitle = Theme.TextStyle(size: 24, weight: .bold, lineHeight: 30, tracking: -0.48)
+}
+
+extension Theme.Size {
+    /// The column of V3-1.
+    static let projectBoardWidth: CGFloat = 760
+    static let projectFileCardMin: CGFloat = 170
+    static let featureNumber: CGFloat = 22
+    static let featurePill: CGFloat = 18
+    static let featureIcon: CGFloat = 12
+    /// The Writing pill's spinner: 8 pt, a 1.5 pt ring with a gap.
+    static let pillSpinner: CGFloat = 8
+}
+
+extension Theme.Elevation {
+    /// File cards and the feature list: 0 0 0 0.5px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.04).
+    static let projectCard = Theme.Elevation(ring: .ink(0.1), drop: Theme.Drop(y: 1, blur: 2, color: .black.opacity(0.04)))
+}
+
 // MARK: - Motion
 
 extension Animation {

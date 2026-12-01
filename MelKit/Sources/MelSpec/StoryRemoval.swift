@@ -65,7 +65,7 @@ public struct StoryRemoval: Hashable, Sendable {
             return what + removed + kept + " Renumber the tasks so there are no gaps, in `Parallel with` too."
         case .product:
             return what + " Remove the lines that described only this story."
-        case .requirements, .spec:
+        case .requirements, .spec, .features:
             return nil
         }
     }

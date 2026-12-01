@@ -101,6 +101,30 @@ struct V2FormatTests {
         #expect(FeatureList.parse("## 1. Maps · tiles").features.first?.title == "Maps · tiles")
     }
 
+    /// V3-1: Move, Remove and Add renumber `Needs:` and keep the MVP line in place.
+    @Test func featureListEditsRenumberNeeds() {
+        var list = FeatureList(features: [
+            .init(title: "Accounts", state: .done, summary: "A."),
+            .init(title: "Market", summary: "B.", needs: [1]),
+            .init(title: "Contracts", summary: "C.", needs: [2]),
+            .init(title: "Heirs", summary: "D.", needs: [1, 3]),
+        ], mvpCount: 3)
+        list.move(0, by: 1)   // Done doesn't move
+        #expect(list.features[0].title == "Accounts")
+        list.move(2, by: 1)   // Contracts below the line, Heirs above it
+        #expect(list.features.map(\.title) == ["Accounts", "Market", "Heirs", "Contracts"])
+        #expect(list.features.map(\.needs) == [[], [1], [1, 4], [2]])
+        #expect(list.mvpCount == 3)
+        list.add("alliances")
+        #expect(list.features.map(\.title) == ["Accounts", "Market", "Heirs", "Alliances", "Contracts"])
+        #expect(list.features[2].needs == [1, 5])
+        #expect(list.mvpCount == 4)
+        list.remove(1)   // Market goes, and every Needs on it
+        #expect(list.features.map(\.needs) == [[], [1, 4], [], []])
+        #expect(list.mvpCount == 3)
+        #expect(FeatureList.parse(list.markdown) == list)
+    }
+
     @Test func decisionsRoundTripNewestFirst() throws {
         let date = try Date("2026-11-23T12:00:00Z", strategy: .iso8601)
         let decisions = [

@@ -230,6 +230,11 @@ import MelSystem
         contextErrors[project.id] = nil
         let folder = project.folder
         guard !(await ProjectStore.isEmpty(project: folder)) else { contextErrors[project.id] = "There is no code in this folder yet."; return }
+        // Mel wrote this project spec from the idea; a scan would replace it.
+        guard !specs.contains(where: { $0.project == folder && $0.size == .project }) else {
+            contextErrors[project.id] = "Mel wrote this project spec from your idea. Change it on its board."
+            return
+        }
         guard let runner = agentRunner() else { contextErrors[project.id] = "Claude Code isn't ready."; return }
         readingContext.insert(project.id)
         defer { readingContext.remove(project.id) }
@@ -294,6 +299,14 @@ import MelSystem
         hasLinearKey = false
     }
 
+    /// After a New project writes one of its files: the project spec as it is on disk now.
+    func reloadContext(of project: Project) async {
+        let folder = project.folder
+        let context = await Task.detached { ProjectStore.readContext(project: folder) }.value
+        contexts[project.id] = context
+        if let i = projects.firstIndex(where: { $0.id == project.id }) { projects[i].hasContext = context != nil }
+    }
+
     /// Settings › Specs "Add Rule" and a rule's remove button.
     func addRule(_ rule: String, to project: Project) async throws {
         contexts[project.id] = try await ProjectStore.addRule(rule, project: project.folder)
@@ -342,7 +355,9 @@ import MelSystem
             ideaProjects.insert(project.id)
             projectID = project.id
         }
-        let folder = SpecStore.freeFolder(name: name, in: project.folder.appending(path: "specs", directoryHint: .isDirectory))
+        // A New project's spec is the project spec (V3.md §2).
+        let folder = size == .project ? ProjectStore.contextFolder(project: project.folder)
+            : SpecStore.freeFolder(name: name, in: project.folder.appending(path: "specs", directoryHint: .isDirectory))
         let spec = Spec(name: name, idea: idea, size: size, folder: folder, fillGaps: fillGaps, whenThen: whenThen, language: specLanguage)
         try SpecStore.create(spec)
         specs.append(spec)
@@ -381,8 +396,9 @@ import MelSystem
             saveLibrary()
         }
         let current = SpecStore.specFolder(slug: specs[i].folder.lastPathComponent, project: project.folder)
-        let folder = SpecStore.freeFolder(name: name, in: current.deletingLastPathComponent())
-        try await ProjectStore.move(current, to: folder)
+        // `specs/project/` keeps its name.
+        let folder = specs[i].size == .project ? current : SpecStore.freeFolder(name: name, in: current.deletingLastPathComponent())
+        if folder != current { try await ProjectStore.move(current, to: folder) }
         specs[i].name = name
         specs[i].folder = folder
         return folder

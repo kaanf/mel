@@ -4,7 +4,7 @@ import Testing
 
 struct ModelsTests {
     @Test func docKindFileName() {
-        #expect(DocKind.allCases.map(\.fileName) == ["PRODUCT.md", "REQUIREMENTS.md", "EXPERIENCE.md", "ARCHITECTURE.md", "TASKS.md", "SPEC.md"])
+        #expect(DocKind.allCases.map(\.fileName) == ["PRODUCT.md", "REQUIREMENTS.md", "EXPERIENCE.md", "ARCHITECTURE.md", "TASKS.md", "SPEC.md", "FEATURES.md"])
         #expect(DocKind.requirements.title == "Requirements")
     }
 
@@ -12,6 +12,8 @@ struct ModelsTests {
         #expect(SpecSize.quickFix.files == [.spec])
         #expect(SpecSize.feature.files == [.requirements, .architecture, .tasks])
         #expect(SpecSize.product.files == [.product, .requirements, .experience, .architecture, .tasks])
+        #expect(SpecSize.project.files == [.product, .architecture, .experience, .features])
+        #expect(!SpecSize.project.hasAnalyze && !SpecSize.project.needsProject)
         #expect(SpecSize.feature.file(after: .requirements) == .architecture)
         #expect(SpecSize.feature.file(after: .tasks) == nil)
         #expect(Spec(name: "Fix", idea: "x", size: .quickFix, folder: URL(filePath: "/p/specs/fix")).docs == [.spec: .locked])
@@ -20,11 +22,11 @@ struct ModelsTests {
 
     @Test func sizeIsGuessedFromTheWords() {
         #expect(SpecSize.guess(from: "Two quick taps on Book create two bookings. Fix it.", hasProject: true) == .quickFix)
-        #expect(SpecSize.guess(from: "An app for my yoga studio where members book classes.", hasProject: true) == .product)
+        #expect(SpecSize.guess(from: "An app for my yoga studio where members book classes.", hasProject: true) == .project)
         #expect(SpecSize.guess(from: "Members can filter the weekly schedule by teacher.", hasProject: true) == .feature)
         #expect(SpecSize.guess(from: "Migrate the booking store from Room to SQLDelight.", hasProject: true) == .technical)
         #expect(SpecSize.technical.files == [.architecture, .requirements, .tasks])
-        #expect(SpecSize.guess(from: "The login screen crashes.", hasProject: false) == .product)   // nothing to fix without code
+        #expect(SpecSize.guess(from: "The login screen crashes.", hasProject: false) == .project)   // nothing to fix without code
     }
 
     /// V2-30: two features in one idea are offered as two specs; one feature isn't.

@@ -213,7 +213,7 @@ struct NewView: View {
         Button {
             // Only a new product works without a project.
             guard project != nil else { return }
-            let order = SpecSize.allCases
+            let order = SpecSize.newSizes
             size = order[(order.firstIndex(of: planned)! + 1) % order.count]
         } label: {
             HStack(spacing: Theme.Space.x6) {
@@ -236,13 +236,14 @@ struct NewView: View {
         case .quickFix: "1 file"
         case .feature, .technical: "in \(project?.name ?? "")"
         case .product: "new folder"
+        case .project: "project spec, then features"
         }
     }
 
     /// Why Mel guessed this size, under the box.
     private var note: String {
         if !state.agent.isReady { return "Claude Code isn’t ready. Check Settings › Agents." }
-        guard let project else { return "Mel makes a new folder for it and also plans the screens." }
+        guard let project else { return "Mel makes a new folder for it, writes the project spec first, then plans one feature at a time." }
         let why = if size != nil {
             "You picked \(planned.boardLabel)."
         } else {
@@ -251,6 +252,7 @@ struct NewView: View {
             case .feature: "Sounds like a change to \(project.name), so Mel plans it on top of your code."
             case .technical: "Sounds like a change to how \(project.name) is built, so Mel designs it first, then what must keep working."
             case .product: "Sounds like a new app, so Mel also plans the screens."
+            case .project: "Sounds like a new app, so Mel writes the project spec first, then plans one feature at a time."
             }
         }
         return why + " Click the chip if it’s wrong."
@@ -258,7 +260,7 @@ struct NewView: View {
 
     private func start() {
         guard canStart else { return }
-        if planned == .product {
+        if !planned.needsProject {
             home = RepoChoice(place: state.github.login == nil ? .mac : .newRepo, name: RepoChoice.repoName(name))
             isNaming = true
         } else {
@@ -312,7 +314,7 @@ struct NewView: View {
                 (name, idea) = (SpecSize.splitName(parts[0]), parts[0])
             }
             // A new product gets its own folder; a feature or a fix goes into the project.
-            _ = try state.createSpec(name: name, idea: idea, size: planned, project: planned == .product ? nil : project, fillGaps: fillsGaps, whenThen: writesWhenThen, files: files)
+            _ = try state.createSpec(name: name, idea: idea, size: planned, project: planned.needsProject ? project : nil, fillGaps: fillsGaps, whenThen: writesWhenThen, files: files)
             onStart()
         } catch {
             self.error = error.localizedDescription

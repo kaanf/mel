@@ -272,6 +272,49 @@ enum PreviewData {
         spec.tokens = [.questions: 2_100, .product: 4_800, .requirements: 7_400]
         return spec
     }()
+    // MARK: New project (V3-0, V3-1)
+
+    static func projectSpec(_ statuses: DocStatus...) -> Spec {
+        var docs = SpecSize.project.allLocked
+        for (kind, status) in zip(SpecSize.project.files, statuses) { docs[kind] = status }
+        return Spec(name: "Kingdom and Dynasty", idea: "A seasonal medieval strategy game for phones and the web.", size: .project, folder: folder, stage: .board, docs: docs, questions: allAnswered)
+    }
+
+    static let projectDocuments: [DocKind: String] = [
+        .product: "# Product\n\n## Problem\n\nA seasonal medieval strategy game for phones and the web.\n",
+        .architecture: "# Architecture\n\n## Stack\n\nGodot client, Kotlin server, PostgreSQL.\n\n## Modules\n\n- Client — client/\n- Server — server/\n- Economy — server/economy\n\n## Rules\n\n- Every server change gets a test.\n",
+        .experience: "# Experience\n\n## Screens and states\n\n| Screen | What it shows | States |\n|---|---|---|\n| Map | The realm | Default, Loading |\n| Fief | One fief | Default, Empty |\n",
+        .features: """
+            # Features
+
+            ## 1. Accounts and sign-in · Done
+            Players create an account and sign in with email.
+            Spec: specs/accounts-and-sign-in/
+
+            ## 2. Dynasty creation · Building
+            A player founds a dynasty and picks a starting fief.
+            Spec: specs/dynasty-creation/
+
+            ## 3. Market and prices · Planned
+            Players buy and sell goods at prices set by supply.
+            Needs: 2
+
+            ## 4. Trade contracts · Planned
+            Two players agree a delivery; the goods are held until it arrives.
+            Needs: 3
+
+            <!-- MVP line -->
+
+            ## 5. Marriage and heirs · Planned
+            Dynasties marry; children inherit when the head dies.
+            Needs: 2
+
+            """,
+    ]
+
+    static let projectWritingSession = SpecSession.preview(projectSpec(.approved, .writing), documents: projectDocuments.filter { $0.key == .product }, work: .drafting(.architecture))
+    static let projectSession = SpecSession.preview(projectSpec(.approved, .approved, .approved, .approved), documents: projectDocuments, decisions: boardDecisions)
+
     static let boardWaitingSession = SpecSession.preview(boardWaiting, documents: boardDocuments.filter { $0.key == .product || $0.key == .requirements }, decisions: boardDecisions)
 
     /// EXPERIENCE.md being written: the working line under the toolbar, the pulsing file dot.

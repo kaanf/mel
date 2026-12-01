@@ -9,15 +9,21 @@ public enum Prompt: String, CaseIterable, Sendable {
     case project, intake
     /// V2-42 Ask Mel: a reply about one intake question; nothing is written.
     case ask
-    case product, requirements, experience, architecture, tasks, spec
+    case product, requirements, experience, architecture, tasks, spec, features
+    /// A New project's ARCHITECTURE.md and EXPERIENCE.md: the whole product, before any feature or criterion.
+    case projectArchitecture = "project-architecture", projectExperience = "project-experience"
     /// One patch run across the written files; replies with a `Change`.
     case change
     /// Streams a whole file again, only after a change couldn't be placed (OQ #25).
     case rewrite, analyze
     case `continue`
 
-    public init(drafting kind: DocKind) {
-        self = Prompt(rawValue: kind.rawValue)!
+    public init(drafting kind: DocKind, size: SpecSize) {
+        switch (kind, size) {
+        case (.architecture, .project): self = .projectArchitecture
+        case (.experience, .project): self = .projectExperience
+        default: self = Prompt(rawValue: kind.rawValue)!
+        }
     }
 
     /// The template with each `{{key}}` replaced by `values[key]` in one pass, so values that

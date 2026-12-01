@@ -220,6 +220,43 @@ final class BoardSessionTests {
         #expect(try await onDisk(session, ".mel/approved/REQUIREMENTS.md") == session.documents[.requirements])
     }
 
+    /// V3: New project writes `specs/project/` one file at a time; no check run; every write reaches the
+    /// project spec the other specs read; the list is edited in Swift; the scan doesn't replace it.
+    @Test func newProjectWritesTheProjectSpec() async throws {
+        let features = "# Features\n\n## 1. Book a class · Planned\nMembers book.\n\n## 2. Waitlist · Planned\nMembers wait.\nNeeds: 1\n\n<!-- MVP line -->\n\n## 3. Gift cards · Planned\nMembers give.\n"
+        let (session, runner) = try makeSession([
+            [.done(result: noQuestions)],
+            file("# Product\n\n## Problem\n\nBooking.\n", session: "s1"),
+            file("# Architecture\n\n## Modules\n\n- Booking — Sources/Booking\n\n## Rules\n\n- Small PRs\n"),
+            file("# Experience\n\n## Navigation\n\nTabs.\n"),
+            file(features),
+        ], size: .project)
+        #expect(session.spec.folder.path().hasSuffix("/specs/project/"))
+        await session.start()
+        try await wait { session.spec.isReady }
+        #expect(runner.requests.count == 5)   // intake and four files, no check
+        #expect(runner.requests[1].prompt.contains("(none: these files are the project spec)"))
+        #expect(runner.requests[2].prompt.contains("You are writing ARCHITECTURE.md for the project spec"))
+        #expect(runner.requests[4].prompt.contains("You are writing FEATURES.md"))
+        await session.flush()
+        let project = try #require(app?.projects.first)
+        try await wait { self.app?.contexts[project.id]?.features == features }
+        #expect(app?.contexts[project.id]?.rules == ["Small PRs"])
+        #expect(app?.projects.first?.hasContext == true)
+
+        session.editFeatures { $0.move(1, by: 1) }
+        #expect(FeatureList.parse(session.documents[.features] ?? "").features.map(\.title) == ["Book a class", "Gift cards", "Waitlist"])
+        #expect(try await onDisk(session, "FEATURES.md") == session.documents[.features])
+        #expect(try await onDisk(session, ".mel/approved/FEATURES.md") == session.documents[.features])
+        #expect(session.spec.docs[.features] == .approved)
+
+        // An idea's folder has no code to scan; once it has, the scan still leaves Mel's project spec alone.
+        try "x".write(to: project.folder.appending(path: "main.swift"), atomically: true, encoding: .utf8)
+        await app?.readContext(of: project)
+        #expect(app?.contextErrors[project.id] == "Mel wrote this project spec from your idea. Change it on its board.")
+        #expect(runner.requests.count == 5)
+    }
+
     @Test func skipAndWriteItNowCostNoExtraRun() async throws {
         let (session, runner) = try makeSession([
             [.done(result: intake)],

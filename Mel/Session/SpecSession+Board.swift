@@ -141,7 +141,7 @@ extension SpecSession {
         }
         guard ran else { return }
         if spec.isReady {
-            app?.notify("\(spec.name) is ready", "The plan is written. Open Mel to start building.", nil)
+            app?.notify("\(spec.name) is ready", spec.size == .project ? "The project spec and the feature list are written." : "The plan is written. Open Mel to start building.", nil)
         } else if !spec.openCards.isEmpty {
             let count = spec.openCards.count
             app?.notify("Mel needs you", "\(count) \(count == 1 ? "question" : "questions") about \(spec.name).", nil)
@@ -171,7 +171,7 @@ extension SpecSession {
         var values = await promptValues(drafting: kind)
         if partial.isEmpty { values["approved"] = filesText(spec.size.files.prefix { $0 != kind }.filter(spec.written.contains)) }
         let prompt = partial.isEmpty
-            ? Prompt(drafting: kind).build(values, fillGaps: spec.fillGaps, whenThen: spec.whenThen ?? true, language: spec.language)
+            ? Prompt(drafting: kind, size: spec.size).build(values, fillGaps: spec.fillGaps, whenThen: spec.whenThen ?? true, language: spec.language)
             : Prompt.continue.build(["file": kind.fileName, "partial": partial], whenThen: spec.whenThen ?? true, language: spec.language)
         switch await stream(kind, prompt: prompt, step: TokenStep(file: kind), from: partial) {
         case .stopped(.sessionNotFound):
@@ -211,6 +211,20 @@ extension SpecSession {
         spec.conversation?.edited(.requirements, from: text, to: moved)
         saveSnapshot(.requirements)
         refreshChecks()
+    }
+
+    /// V3-1: Move, Remove and Add feature edit FEATURES.md in Swift, at once and with no run; only once the
+    /// project spec is ready, so no answer is waiting to patch the list.
+    func editFeatures(_ edit: (inout FeatureList) -> Void) {
+        guard spec.size == .project, spec.isReady, work == .idle, let text = documents[.features] else { return }
+        var list = FeatureList.parse(text)
+        edit(&list)
+        let edited = list.markdown
+        guard edited != text else { return }
+        documents[.features] = edited
+        write(edited, for: .features)
+        spec.conversation?.edited(.features, from: text, to: edited)
+        saveSnapshot(.features)
     }
 
     /// What Remove… on a story card would take with it.

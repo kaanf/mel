@@ -192,6 +192,8 @@ extension SpecSession {
         io = Task { [io] in
             await io?.value
             do { try await store.write(text, for: kind) } catch { problems[place] = error.localizedDescription }
+            // The project spec's files are what every other spec of the project reads.
+            if spec.size == .project, let app { await app.reloadContext(of: Project(folder: spec.project)) }
         }
     }
 
@@ -215,7 +217,11 @@ extension SpecSession {
 
     func intakePrompt() async -> String {
         var values = await promptValues(drafting: spec.size.files[0])
-        values["size"] = spec.size == .product ? "Product" : spec.size.boardLabel
+        values["size"] = switch spec.size {
+        case .product: "Product"
+        case .project: "New project: the project spec (what it is, how it is built and looks, and its features in build order)"
+        default: spec.size.boardLabel
+        }
         values["topics"] = spec.size.topics.map { "- \($0)" }.joined(separator: "\n")
         values["count"] = String(spec.size.intakeQuestions)
         values["kinds"] = spec.size.kindsText
@@ -240,7 +246,7 @@ extension SpecSession {
         let attachments = spec.attachments.map { "- specs/\(slug)/.mel/attachments/\($0.fileName)" }
         let held = spec.conversation == nil ? nil : "(earlier in this conversation)"
         return ["name": spec.name, "idea": held ?? spec.idea, "files": spec.size.filesText,
-                "project": held ?? project ?? "(no project spec yet)",
+                "project": held ?? (spec.size == .project ? "(none: these files are the project spec)" : project ?? "(no project spec yet)"),
                 "attachments": attachments.isEmpty ? "(none)" : attachments.joined(separator: "\n"),
                 "answers": spec.answersText, "decide": spec.decideText, "steps": kind.stepsText,
                 "today": today.flatMap { $0.areas.isEmpty ? nil : $0.promptText(about: spec.idea + "\n" + spec.answersText) }

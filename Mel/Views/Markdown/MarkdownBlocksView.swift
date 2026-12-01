@@ -497,6 +497,7 @@ extension DocSummary {
         case .experience: "\(count(flows, "flow", "flows")), \(count(screens, "screen", "screens"))."
         case .architecture, .spec: "\(count(sections, "section", "sections"))."
         case .tasks: "\(count(tasks, "task", "tasks")), each linked to criteria."
+        case .features: "\(count(sections, "feature", "features")) in build order."
         }
     }
 

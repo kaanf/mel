@@ -27,7 +27,8 @@ Deleting `.mel/` loses the pipeline state, never the spec itself.
 |---|---|
 | Quick fix | SPEC.md |
 | Feature | REQUIREMENTS, ARCHITECTURE, TASKS |
-| Product | PRODUCT, REQUIREMENTS, EXPERIENCE, ARCHITECTURE, TASKS |
+| Product (V2 specs only; New offers New project) | PRODUCT, REQUIREMENTS, EXPERIENCE, ARCHITECTURE, TASKS |
+| New project | PRODUCT, ARCHITECTURE, EXPERIENCE, FEATURES, in `specs/project/` (the project spec; no check run) |
 
 ## Shared conventions
 

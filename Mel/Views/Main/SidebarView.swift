@@ -362,6 +362,7 @@ extension Spec {
             guard let open = asked.firstIndex(where: { $0.answer == nil }) else { return "Reading your idea" }
             return "Question \(open + 1) of \(asked.count)"
         }
+        if size == .project, isReady { return "Project spec ready" }
         if stage == .done || isReady { return "Ready to build" }
         if docs.values.contains(.edited) { return builtOnEdit.isEmpty ? "Edited by you" : "\(builtOnEdit.count) \(builtOnEdit.count == 1 ? "file" : "files") to update" }
         if unplacedChange != nil { return "Rewrite or cancel?" }
