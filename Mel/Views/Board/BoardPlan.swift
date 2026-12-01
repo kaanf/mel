@@ -2,7 +2,7 @@ import SwiftUI
 import MelSpec
 
 /// The board's center while no file is open: Plan (stories in First version and Later),
-/// Flow (New product) and Roadmap. The plan is the files' summary; Flow and Roadmap need no agent run.
+/// Flow (a spec with EXPERIENCE.md) and Roadmap. The plan is the files' summary; Flow and Roadmap need no agent run.
 struct BoardPlan: View {
     let session: SpecSession
     /// Opens a file in the board's center (a Flow card opens EXPERIENCE.md).

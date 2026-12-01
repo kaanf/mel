@@ -87,7 +87,7 @@ public actor SpecStore {
         folder.appending(path: kind.fileName)
     }
 
-    // MARK: Approved snapshots (`.mel/approved/<FILE>.md`, for C1's diff and Undo)
+    // MARK: Approved snapshots (`.mel/approved/<FILE>.md`, for the edit banner's diff and Undo)
 
     public func snapshot(_ kind: DocKind) -> String? {
         try? String(contentsOf: snapshotURL(kind), encoding: .utf8)

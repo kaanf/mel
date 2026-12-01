@@ -21,7 +21,7 @@ public struct BugReport: Codable, Hashable, Sendable {
     }
 }
 
-/// AGENTS.md: Mel owns only the block between its markers (V2.md §5 Handoff).
+/// AGENTS.md: Mel owns only the block between its markers (SPEC-FORMAT.md).
 public enum AgentsFile {
     public static let begin = "<!-- mel:begin -->"
     public static let end = "<!-- mel:end -->"

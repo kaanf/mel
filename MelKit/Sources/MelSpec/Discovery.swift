@@ -1,6 +1,6 @@
 import Foundation
 
-/// The one-shot intake reply (V2.md §5 Intake): every round-1 question and the coverage list.
+/// The one-shot intake reply (AGENT-INTEGRATION.md › Stage protocols): every round-1 question and the coverage list.
 public struct Intake: Hashable, Sendable {
     /// A short Title Case name for the spec, used when the user typed none.
     public var name: String?

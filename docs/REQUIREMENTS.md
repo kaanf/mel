@@ -39,12 +39,12 @@ As a user, I want to point Mel at my code or at nothing, so that I can begin in 
 
 As a user, I want one box to write in, so that I do not have to classify my own request.
 
-- 4.1 New SHALL ask for the idea only. A Feature or Quick fix is named by the intake; WHEN the user starts a New product, THE APP SHALL ask its name once ("Let Mel name it" leaves it to the intake). A spec can be renamed from its sidebar menu.
-- 4.2 WHEN the box has text, THE APP SHALL guess the size from the words, with no agent run: a bug is a Quick fix, a new app a New product, anything else a Feature; without a project it is always a New product.
-- 4.3 THE APP SHALL show the guess as one chip with a one-line reason; WHEN the user clicks the chip, THE APP SHALL cycle Quick fix, Feature, New product and say "You picked …".
+- 4.1 New SHALL ask for the idea only. A Feature or Quick fix is named by the intake; WHEN the user starts a New project, THE APP SHALL ask its name once ("Let Mel name it" leaves it to the intake). A spec can be renamed from its sidebar menu.
+- 4.2 WHEN the box has text, THE APP SHALL guess the size from the words, with no agent run: a bug is a Quick fix, a refactor or migration a Technical change, a new app a New project, anything else a Feature; without a project it is always a New project.
+- 4.3 THE APP SHALL show the guess as one chip with a one-line reason; WHEN the user clicks the chip, THE APP SHALL cycle Quick fix, Feature, Technical change, New project and say "You picked …".
 - 4.4 THE APP SHALL let the user add files with the attach button or by dropping them on the box, and copy them into the spec's folder.
 - 4.5 WHEN the box is empty, THE APP SHALL offer three examples that fill it.
-- 4.6 WHEN the user presses Start (⌘↩), THE APP SHALL create `specs/<slug>/` in the project, or a new project folder for a New product, select the spec and open its board.
+- 4.6 WHEN the user presses Start (⌘↩), THE APP SHALL create `specs/<slug>/` in the project, or a new project folder for a New project, select the spec and open its board.
 
 ## 5. Answer in one inbox
 
@@ -68,8 +68,8 @@ As a user, I want Mel to write the files without me reading each one, so that I 
 - 6.3 WHILE a file waits for answers, THE APP SHALL say so in the toolbar pill and in Files ("ARCHITECTURE.md starts after 2 answers") and offer "Write it now".
 - 6.4 WHEN the user clicks "Write it now", THE APP SHALL mark the open cards as guesses with no agent run and start the next file (OQ #32).
 - 6.5 THE APP SHALL show four file states only: Ready, Writing, Needs you and Waiting.
-- 6.6 THE APP SHALL show the plan from the files: stories in First version and Later, what it must also do, Flow (New product only: each flow's screens with their states, missing states flagged) and Roadmap (TASKS.md's phases, their tasks and the criteria each covers), built from the files with no agent run.
-- 6.7 AFTER the last file of a Feature or New product, THE APP SHALL check coverage by ID itself and run one agent check for contradictions; "Check again" runs it on request (OQ #33).
+- 6.6 THE APP SHALL show the plan from the files: stories in First version and Later, what it must also do, Flow (a spec with EXPERIENCE.md only: each flow's screens with their states, missing states flagged) and Roadmap (TASKS.md's phases, their tasks and the criteria each covers), built from the files with no agent run.
+- 6.7 AFTER the last file of a Feature, a Technical change or a New product from before V3, THE APP SHALL check coverage by ID itself and run one agent check for contradictions; "Check again" runs it on request (OQ #33).
 - 6.8 WHEN everything is written, answered and applied, THE APP SHALL show "Plan is ready" and enable Start Building.
 - 6.9 THE APP SHALL post a notification when the plan is ready, when Mel needs answers, and when the agent stops.
 

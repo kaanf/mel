@@ -17,10 +17,10 @@ struct NewView: View {
     @State private var files: [URL] = []
     @State private var isAttaching = false
     @State private var error: String?
-    /// A New product gets its own folder, so Start asks what it is called first.
+    /// A New project gets its own folder, so Start asks what it is called first.
     @State private var isNaming = false
     @State private var name = ""
-    /// GH-2: where the new product's code lives.
+    /// GH-2: where the new project's code lives.
     @State private var home = RepoChoice(place: .mac)
     @State private var isCreating = false
     /// The spec was made but GitHub failed: New closes once the alert is read.

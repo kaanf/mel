@@ -399,7 +399,7 @@ import MelSystem
     // MARK: - Specs
 
     /// V2-1 Start. Creates `specs/<slug>/` in `project` and copies attachments, then selects the spec;
-    /// the board then calls `start()` on the session. Without a project (New product only) a new
+    /// the board then calls `start()` on the session. Without a project (New project only) a new
     /// project folder is made under `parent`, by default `~/Developer` (created if missing), and
     /// becomes the current project. Name it `Spec.untitledName` to let intake name it.
     func createSpec(name: String, idea: String, size: SpecSize, project: Project?, parent: URL? = nil, fillGaps: Bool = true, whenThen: Bool = true, files: [URL] = [], logs: [String] = []) throws -> SpecSession {

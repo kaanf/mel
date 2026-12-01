@@ -24,11 +24,11 @@ Mel: native macOS app (macOS 26+, shipped as a notarized DMG) that turns an idea
 - Architecture and data model: `docs/DESIGN.md`
 - CLI integration: `docs/AGENT-INTEGRATION.md`
 - Generated file format: `docs/SPEC-FORMAT.md`
-- Work order: `docs/ROADMAP.md` waves and steps (reference the step in commits, like `8.5`). `docs/TASKS.md` is the v1 plan, kept as history
+- Work order: `docs/ROADMAP.md` waves and steps (reference the step in commits, like `8.5`)
 - The flow and its two product rules (say anything, token budget): `docs/V2.md` §0, `docs/design/v2/FLOW.md` › V2 sections
 - Undecided points: `docs/OPEN-QUESTIONS.md` (don't silently decide them; ask)
 - Plan and status: `docs/ROADMAP.md`
-- Next target (Wave 12): `docs/V3.md`, a project spec written once and one spec per feature
+- The project model (Wave 12, v0.23): `docs/V3.md`, a project spec written once and one spec per feature
 
 ## Priority
 
