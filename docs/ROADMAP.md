@@ -203,6 +203,8 @@ Gate G12: a new product's spec tokens (project spec + first feature) no more tha
 
 **On `main`, not released:**
 
+- Wave 12 decided and drawn, no code yet: a project spec written once (`specs/project/`) and one spec per feature ([V3.md](V3.md), OQ #56–62, canvas V3-0 to V3-3). Next: 12.1.
+
 **Open follow-ups:**
 
 - v0.17 not yet seen in a real run: Ask Mel (OQ #54); tests written before each task by Claude Code or Codex, Your turn (OQ #55), and Codex's real token use; Mel's own edits told as edits (OQ #36). Kingdom and Dynasty's task 2 (Godot client) is ready to run again: GUT is set up.
