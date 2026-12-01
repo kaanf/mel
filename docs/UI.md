@@ -86,7 +86,7 @@ A 272 pt panel (drawn 244) inset 8 pt in the white window. A spec row's menu has
 | V2-40 Undo them on a failed check | not shown | The run committed before Mel's check; Let Claude Code fix it goes on in the same run |
 | V2-36 checks ticking one by one | a part's criteria turn together when its `Verify` runs | OQ #52 |
 | V2-3 for a Quick fix | one task, "the fix SPEC.md describes", no check command: done once its commit is there | SPEC.md has no TASKS.md |
-| "Task 3 of 7", "Merged yesterday" in the sidebar | "Building with Claude Code", "Built"; the user moves a spec to Done | OQ #34: Mel doesn't watch the coding agent |
+| "Merged yesterday" in the sidebar | "Merged · #12", "Pull request #12" or "First version built"; "Task 3 of 7" is built as drawn | Mel keeps no merge date |
 | "Save specs to", Settings › Advanced | hidden | Not configurable; nothing to hold |
 | "Read 2 days ago" in Settings › Specs | left out | No date kept |
 | Quick fix chip "1 question, 1 file" | "1 file" | The intake may ask two |
