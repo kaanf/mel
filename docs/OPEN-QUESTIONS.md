@@ -52,6 +52,12 @@
 | 60 | EXPERIENCE: project or feature? | **Project EXPERIENCE.md (user, 2026-12-01)** holds navigation, the screens map and visual direction; a feature's screens and flows go in its own REQUIREMENTS.md stories (no feature EXPERIENCE.md) | 2026-12-01 |
 | 61 | What happens to the New product size? | **It becomes New project (user, 2026-12-01):** writes the project spec and FEATURES.md, then starts feature 1. On New: Quick fix, Feature, Technical, New project (New project only without code, as today) | 2026-12-01 |
 | 62 | Move Kingdom and Dynasty to the new layout? | **No (user, 2026-12-01).** It stays a single V2 spec; the new layout is for new projects | 2026-12-01 |
+| 9 | Keep `.mel/` in Git? | **No:** the spec commit excludes it by pathspec | 2026-12-01 |
+| 14 | Settings tabs | **Built:** General, Agents, Models, Specs, Building | 2026-12-01 |
+| 16 | Apple Developer account | **Yes:** Team ID `SGWP227GBQ` ("Developer ID Application: Kaan Firat" in the login keychain); notarytool keychain profile `mel-notary` | 2026-12-01 |
+| 19 | Bundle identifier | **`com.kaanf.mel`** (Debug `com.kaanf.mel.debug`) | 2026-12-01 |
+| 34 | What moves a spec to Building and Done in the sidebar? | **Start Building moves it to Building; the last task done to Done; Reopen moves it back.** The row menu's Move to Building / Mark as Done stay | 2026-12-01 |
+| 35 | Which repos does Start list? | **The 5 most recently edited** in `~/Developer`; any other folder is dropped on the window or added from the sidebar's project menu | 2026-12-01 |
 | — | Guiding priority | **Performance, speed, least complexity.** One target, no dependencies, no merge engine, no auto-retries | 2026-11-23 |
 
 ## Open
@@ -60,16 +66,7 @@ Each has a recommended default that the other docs already assume; change the do
 
 | # | Question | Recommended default | Why it matters |
 |---|---|---|---|
-| 9 | Keep `.mel/` in Git? | **No** (excluded from the spec commit by pathspec) | App state is noise in the repo; the four files are the spec |
-| 10 | Should "Save in" create `<folder>/<slug>/specs` or allow an existing project folder? | Both: if the chosen folder is an existing repo, use `<folder>/specs` | Developers will point it at an existing repo |
-| 11 | Does the Jojo design system linked to the canvas matter for the native app? | **No**, use system components and semantic colors | None of the native screens use Jojo tokens |
-| 13 | What does the Discovery "Edit…" on the idea do after questions were answered? | Edit the idea; agent re-checks coverage, answers kept | Undefined in the design |
-| 14 | Settings tabs General, Specs, Advanced aren't designed | Use the proposal in UI.md | Needed for M3 3.2 |
-| 15 | Telemetry / crash reporting? | None in MVP | Privacy promise: Mel makes no network calls |
-| 19 | Bundle identifier | `com.kaanf.mel` (placeholder until the Apple Developer account is set up) | Needed in Wave 0 |
-| 34 | What moves a spec to Building and Done in the sidebar? | **Decided by the V2-3 Build design (2026-11-27):** the first Copy prompt moves it to Building, the last task done (its check passed, or marked done) to Done; Reopen moves it back. Mel still doesn't watch the agent: the user presses Check it, and Mel runs the task's check. The sidebar shows "Task 3 of 7"; "Merged yesterday" stays out. The row menu's Move to Building / Mark as Done stay | The canvas draws progress Mel can't see without tracking the agent's work |
-| 35 | Which repos does Start list? | **The 5 most recently edited** in `~/Developer`; any other folder is dropped on the window or added from the sidebar's project menu | A long list pushes Start off the screen |
+| 15 | Telemetry / crash reporting? | None in MVP | Privacy: Mel sends nothing about how it is used |
 | 43 | Run tasks of one step at the same time? | **Later, opt-in** (Settings › Specs › Run tasks: One at a time, the default, or At the same time when possible): each task in its own git worktree, merged into the spec branch when it's done. Not before one-at-a-time runs are measured | Parallel runs need worktrees and merges; one at a time needs neither |
-| 16 | Apple Developer account (for Developer ID + notarization) available? | **Yes**: Team ID `SGWP227GBQ` ("Developer ID Application: Kaan Firat" in the login keychain); notarytool keychain profile `mel-notary` | Without it the DMG triggers Gatekeeper warnings |
 | 50 | One Claude Code session across a spec's tasks? | **No** until measured: a fresh session per task | Most of a task's tokens is Claude Code's fixed start written to the cache again in every session (G9 measurement); one session would save that but grows the context and mixes tasks |
 | 51 | Should Tell Mel answer questions about the spec without changing files? | **Not yet**; decide before building | It costs a run like a change, with no patch; the user may expect Tell Mel to edit |
