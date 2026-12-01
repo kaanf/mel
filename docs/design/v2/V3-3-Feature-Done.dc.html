@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!--
+MEL SCREEN V3-3 · Feature built, update the project spec (proposal, 2026-12-01; docs/V3.md §3 "Feature done", OQ #58, #59)
+Replaces V2-34 for a project with a project spec. When a feature's last task is merged, its changes go into the project spec,
+  in Swift (no agent run), one commit, with Undo:
+  How it works today: the criteria's delta tags into specs/current/ (as V2-34).
+  ARCHITECTURE.md: the feature's {old, new} patches applied to specs/project/ARCHITECTURE.md (a patch that no longer places
+    raises V2-7).
+  Decisions: the feature's decisions, the lasting ones ticked by default; ticked ones move to specs/project/DECISIONS.md,
+    the rest stay in the feature's own DECISIONS.md.
+  FEATURES.md: the feature → Done.
+Actions: Update and plan the next feature (→ V3-2 for the next Planned one), Update only (→ V3-1), Not now (a link stays
+  on the built banner, as V2-34).
+-->
+<title>Feature built, update the project spec (V3-3)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#0066d6}a:hover{color:#0066d6}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 100%; min-height: 880px; padding: 40px; background: #dfe0e5; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #1d1d1f; -webkit-font-smoothing: antialiased">
+<div style="max-width: 1280px; margin: 0 auto; min-height: 800px; display: flex; flex-wrap: wrap; background: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.1), 0 12px 40px rgba(0,0,0,0.15), 0 40px 80px rgba(0,0,0,0.1)">
+
+<nav aria-label="Project" style="flex: 0 0 244px; margin: 8px 0 8px 8px; border-radius: 12px; background: rgba(245,245,247,0.86); box-shadow: 0 0 0 0.5px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.05); display: flex; flex-direction: column">
+<div style="height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 12px">
+<span style="display: block; width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></span>
+<span style="display: block; width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></span>
+<span style="display: block; width: 12px; height: 12px; border-radius: 50%; background: #28c840"></span>
+</div>
+<div style="padding: 0 8px 8px">
+<a href="V3-1-Project-Features.dc.html" style="width: 100%; box-sizing: border-box; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.06); color: #1d1d1f; text-decoration: none">
+<span aria-hidden="true" style="flex: 0 0 26px; width: 26px; height: 26px; border-radius: 7px; background: #fbe1ae; display: flex; align-items: center; justify-content: center; font-size: 12px; line-height: 16px; font-weight: 700; color: #8a4b00">K</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 13px; line-height: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">kingdom-and-dynasty</span>
+<span style="font-size: 11px; line-height: 14px; color: #6e6e73">{{projectSub}}</span>
+</span>
+</a>
+</div>
+<div style="flex: 1; padding: 6px 8px 0; display: flex; flex-direction: column; gap: 12px; overflow: auto">
+<div style="display: flex; flex-direction: column; gap: 1px">
+<span style="padding: 0 8px 2px; font-size: 11px; line-height: 14px; font-weight: 600; color: #6e6e73">Project spec</span>
+<sc-for list="{{projectFiles}}" as="f" hint-placeholder-count="4">
+<a href="#" style="min-height: 30px; display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 8px; color: #1d1d1f; text-decoration: none">
+<svg width="13" height="15" viewBox="0 0 13 15" fill="none" stroke="#6e6e73" stroke-width="1.2" aria-hidden="true"><path d="M2 1.5h6l3 3v9H2z"></path><path d="M8 1.5v3h3"></path></svg>
+<span style="flex: 1; font-size: 13px; line-height: 18px">{{f}}</span>
+<span style="flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: #248a3d"></span>
+</a>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 1px">
+<span style="padding: 0 8px 2px; font-size: 11px; line-height: 14px; font-weight: 600; color: #6e6e73">{{featuresHeading}}</span>
+<sc-for list="{{side}}" as="s" hint-placeholder-count="8">
+<a href="#" aria-current="{{s.current}}" style="{{s.row}}">
+<span style="{{s.dot}}"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{s.title}}</span><span style="font-size: 11px; line-height: 14px; color: #6e6e73">{{s.sub}}</span></span>
+</a>
+</sc-for>
+</div>
+</div>
+<div style="padding: 10px; display: flex; flex-direction: column; gap: 8px; border-top: 0.5px solid rgba(0,0,0,0.08)">
+<span style="height: 30px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 8px; background: rgba(0,122,255,0.1); font-size: 13px; line-height: 18px; font-weight: 600; color: #0058b9">New<span style="font-size: 11px; line-height: 14px; font-weight: 400">⌘N</span></span>
+<span style="height: 22px; display: flex; align-items: center; gap: 6px; padding: 0 4px; font-size: 11px; line-height: 14px; color: #6e6e73">
+<span style="width: 6px; height: 6px; border-radius: 50%; background: #248a3d"></span>
+<span style="flex: 1">Claude Code · Ready</span>
+</span>
+</div>
+</nav>
+
+<main style="flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column">
+<div style="min-height: 56px; display: flex; align-items: center; justify-content: center; padding: 8px 16px 8px 20px">
+<nav aria-label="Steps" style="height: 30px; display: flex; align-items: center; gap: 2px; padding: 2px; box-sizing: border-box; border-radius: 15px; background: rgba(0,0,0,0.05)">
+<sc-for list="{{journey}}" as="j" hint-placeholder-count="3">
+<a href="{{j.href}}" aria-current="{{j.current}}" style="{{j.style}}"><span aria-hidden="true" style="{{j.badge}}">{{j.mark}}</span>{{j.label}}</a>
+</sc-for>
+</nav>
+</div>
+
+<div style="flex: 1; display: flex; justify-content: center; padding: 8px 32px 40px">
+<div style="width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 18px">
+
+<div style="display: flex; align-items: flex-start; gap: 12px">
+<svg width="28" height="28" viewBox="0 0 16 16" aria-hidden="true" style="flex: 0 0 28px"><circle cx="8" cy="8" r="7.5" fill="#248a3d"></circle><path d="M4.6 8.2l2.2 2.2 4.6-4.8" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 12px; line-height: 16px; color: #6e6e73">Kingdom and Dynasty › Feature 4 of 8 · merged into main</span>
+<h1 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -0.02em">Production chains is built</h1>
+</div>
+</div>
+
+<sc-if value="{{pending}}" hint-placeholder-val="{{true}}">
+<section aria-label="Update the project spec" style="display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 16px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.04), 0 8px 24px rgba(0,0,0,0.06)">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600">Update the project spec</h2>
+<p style="margin: 0; font-size: 12px; line-height: 17px; color: #6e6e73">So the next feature starts from how the game is now. Mel does this itself: no agent run, one commit, Undo.</p>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 13px; line-height: 18px; font-weight: 600">How it works today</span><span style="font-size: 11px; line-height: 14px; color: #6e6e73">specs/current/</span></span>
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: #f5f5f7; font-size: 12px; line-height: 17px">
+<span><span style="display: inline-block; min-width: 54px; font-weight: 600; color: #1e7a35">+ 3 rules</span>production.md <span style="color: #6e6e73">· new area</span></span>
+<span><span style="display: inline-block; min-width: 54px; font-weight: 600; color: #8a5300">1 change</span>fief.md B-3.2 <span style="color: #6e6e73">· workshops now take workers from the fief</span></span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 13px; line-height: 18px; font-weight: 600">ARCHITECTURE.md</span><span style="font-size: 11px; line-height: 14px; color: #6e6e73">2 changes from this feature</span></span>
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; background: #f5f5f7; font-family: 'SF Mono', ui-monospace, Menlo, monospace; font-size: 11px; line-height: 16px">
+<span style="color: #6e6e73">## Modules</span>
+<span style="color: #1e7a35">+ Production — server/production (recipes, workshop ticks)</span>
+<span style="color: #6e6e73">## Data</span>
+<span style="color: #1e7a35">+ recipes (id, inputs, output, minutes); workshop_jobs (fief, recipe, started_at)</span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 13px; line-height: 18px; font-weight: 600">Decisions</span><span style="font-size: 11px; line-height: 14px; color: #6e6e73">ticked ones become project decisions; the rest stay with this feature</span></span>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{decisions}}" as="d" hint-placeholder-count="3">
+<label style="min-height: 36px; display: flex; align-items: center; gap: 10px; padding: 4px 4px; font-size: 12px; line-height: 17px">
+<input type="checkbox" checked="{{d.on}}" onChange="{{d.toggle}}" style="width: 16px; height: 16px; margin: 0; accent-color: #007aff">
+<span style="flex: 1"><span style="font-weight: 600">{{d.id}}</span> {{d.text}}</span>
+<span style="font-size: 11px; line-height: 14px; color: #6e6e73">{{d.note}}</span>
+</label>
+</sc-for>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; line-height: 18px; font-weight: 600">FEATURES.md</span>
+<span style="font-size: 12px; line-height: 17px; color: #3a3a3c">4 · Production chains → Done. Next: 5 · Market and prices.</span>
+</div>
+
+<div style="display: flex; gap: 8px; flex-wrap: wrap; padding-top: 4px">
+<a href="V3-2-Feature-Plan.dc.html" style="height: 32px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 16px; background: #007aff; font-size: 13px; line-height: 18px; font-weight: 600; color: #ffffff; text-decoration: none">Update and plan Market and prices<span style="font-size: 11px; line-height: 14px; font-weight: 400; opacity: 0.85">⌘↩</span></a>
+<button onClick="{{updateOnly}}" style="height: 32px; padding: 0 14px; border: 0; border-radius: 16px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.15); font: inherit; font-size: 13px; line-height: 18px; color: #1d1d1f">Update only</button>
+<button onClick="{{later}}" style="height: 32px; padding: 0 14px; border: 0; border-radius: 16px; background: transparent; font: inherit; font-size: 13px; line-height: 18px; color: #3a3a3c">Not now</button>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{updated}}" hint-placeholder-val="{{false}}">
+<p role="status" style="margin: 0; display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 12px; background: #f5f5f7; font-size: 13px; line-height: 18px; color: #3a3a3c">
+<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#248a3d"></circle><path d="M4.8 8.2l2.1 2.1 4.3-4.6" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span style="flex: 1">{{updatedText}}</span>
+<button onClick="{{undo}}" style="height: 28px; padding: 0 12px; border: 0; border-radius: 14px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.15); font: inherit; font-size: 12px; line-height: 16px; color: #1d1d1f">Undo</button>
+<a href="V3-1-Project-Features.dc.html" style="font-size: 12px; line-height: 16px">Features</a>
+</p>
+</sc-if>
+
+<sc-if value="{{deferred}}" hint-placeholder-val="{{false}}">
+<p style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 17px; color: #6e6e73">The project spec isn’t updated yet. The next feature won’t see this one’s changes until it is.<button onClick="{{undo}}" style="border: 0; background: transparent; padding: 0; font: inherit; font-size: 12px; line-height: 17px; color: #0066d6">Update the project spec</button></p>
+</sc-if>
+
+</div>
+</div>
+</main>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":880}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { mode: 'pending', keep: { 'D-12': true, 'D-14': true, 'D-15': false } };
+}
+journey(cur, links) {
+return ['Idea', 'Plan', 'Build'].map((label, i) => {
+const on = i === cur, done = i < cur, link = links[i];
+return {
+label: label, mark: done ? '✓' : String(i + 1), href: link || '#',
+current: on ? 'step' : 'false',
+style: 'height: 26px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 5px; border-radius: 13px; font-size: 12px; line-height: 16px; text-decoration: none; ' + (on ? 'background: #ffffff; font-weight: 600; color: #1d1d1f; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.1)' : 'color: ' + (done || link ? '#3a3a3c' : '#8e8e93')) + '; pointer-events: ' + (link && !on ? 'auto' : 'none'),
+badge: 'width: 16px; height: 16px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; line-height: 12px; font-weight: 700; ' + (on ? 'background: #007aff; color: #ffffff' : (done ? 'background: #248a3d; color: #ffffff' : 'background: rgba(0,0,0,0.08); color: #6e6e73'))
+};
+});
+}
+dot(s) {
+return 'flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; ' + ({ done: 'background: #248a3d', building: 'border: 1.5px solid #007aff', planned: 'border: 1.5px dashed #aeaeb2' }[s]);
+}
+renderVals() {
+const s = this.state;
+const updated = s.mode === 'updated';
+const ds = [
+{ id: 'D-12', text: 'Recipes are server data, not client code.', note: 'lasting' },
+{ id: 'D-14', text: 'Workshops keep producing while the player is offline.', note: 'lasting' },
+{ id: 'D-15', text: 'The workshop button reads Collect.', note: 'this feature only' }
+];
+const kept = ds.filter((d) => s.keep[d.id]).length;
+const sideList = [['Accounts and sign-in', 'done', 'Done'], ['Dynasty creation', 'done', 'Done'], ['Fief management', 'done', 'Done'], ['Production chains', 'done', updated ? 'Done' : 'Built · update the project spec'], ['Market and prices', 'planned', 'Next'], ['Trade contracts', 'planned', 'Planned'], ['King election and offices', 'planned', 'Planned'], ['Council and votes', 'planned', 'Planned']];
+return {
+projectSub: 'Project spec · 4 of 8 features',
+projectFiles: ['Product', 'Architecture', 'Experience', 'Decisions'],
+featuresHeading: 'Features · 4 of 8 done',
+side: sideList.map((x, i) => ({
+title: x[0], sub: x[2], dot: this.dot(x[1]), current: i === 3 ? 'page' : 'false',
+row: 'min-height: 36px; display: flex; align-items: center; gap: 8px; padding: 3px 8px; border-radius: 8px; color: #1d1d1f; text-decoration: none' + (i === 3 ? '; background: rgba(0,0,0,0.06)' : '')
+})),
+decisions: ds.map((d) => ({
+id: d.id, text: d.text, note: d.note, on: !!s.keep[d.id],
+toggle: () => { const k = Object.assign({}, s.keep); k[d.id] = !k[d.id]; this.setState({ keep: k }); }
+})),
+pending: s.mode === 'pending',
+updated: updated,
+deferred: s.mode === 'later',
+updatedText: 'Project spec updated: 3 rules added, 1 changed, 2 architecture changes, ' + kept + ' decision' + (kept === 1 ? '' : 's') + ' kept. Committed on main.',
+updateOnly: () => this.setState({ mode: 'updated' }),
+later: () => this.setState({ mode: 'later' }),
+undo: () => this.setState({ mode: 'pending' }),
+journey: this.journey(2, ['V2-1-New.dc.html', 'V3-2-Feature-Plan.dc.html', null])
+};
+}
+}
+</script>
+</body>
+</html>

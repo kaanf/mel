@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!--
+MEL SCREEN V3-2 · Next feature, its own spec (proposal, 2026-12-01; docs/V3.md §3, §5)
+Purpose: a feature from FEATURES.md gets a small spec of its own, in specs/<feature>/, written just before it is built.
+What Mel reads (shown, so the user sees why the questions are few): the project spec (PRODUCT, ARCHITECTURE, EXPERIENCE,
+  DECISIONS), the feature's FEATURES.md entry and what it needs, the specs/current/ areas it touches; Claude Code can read the
+  code of the features before it. Earlier feature specs are not sent.
+Files: REQUIREMENTS.md → ARCHITECTURE.md (only this feature's changes, as patches to the project's) → TASKS.md → Check.
+Intake: about 5 questions; it skips what the project spec already decides (stack, look, accounts). Same question card as V2-28.
+The rest of the loop is the V2 board (cards, Tell Mel, files) and Build (V2-36), unchanged.
+Goes to: V2-36 Build when the plan is ready; V3-1 from the project in the sidebar.
+-->
+<title>Next feature, its own spec (V3-2)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#0066d6}a:hover{color:#0066d6}
+@keyframes melspin{to{transform:rotate(360deg)}}
+kbd{font:inherit}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 100%; min-height: 880px; padding: 40px; background: #dfe0e5; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #1d1d1f; -webkit-font-smoothing: antialiased">
+<div style="max-width: 1280px; margin: 0 auto; min-height: 800px; display: flex; flex-wrap: wrap; background: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.1), 0 12px 40px rgba(0,0,0,0.15), 0 40px 80px rgba(0,0,0,0.1)">
+
+<nav aria-label="Project" style="flex: 0 0 244px; margin: 8px 0 8px 8px; border-radius: 12px; background: rgba(245,245,247,0.86); box-shadow: 0 0 0 0.5px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.05); display: flex; flex-direction: column">
+<div style="height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 12px">
+<span style="display: block; width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></span>
+<span style="display: block; width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></span>
+<span style="display: block; width: 12px; height: 12px; border-radius: 50%; background: #28c840"></span>
+</div>
+<div style="padding: 0 8px 8px">
+<a href="V3-1-Project-Features.dc.html" style="width: 100%; box-sizing: border-box; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.06); color: #1d1d1f; text-decoration: none">
+<span aria-hidden="true" style="flex: 0 0 26px; width: 26px; height: 26px; border-radius: 7px; background: #fbe1ae; display: flex; align-items: center; justify-content: center; font-size: 12px; line-height: 16px; font-weight: 700; color: #8a4b00">K</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 13px; line-height: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">kingdom-and-dynasty</span>
+<span style="font-size: 11px; line-height: 14px; color: #6e6e73">Project spec · 3 of 8 features</span>
+</span>
+</a>
+</div>
+<div style="flex: 1; padding: 6px 8px 0; display: flex; flex-direction: column; gap: 12px; overflow: auto">
+<div style="display: flex; flex-direction: column; gap: 1px">
+<span style="padding: 0 8px 2px; font-size: 11px; line-height: 14px; font-weight: 600; color: #6e6e73">Project spec</span>
+<sc-for list="{{projectFiles}}" as="f" hint-placeholder-count="4">
+<a href="#" style="min-height: 30px; display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 8px; color: #1d1d1f; text-decoration: none">
+<svg width="13" height="15" viewBox="0 0 13 15" fill="none" stroke="#6e6e73" stroke-width="1.2" aria-hidden="true"><path d="M2 1.5h6l3 3v9H2z"></path><path d="M8 1.5v3h3"></path></svg>
+<span style="flex: 1; font-size: 13px; line-height: 18px">{{f}}</span>
+<span style="flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: #248a3d"></span>
+</a>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 1px">
+<span style="padding: 0 8px 2px; font-size: 11px; line-height: 14px; font-weight: 600; color: #6e6e73">Features · 3 of 8 done</span>
+<sc-for list="{{side}}" as="s" hint-placeholder-count="8">
+<a href="#" aria-current="{{s.current}}" style="{{s.row}}">
+<span style="{{s.dot}}"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{s.title}}</span><span style="font-size: 11px; line-height: 14px; color: #6e6e73">{{s.sub}}</span></span>
+</a>
+</sc-for>
+</div>
+</div>
+<div style="padding: 10px; display: flex; flex-direction: column; gap: 8px; border-top: 0.5px solid rgba(0,0,0,0.08)">
+<span style="height: 30px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 8px; background: rgba(0,122,255,0.1); font-size: 13px; line-height: 18px; font-weight: 600; color: #0058b9">New<span style="font-size: 11px; line-height: 14px; font-weight: 400">⌘N</span></span>
+<span style="height: 22px; display: flex; align-items: center; gap: 6px; padding: 0 4px; font-size: 11px; line-height: 14px; color: #6e6e73">
+<span style="width: 6px; height: 6px; border-radius: 50%; background: #248a3d"></span>
+<span style="flex: 1">Claude Code · Ready</span>
+</span>
+</div>
+</nav>
+
+<main style="flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column">
+<div style="min-height: 56px; display: flex; align-items: center; justify-content: center; padding: 8px 16px 8px 20px">
+<nav aria-label="Steps" style="height: 30px; display: flex; align-items: center; gap: 2px; padding: 2px; box-sizing: border-box; border-radius: 15px; background: rgba(0,0,0,0.05)">
+<sc-for list="{{journey}}" as="j" hint-placeholder-count="3">
+<a href="{{j.href}}" aria-current="{{j.current}}" style="{{j.style}}"><span aria-hidden="true" style="{{j.badge}}">{{j.mark}}</span>{{j.label}}</a>
+</sc-for>
+</nav>
+</div>
+
+<div style="flex: 1; display: flex; justify-content: center; padding: 8px 32px 40px">
+<div style="width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 20px">
+
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 12px; line-height: 16px; color: #6e6e73"><a href="V3-1-Project-Features.dc.html" style="color: #6e6e73; text-decoration: none">Kingdom and Dynasty</a> › Feature 5 of 8</span>
+<h1 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -0.02em">Market and prices</h1>
+<p style="margin: 0; font-size: 13px; line-height: 19px; color: #3a3a3c">Players buy and sell goods at prices set by supply. Its own spec in <span style="font-family: 'SF Mono', ui-monospace, Menlo, monospace; font-size: 12px">specs/market-and-prices/</span>, built and merged on its own.</p>
+</div>
+
+<section aria-label="What Mel reads" style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; background: #f5f5f7">
+<div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap">
+<h2 style="margin: 0; font-size: 13px; line-height: 18px; font-weight: 600">What Mel reads for this feature</h2>
+<span style="font-size: 11px; line-height: 14px; color: #6e6e73">so it asks only what is new</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{reads}}" as="r" hint-placeholder-count="6">
+<span style="display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 13px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.1); font-size: 12px; line-height: 16px; color: #1d1d1f"><span style="{{r.dot}}"></span>{{r.label}}<span style="color: #6e6e73">{{r.note}}</span></span>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 11px; line-height: 15px; color: #6e6e73">Not sent: the specs of earlier features. Their code is in the repo, and Claude Code reads what it needs.</p>
+</section>
+
+<section aria-label="This feature's files" style="display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600">This feature’s spec</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px">
+<sc-for list="{{files}}" as="c" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.04)">
+<span style="display: flex; align-items: center; gap: 6px"><span style="flex: 1; font-size: 12px; line-height: 16px; font-weight: 600; font-family: 'SF Mono', ui-monospace, Menlo, monospace">{{c.file}}</span><span style="{{c.pill}}">{{c.state}}</span></span>
+<span style="font-size: 12px; line-height: 17px; color: #3a3a3c">{{c.text}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section aria-label="Question" style="display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 16px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.04), 0 8px 24px rgba(0,0,0,0.06)">
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="font-size: 11px; line-height: 14px; font-weight: 600; color: #6e6e73">{{qCount}}</span>
+<span style="flex: 1; display: flex; gap: 4px"><sc-for list="{{bar}}" as="b" hint-placeholder-count="4"><span style="{{b}}"></span></sc-for></span>
+</div>
+<h3 style="margin: 0; font-size: 17px; line-height: 23px; font-weight: 600">{{q.title}}</h3>
+<div role="radiogroup" aria-label="{{q.title}}" style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{answers}}" as="a" hint-placeholder-count="3">
+<button role="radio" aria-checked="{{a.checked}}" onClick="{{a.pick}}" style="{{a.style}}"><kbd style="{{a.key}}">{{a.n}}</kbd><span style="flex: 1; text-align: left">{{a.text}}</span><span style="font-size: 11px; line-height: 14px; color: #0058b9">{{a.likely}}</span></button>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 11px; line-height: 15px; color: #6e6e73">Skipped because the project spec decides them: the stack, the look, how players sign in.</p>
+</section>
+
+</div>
+</div>
+</main>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":880}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { q: 0, picked: {} };
+}
+journey(cur, links) {
+return ['Idea', 'Plan', 'Build'].map((label, i) => {
+const on = i === cur, done = i < cur, link = links[i];
+return {
+label: label, mark: done ? '✓' : String(i + 1), href: link || '#',
+current: on ? 'step' : 'false',
+style: 'height: 26px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 5px; border-radius: 13px; font-size: 12px; line-height: 16px; text-decoration: none; ' + (on ? 'background: #ffffff; font-weight: 600; color: #1d1d1f; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.1)' : 'color: ' + (done || link ? '#3a3a3c' : '#8e8e93')) + '; pointer-events: ' + (link && !on ? 'auto' : 'none'),
+badge: 'width: 16px; height: 16px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; line-height: 12px; font-weight: 700; ' + (on ? 'background: #007aff; color: #ffffff' : (done ? 'background: #248a3d; color: #ffffff' : 'background: rgba(0,0,0,0.08); color: #6e6e73'))
+};
+});
+}
+dot(s) {
+return 'flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; ' + ({ done: 'background: #248a3d', building: 'border: 1.5px solid #007aff', writing: 'background: #8944ab', planned: 'border: 1.5px dashed #aeaeb2', later: 'border: 1.5px dashed #d1d1d6' }[s]);
+}
+pill(s) {
+const c = { writing: ['rgba(137,68,171,0.1)', '#7a3a99'], waiting: ['rgba(0,0,0,0.05)', '#6e6e73'] }[s];
+return 'display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 9px; font-size: 11px; line-height: 14px; font-weight: 600; background: ' + c[0] + '; color: ' + c[1];
+}
+renderVals() {
+const qs = [
+{ title: 'How are prices set?', a: ['By supply and demand in each region', 'The king sets them each season', 'Players set their own asking price'], likely: 0 },
+{ title: 'Can a player sell while offline?', a: ['Yes, from a standing sell order', 'No, only while signed in'], likely: 0 },
+{ title: 'Does the market take a cut?', a: ['A small tax that goes to the king', 'No cut'], likely: 0 },
+{ title: 'What can be traded at first?', a: ['Raw goods and products from workshops', 'Products only'], likely: 0 }
+];
+const qi = Math.min(this.state.q, qs.length - 1), q = qs[qi];
+const sideList = [['Accounts and sign-in', 'done', 'Done'], ['Dynasty creation', 'done', 'Done'], ['Fief management', 'done', 'Done'], ['Production chains', 'building', 'Building · task 2 of 5'], ['Market and prices', 'writing', 'Planning · question 1 of 4'], ['Trade contracts', 'planned', 'Planned'], ['King election and offices', 'planned', 'Planned'], ['Council and votes', 'planned', 'Planned']];
+return {
+projectFiles: ['Product', 'Architecture', 'Experience', 'Decisions'],
+side: sideList.map((s, i) => ({
+title: s[0], sub: s[2], dot: this.dot(s[1]), current: i === 4 ? 'page' : 'false',
+row: 'min-height: 36px; display: flex; align-items: center; gap: 8px; padding: 3px 8px; border-radius: 8px; color: #1d1d1f; text-decoration: none' + (i === 4 ? '; background: rgba(0,0,0,0.06)' : '')
+})),
+reads: [
+{ label: 'PRODUCT.md', note: '', dot: this.dot('done') },
+{ label: 'ARCHITECTURE.md', note: '', dot: this.dot('done') },
+{ label: 'EXPERIENCE.md', note: '', dot: this.dot('done') },
+{ label: 'DECISIONS.md', note: '· 24 lasting', dot: this.dot('done') },
+{ label: 'FEATURES.md', note: '· this entry, needs 4', dot: this.dot('done') },
+{ label: 'How it works today', note: '· fief, production', dot: this.dot('done') }
+],
+files: [
+{ file: 'REQUIREMENTS.md', state: 'After the questions', pill: this.pill('waiting'), text: 'Stories and WHEN … THEN … criteria for this feature only.' },
+{ file: 'ARCHITECTURE.md', state: 'Waiting', pill: this.pill('waiting'), text: 'Only the changes to the project’s architecture, as patches.' },
+{ file: 'TASKS.md', state: 'Waiting', pill: this.pill('waiting'), text: 'This feature’s tasks, built on its own branch.' }
+],
+qCount: 'Question ' + (qi + 1) + ' of ' + qs.length,
+bar: qs.map((x, i) => 'flex: 1; height: 3px; border-radius: 2px; background: ' + (i < qi ? '#248a3d' : (i === qi ? '#007aff' : 'rgba(0,0,0,0.08)'))),
+q: q,
+answers: q.a.map((t, i) => {
+const likely = i === q.likely;
+return {
+n: String(i + 1), text: t, likely: likely ? 'Likely ↩' : '', checked: this.state.picked[qi] === i ? 'true' : 'false',
+pick: () => { const p = Object.assign({}, this.state.picked); p[qi] = i; this.setState({ picked: p, q: qi + 1 }); },
+style: 'min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 0; border-radius: 10px; font: inherit; font-size: 13px; line-height: 18px; color: #1d1d1f; ' + (likely ? 'background: rgba(0,122,255,0.06); box-shadow: inset 0 0 0 1px rgba(0,122,255,0.3)' : 'background: #f5f5f7'),
+key: 'flex: 0 0 20px; height: 20px; border-radius: 5px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.15), 0 1px 0 rgba(0,0,0,0.1); display: flex; align-items: center; justify-content: center; font-size: 11px; line-height: 14px; font-weight: 600; color: #3a3a3c'
+};
+}),
+journey: this.journey(1, ['V3-1-Project-Features.dc.html', null, 'V2-36-Build-Calm.dc.html'])
+};
+}
+}
+</script>
+</body>
+</html>

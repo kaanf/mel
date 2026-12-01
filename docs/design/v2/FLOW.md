@@ -11,6 +11,20 @@ Read this file first. It maps every screen file in this folder to its place in t
 - Sample content (Yoga Studio Booking, yoga-studio-booking repo) is placeholder data.
 - `Mel-Logo.dc.html` is the app icon and its usage, not a screen.
 
+## V3 · Project spec, then one feature at a time (proposal)
+
+Status: **proposal** (2026-12-01), drawn in the top row of the canvas. Model and open points: `docs/V3.md`, OQ #56 to #62. Where it differs from V2 (New product, V2-34, the sidebar of a project with a project spec), V3 wins once built.
+
+A new idea no longer becomes one spec holding every feature. Mel writes the project spec once (`specs/project/`: PRODUCT, ARCHITECTURE, EXPERIENCE, DECISIONS, FEATURES in build order), then one feature spec at a time, each written just before it is built and reading the project spec. When a feature is built, Swift folds its changes into the project spec (no run) and the next feature is planned.
+
+| Id | File | What it shows |
+|---|---|---|
+| V2-1 | V2-1-New.dc.html | New product is now **New project**: "project spec, then features"; the lines under the box: about 10 questions, Mel writes the project spec, one feature at a time |
+| V3-0 | V3-0-Project-Writing.dc.html | After the intake: the project spec written one file at a time (PRODUCT ready, ARCHITECTURE writing, EXPERIENCE and FEATURES waiting; FEATURES waits for ARCHITECTURE). State of V3-1, scene = "writing" |
+| V3-1 | V3-1-Project-Features.dc.html | The project spec (four file cards) and FEATURES.md as a list in build order: Done, Building, Next, Planned, the first-version line, Later. Planned rows move and are removed, Add feature appends one (Swift, no run). Sidebar: the project, Project spec, Features with states. Plan the next feature → V3-2 |
+| V3-2 | V3-2-Feature-Plan.dc.html | A feature's own spec (`specs/<feature>/`): What Mel reads (the project spec, its FEATURES.md entry, the `specs/current/` areas it touches; not earlier feature specs), its files (REQUIREMENTS, ARCHITECTURE changes only, TASKS), the intake card that skips what the project spec decides. Then the V2 board and Build as today |
+| V3-3 | V3-3-Feature-Done.dc.html | A feature merged: Update the project spec, in Swift with Undo: rules into `specs/current/`, ARCHITECTURE patches, decisions ticked as lasting move to the project, FEATURES.md → Done. Update and plan the next / Update only / Not now. Replaces V2-34 for such a project |
+
 ## V2 · Simplified flow (proposal)
 
 Status: **chosen** (2026-11-26), drawn in the two bottom rows of the canvas. Build the V2 screens instead of lanes A, B and C; Native-Settings-Agents.dc.html stays as Settings › Agents. Everything from "## Lanes" down describes the earlier lanes and D1: reference only. Where it differs from this V2 section (background drafting, file states, sidebar), V2 wins.

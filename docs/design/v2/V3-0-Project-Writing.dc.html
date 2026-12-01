@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!--
+MEL SCREEN V3-0 · New project, writing the project spec (proposal, 2026-12-01; docs/V3.md)
+After the intake of a new idea (V2-1 → V2-2 questions), Mel writes the project spec one file at a time: PRODUCT →
+  ARCHITECTURE → EXPERIENCE → FEATURES. FEATURES waits for ARCHITECTURE, since how the work splits depends on how it is built.
+Same component as V3-1-Project-Features.dc.html; only the props below differ.
+-->
+<title>New project, writing the project spec (V3-0)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+@keyframes melspin{to{transform:rotate(360deg)}}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 880px">
+<dc-import name="V3-1-Project-Features" scene="writing" hint-size="100%,880px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":880}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!--
+MEL SCREEN V3-1 · Project spec and features (proposal, 2026-12-01; docs/V3.md, OQ #56)
+Purpose: what a new idea produces now. Not one spec holding every feature, but the project spec, written once and read by
+  every feature: PRODUCT, ARCHITECTURE, EXPERIENCE, DECISIONS (specs/project/), and FEATURES.md, the feature list in build order.
+Sidebar: the project, then Project spec (its four files), then Features with their state (Done, Building, Planning, Planned,
+  Later under the MVP line). Replaces Needs you / Building / Done for a project that has a project spec.
+Feature list: one row per feature (number, title, one sentence, Needs, state). Planned rows move up and down and can be removed;
+  Add feature appends one. All of it is Swift editing FEATURES.md (no run). Only a title and a sentence exist until the
+  feature's turn: its spec is written just before it is built, so it reads the code of the features before it.
+Primary action: Plan the next Planned feature → V3-2.
+Scenes (prop scene): features (default), writing (V3-0: PRODUCT ready, ARCHITECTURE writing, EXPERIENCE and FEATURES waiting;
+  FEATURES is written after ARCHITECTURE because how the work splits depends on it).
+Goes to: V3-2 (Plan the next feature), a project file opens like a Board file (V2-4).
+-->
+<title>Project spec and features (V3-1)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#0066d6}a:hover{color:#0066d6}
+input::placeholder{color:#aeaeb2}
+input:focus{outline:none}
+.add:focus-within{box-shadow:0 0 0 0.5px #007aff,0 0 0 3.5px rgba(0,122,255,0.3)!important}
+@keyframes melspin{to{transform:rotate(360deg)}}
+</style>
+</helmet>
+<div style="box-sizing: border-box; width: 100%; min-height: 880px; padding: 40px; background: #dfe0e5; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #1d1d1f; -webkit-font-smoothing: antialiased">
+<div style="max-width: 1280px; margin: 0 auto; min-height: 800px; display: flex; flex-wrap: wrap; background: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.1), 0 12px 40px rgba(0,0,0,0.15), 0 40px 80px rgba(0,0,0,0.1)">
+
+<nav aria-label="Project" style="flex: 0 0 244px; margin: 8px 0 8px 8px; border-radius: 12px; background: rgba(245,245,247,0.86); box-shadow: 0 0 0 0.5px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.05); display: flex; flex-direction: column">
+<div style="height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 12px">
+<span style="display: block; width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></span>
+<span style="display: block; width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></span>
+<span style="display: block; width: 12px; height: 12px; border-radius: 50%; background: #28c840"></span>
+</div>
+<div style="padding: 0 8px 8px">
+<button aria-haspopup="menu" style="width: 100%; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: 10px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.06); font: inherit; text-align: left; color: #1d1d1f">
+<span aria-hidden="true" style="flex: 0 0 26px; width: 26px; height: 26px; border-radius: 7px; background: #fbe1ae; display: flex; align-items: center; justify-content: center; font-size: 12px; line-height: 16px; font-weight: 700; color: #8a4b00">K</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 13px; line-height: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">kingdom-and-dynasty</span>
+<span style="font-size: 11px; line-height: 14px; color: #6e6e73">{{projectSub}}</span>
+</span>
+<svg width="9" height="11" viewBox="0 0 10 14" fill="none" stroke="#6e6e73" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 5l3-3 3 3M2 9l3 3 3-3"></path></svg>
+</button>
+</div>
+<div style="flex: 1; padding: 6px 8px 0; display: flex; flex-direction: column; gap: 12px; overflow: auto">
+<div style="display: flex; flex-direction: column; gap: 1px">
+<span style="padding: 0 8px 2px; font-size: 11px; line-height: 14px; font-weight: 600; color: #6e6e73">Project spec</span>
+<sc-for list="{{projectFiles}}" as="f" hint-placeholder-count="4">
+<a href="#" style="min-height: 30px; display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 8px; color: #1d1d1f; text-decoration: none">
+<svg width="13" height="15" viewBox="0 0 13 15" fill="none" stroke="#6e6e73" stroke-width="1.2" aria-hidden="true"><path d="M2 1.5h6l3 3v9H2z"></path><path d="M8 1.5v3h3"></path></svg>
+<span style="flex: 1; font-size: 13px; line-height: 18px">{{f.name}}</span>
+<span style="{{f.dot}}"></span>
+</a>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 1px">
+<span style="padding: 0 8px 2px; font-size: 11px; line-height: 14px; font-weight: 600; color: #6e6e73">{{featuresHeading}}</span>
+<sc-for list="{{sideFeatures}}" as="s" hint-placeholder-count="8">
+<a href="#" style="{{s.row}}">
+<span style="{{s.dot}}"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13px; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{s.title}}</span><span style="font-size: 11px; line-height: 14px; color: #6e6e73">{{s.sub}}</span></span>
+</a>
+</sc-for>
+</div>
+</div>
+<div style="padding: 10px; display: flex; flex-direction: column; gap: 8px; border-top: 0.5px solid rgba(0,0,0,0.08)">
+<span style="height: 30px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 8px; background: rgba(0,122,255,0.1); font-size: 13px; line-height: 18px; font-weight: 600; color: #0058b9">New<span style="font-size: 11px; line-height: 14px; font-weight: 400">⌘N</span></span>
+<span style="height: 22px; display: flex; align-items: center; gap: 6px; padding: 0 4px; font-size: 11px; line-height: 14px; color: #6e6e73">
+<span style="width: 6px; height: 6px; border-radius: 50%; background: #248a3d"></span>
+<span style="flex: 1">Claude Code · Ready</span>
+</span>
+</div>
+</nav>
+
+<main style="flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column">
+<div style="min-height: 56px; display: flex; align-items: center; justify-content: center; padding: 8px 16px 8px 20px">
+<nav aria-label="Steps" style="height: 30px; display: flex; align-items: center; gap: 2px; padding: 2px; box-sizing: border-box; border-radius: 15px; background: rgba(0,0,0,0.05)">
+<sc-for list="{{journey}}" as="j" hint-placeholder-count="3">
+<a href="{{j.href}}" aria-current="{{j.current}}" style="{{j.style}}"><span aria-hidden="true" style="{{j.badge}}">{{j.mark}}</span>{{j.label}}</a>
+</sc-for>
+</nav>
+</div>
+
+<div style="flex: 1; display: flex; justify-content: center; padding: 8px 32px 40px">
+<div style="width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 20px">
+
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-size: 24px; line-height: 30px; font-weight: 700; letter-spacing: -0.02em">Kingdom and Dynasty</h1>
+<p style="margin: 0; font-size: 13px; line-height: 19px; color: #6e6e73">{{lead}}</p>
+</div>
+
+<section aria-label="Project spec" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: baseline; gap: 8px">
+<h2 style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600">Project spec</h2>
+<span style="font-size: 12px; line-height: 16px; color: #6e6e73">specs/project/ · written once, read by every feature</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px">
+<sc-for list="{{fileCards}}" as="c" hint-placeholder-count="4">
+<a href="#" style="display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.04); color: #1d1d1f; text-decoration: none">
+<span style="display: flex; align-items: center; gap: 6px"><span style="flex: 1; font-size: 12px; line-height: 16px; font-weight: 600; font-family: 'SF Mono', ui-monospace, Menlo, monospace">{{c.file}}</span><span style="{{c.pill}}"><sc-if value="{{c.spin}}" hint-placeholder-val="{{false}}"><span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #8944ab; border-right-color: transparent; animation: melspin 0.9s linear infinite"></span></sc-if>{{c.state}}</span></span>
+<span style="font-size: 12px; line-height: 17px; color: #3a3a3c">{{c.text}}</span>
+</a>
+</sc-for>
+</div>
+</section>
+
+<sc-if value="{{writing}}" hint-placeholder-val="{{false}}">
+<section aria-label="Features" style="display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: 16px; background: #f5f5f7">
+<h2 style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600">Features</h2>
+<p style="margin: 0; font-size: 13px; line-height: 19px; color: #3a3a3c">FEATURES.md starts after ARCHITECTURE.md: how the work splits depends on how it is built. Then you get the list in build order, and Mel plans the first feature.</p>
+<p style="margin: 0; font-size: 12px; line-height: 17px; color: #6e6e73">No questions waiting. You can leave; you get a notification when the list is ready.</p>
+</section>
+</sc-if>
+
+<sc-if value="{{showFeatures}}" hint-placeholder-val="{{true}}">
+<section aria-label="Features" style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap">
+<h2 style="margin: 0; font-size: 15px; line-height: 20px; font-weight: 600">Features</h2>
+<span style="flex: 1; font-size: 12px; line-height: 16px; color: #6e6e73">FEATURES.md · in build order · each gets its own spec when its turn comes</span>
+<span style="font-size: 12px; line-height: 16px; color: #3a3a3c">{{doneCount}}</span>
+</div>
+<ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; border-radius: 12px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.04); overflow: hidden">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+<sc-if value="{{r.mvpLine}}" hint-placeholder-val="{{false}}">
+<li aria-hidden="true" style="display: flex; align-items: center; gap: 8px; padding: 6px 14px; background: #fafafa; border-top: 0.5px solid rgba(0,0,0,0.08)"><span style="flex: 1; height: 0; border-top: 1px dashed #c7c7cc"></span><span style="font-size: 11px; line-height: 14px; font-weight: 600; color: #6e6e73">First version above · Later below</span><span style="flex: 1; height: 0; border-top: 1px dashed #c7c7cc"></span></li>
+</sc-if>
+<li style="{{r.style}}">
+<span aria-hidden="true" style="{{r.num}}">{{r.n}}</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><span style="font-size: 13px; line-height: 18px; font-weight: 600">{{r.title}}</span><span style="{{r.pill}}">{{r.state}}</span></span>
+<span style="font-size: 12px; line-height: 17px; color: #3a3a3c">{{r.text}}</span>
+<span style="font-size: 11px; line-height: 14px; color: #6e6e73">{{r.meta}}</span>
+</span>
+<sc-if value="{{r.editable}}" hint-placeholder-val="{{false}}">
+<span style="display: flex; align-items: center; gap: 2px">
+<button onClick="{{r.up}}" aria-label="{{r.upLabel}}" style="width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 7px; background: transparent; color: #6e6e73"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 7.5L6 4l3.5 3.5"></path></svg></button>
+<button onClick="{{r.down}}" aria-label="{{r.downLabel}}" style="width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 7px; background: transparent; color: #6e6e73"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5"></path></svg></button>
+<button onClick="{{r.remove}}" aria-label="{{r.removeLabel}}" style="width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 7px; background: transparent; color: #6e6e73"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"></path></svg></button>
+</span>
+</sc-if>
+</li>
+</sc-for>
+<li class="add" style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 0.5px solid rgba(0,0,0,0.08)">
+<label for="v3-add" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">New feature</label>
+<span aria-hidden="true" style="flex: 0 0 22px; height: 22px; border-radius: 11px; background: rgba(0,0,0,0.05); display: flex; align-items: center; justify-content: center; font-size: 14px; line-height: 14px; color: #6e6e73">+</span>
+<input id="v3-add" value="{{draft}}" onChange="{{onDraft}}" placeholder="Add a feature in your words, for example: Alliances between dynasties" style="flex: 1; min-width: 0; height: 28px; border: 0; background: transparent; font: inherit; font-size: 13px; line-height: 18px; color: #1d1d1f">
+<button onClick="{{add}}" style="height: 28px; padding: 0 12px; border: 0; border-radius: 14px; background: rgba(0,0,0,0.05); font: inherit; font-size: 12px; line-height: 16px; color: #1d1d1f">Add</button>
+</li>
+</ol>
+<p style="margin: 0; font-size: 11px; line-height: 15px; color: #6e6e73">Moving, adding and removing edit FEATURES.md in Mel, no agent run. A new feature lands before the line; Mel writes its sentence when its spec starts.</p>
+
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border-radius: 14px; background: #ffffff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.04), 0 8px 24px rgba(0,0,0,0.06)">
+<span style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; line-height: 18px; font-weight: 600">{{nextTitle}}</span>
+<span style="font-size: 12px; line-height: 17px; color: #6e6e73">{{nextText}}</span>
+</span>
+<a href="V3-2-Feature-Plan.dc.html" style="height: 32px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px; border-radius: 16px; background: #007aff; font-size: 13px; line-height: 18px; font-weight: 600; color: #ffffff; text-decoration: none">{{nextButton}}<span style="font-size: 11px; line-height: 14px; font-weight: 400; opacity: 0.85">⌘↩</span></a>
+</div>
+</section>
+</sc-if>
+
+</div>
+</div>
+</main>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"scene":{"editor":"enum","options":["features","writing"],"default":"features"},"$preview":{"width":1360,"height":880}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = {
+draft: '',
+list: [
+{ id: 1, title: 'Accounts and sign-in', text: 'Players create an account and sign in with email.', state: 'done', meta: 'Spec: specs/accounts-and-sign-in/ · merged' },
+{ id: 2, title: 'Dynasty creation', text: 'A player founds a dynasty and picks a starting fief.', state: 'done', meta: 'Spec: specs/dynasty-creation/ · merged' },
+{ id: 3, title: 'Fief management', text: 'The lord sees the fief, its people and its buildings.', state: 'done', meta: 'Spec: specs/fief-management/ · merged' },
+{ id: 4, title: 'Production chains', text: 'Workshops turn raw goods into products over time, offline too.', state: 'building', meta: 'Spec: specs/production-chains/ · task 2 of 5' },
+{ id: 5, title: 'Market and prices', text: 'Players buy and sell goods at prices set by supply.', state: 'planned', meta: 'Needs: 4' },
+{ id: 6, title: 'Trade contracts', text: 'Two players agree a delivery; the goods are held until it arrives.', state: 'planned', meta: 'Needs: 5' },
+{ id: 7, title: 'King election and offices', text: 'Lords elect a king each season; the king hands out offices.', state: 'planned', meta: 'Needs: 3' },
+{ id: 8, title: 'Council and votes', text: 'Office holders meet and vote on taxes and wars.', state: 'planned', meta: 'Needs: 7' },
+{ id: 9, title: 'Marriage and heirs', text: 'Dynasties marry; children inherit when the head dies.', state: 'later', meta: 'Needs: 2' },
+{ id: 10, title: 'Armies and campaigns', text: 'Lords raise armies and march on other fiefs.', state: 'later', meta: 'Needs: 3, 7' }
+]
+};
+}
+journey(cur, links) {
+return ['Idea', 'Plan', 'Build'].map((label, i) => {
+const on = i === cur, done = i < cur, link = links[i];
+return {
+label: label, mark: done ? '✓' : String(i + 1), href: link || '#',
+current: on ? 'step' : 'false',
+style: 'height: 26px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 5px; border-radius: 13px; font-size: 12px; line-height: 16px; text-decoration: none; ' + (on ? 'background: #ffffff; font-weight: 600; color: #1d1d1f; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.1)' : 'color: ' + (done || link ? '#3a3a3c' : '#8e8e93')) + '; pointer-events: ' + (link && !on ? 'auto' : 'none'),
+badge: 'width: 16px; height: 16px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; line-height: 12px; font-weight: 700; ' + (on ? 'background: #007aff; color: #ffffff' : (done ? 'background: #248a3d; color: #ffffff' : 'background: rgba(0,0,0,0.08); color: #6e6e73'))
+};
+});
+}
+dot(state) {
+const base = 'flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; ';
+return base + ({ done: 'background: #248a3d', building: 'border: 1.5px solid #007aff', writing: 'background: #8944ab', ready: 'background: #248a3d', waiting: 'border: 1.5px dashed #aeaeb2', planned: 'border: 1.5px dashed #aeaeb2', later: 'border: 1.5px dashed #d1d1d6' }[state]);
+}
+pill(state) {
+const c = { done: ['rgba(36,138,61,0.1)', '#1e7a35'], building: ['rgba(0,122,255,0.1)', '#0058b9'], writing: ['rgba(137,68,171,0.1)', '#7a3a99'], ready: ['rgba(36,138,61,0.1)', '#1e7a35'], waiting: ['rgba(0,0,0,0.05)', '#6e6e73'], planned: ['rgba(0,0,0,0.05)', '#3a3a3c'], next: ['rgba(0,122,255,0.1)', '#0058b9'], later: ['rgba(0,0,0,0.04)', '#6e6e73'] }[state];
+return 'display: inline-flex; align-items: center; gap: 5px; height: 18px; padding: 0 7px; border-radius: 9px; font-size: 11px; line-height: 14px; font-weight: 600; background: ' + c[0] + '; color: ' + c[1];
+}
+move(i, d) {
+const l = this.state.list.slice(), j = i + d;
+if (j < 0 || j >= l.length || l[j].state === 'done' || l[j].state === 'building') return;
+const t = l[i]; l[i] = l[j]; l[j] = t;
+if (t.state !== l[i].state && (t.state === 'later' || l[i].state === 'later')) { const s = t.state; t.state = l[i].state; l[i].state = s; }
+this.setState({ list: l });
+}
+renderVals() {
+const writing = (this.props.scene || 'features') === 'writing';
+const list = this.state.list;
+const nextIdx = list.findIndex((f) => f.state === 'planned');
+const firstLater = list.findIndex((f) => f.state === 'later');
+const label = { done: 'Done', building: 'Building', planned: 'Planned', later: 'Later' };
+const rows = list.map((f, i) => {
+const isNext = i === nextIdx;
+const editable = f.state === 'planned' || f.state === 'later';
+return {
+n: String(i + 1), title: f.title, text: f.text, meta: isNext ? f.meta + ' · next' : f.meta,
+state: isNext ? 'Next' : label[f.state], pill: this.pill(isNext ? 'next' : f.state),
+mvpLine: i === firstLater,
+editable: editable,
+style: 'display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; ' + (i === 0 ? '' : 'border-top: 0.5px solid rgba(0,0,0,0.08); ') + (isNext ? 'background: rgba(0,122,255,0.04)' : ''),
+num: 'flex: 0 0 22px; height: 22px; margin-top: 1px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-size: 11px; line-height: 14px; font-weight: 700; ' + (f.state === 'done' ? 'background: #248a3d; color: #ffffff' : 'background: rgba(0,0,0,0.06); color: #3a3a3c'),
+up: () => this.move(i, -1), down: () => this.move(i, 1),
+remove: () => this.setState({ list: list.filter((x) => x.id !== f.id) }),
+upLabel: 'Move ' + f.title + ' up', downLabel: 'Move ' + f.title + ' down', removeLabel: 'Remove ' + f.title
+};
+});
+const side = list.map((f, i) => ({
+title: f.title,
+sub: { done: 'Done', building: 'Building · task 2 of 5', planned: i === nextIdx ? 'Next' : 'Planned', later: 'Later' }[f.state],
+dot: this.dot(f.state),
+row: 'min-height: 36px; display: flex; align-items: center; gap: 8px; padding: 3px 8px; border-radius: 8px; color: ' + (f.state === 'later' ? '#6e6e73' : '#1d1d1f') + '; text-decoration: none'
+}));
+const files = writing
+? [['PRODUCT.md', 'ready', 'Ready', 'A seasonal medieval strategy game for phones and the web.'], ['ARCHITECTURE.md', 'writing', 'Writing', 'Stack, modules, data, API and rules.'], ['EXPERIENCE.md', 'waiting', 'Waiting', 'Navigation, the screens map and the look.'], ['FEATURES.md', 'waiting', 'Waiting', 'The features in build order.']]
+: [['PRODUCT.md', 'ready', 'Ready', 'A seasonal medieval strategy game for phones and the web.'], ['ARCHITECTURE.md', 'ready', 'Ready', 'Godot client · Kotlin server · PostgreSQL. 6 modules.'], ['EXPERIENCE.md', 'ready', 'Ready', 'Map first, five tabs, painted pixel look.'], ['DECISIONS.md', 'ready', '24', 'Lasting decisions every feature follows.']];
+const done = list.filter((f) => f.state === 'done').length;
+const mvp = list.filter((f) => f.state !== 'later').length;
+const next = list[nextIdx];
+return {
+writing: writing, showFeatures: !writing,
+projectSub: writing ? 'Writing the project spec' : 'Project spec · ' + done + ' of ' + mvp + ' features',
+lead: writing ? 'Your answers are in. Mel writes the project spec one file at a time; every feature will read it.' : 'Written once from your idea. Each feature gets a small spec of its own when its turn comes, built and merged on its own.',
+projectFiles: files.filter((f) => f[0] !== 'FEATURES.md').map((f) => ({ name: f[0].charAt(0) + f[0].slice(1, -3).toLowerCase(), dot: this.dot(f[1]) })),
+fileCards: files.map((f) => ({ file: f[0], state: f[2], spin: f[1] === 'writing', pill: this.pill(f[1]), text: f[3] })),
+featuresHeading: writing ? 'Features' : 'Features · ' + done + ' of ' + mvp + ' done',
+sideFeatures: writing ? [] : side,
+rows: rows,
+doneCount: done + ' of ' + mvp + ' in the first version done',
+nextTitle: next ? 'Next: ' + (nextIdx + 1) + ' · ' + next.title : 'Every planned feature is done',
+nextText: next ? 'Mel writes its spec now: a few questions, then REQUIREMENTS, the ARCHITECTURE changes and TASKS. It reads the project spec and the code of the features before it.' : 'Add a feature to keep going.',
+nextButton: next ? 'Plan ' + next.title : 'Add a feature',
+draft: this.state.draft,
+onDraft: (e) => this.setState({ draft: e.target.value }),
+add: () => {
+const t = this.state.draft.trim(); if (!t) return;
+const l = list.slice(); const at = firstLater < 0 ? l.length : firstLater;
+l.splice(at, 0, { id: Date.now(), title: t.charAt(0).toUpperCase() + t.slice(1), text: 'Mel writes its sentence when its spec starts.', state: 'planned', meta: 'Added by you' });
+this.setState({ list: l, draft: '' });
+},
+journey: this.journey(1, ['V2-1-New.dc.html', null, null])
+};
+}
+}
+</script>
+</body>
+</html>

@@ -17,7 +17,10 @@ Spec upgrades (2026-11-28, from the competitor review; V2-30 shows the split):
   box proposes 2 specs with their names and sizes: Split into 2 specs / Keep as one. Split plans the first now; the second waits
   under Needs you with the user's words. Smaller specs mean fewer questions, cheaper changes, and they can be built at the same time.
   Settings › Specs › "Suggest splitting big requests" (on) turns the card off.
-Goes to: V2-2 Board (Plan it).
+V3 (2026-12-01, docs/V3.md, proposal): New product becomes New project. It writes the project spec (PRODUCT, ARCHITECTURE,
+  EXPERIENCE, DECISIONS, FEATURES in build order) instead of one spec holding every feature, then plans one feature at a time
+  (V3-0 to V3-3). The three lines under the box say so for that size.
+Goes to: V2-2 Board (Plan it); a New project's questions → V3-0.
 -->
 <title>New (v2)</title>
 <script src="./support.js"></script>
@@ -216,7 +219,7 @@ const info = {
 quick: { label: 'Quick fix', note: '1 question, 1 file', why: 'Sounds like a bug in yoga-studio-booking, so Mel keeps it to one short spec.' },
 feature: { label: 'Feature', note: 'in yoga-studio-booking', why: 'Sounds like a change to yoga-studio-booking, so Mel plans it on top of your code.' },
 tech: { label: 'Technical change', note: 'starts from ARCHITECTURE.md', why: 'Sounds like a change to how yoga-studio-booking is built, so Mel starts from the architecture and derives the requirements from it.' },
-product: { label: 'New product', note: 'new folder', why: 'Sounds like a new app, so Mel also plans the screens.' }
+product: { label: 'New project', note: 'project spec, then features', why: 'Sounds like a new app, so Mel writes the project spec first, then plans one feature at a time.' }
 }[size];
 const examples = [
 { label: 'A new app idea', text: 'An app for my yoga studio where members book classes, buy class packs and get reminders.' },
@@ -243,7 +246,11 @@ micOnBool: !!s.mic, guessLine: has && !s.mic,
 toggleMic: () => this.setState({ mic: !s.mic }), micOn: s.mic ? 'true' : 'false',
 micLabel: s.mic ? 'Stop dictation' : 'Dictate',
 micStyle: 'width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 16px; color: ' + (s.mic ? '#ffffff; background: #d70015' : '#3a3a3c; background: rgba(0,0,0,0.05)'),
-next: [
+next: size === 'product' ? [
+{ n: '1', title: 'About 10 questions', text: 'One at a time, with a likely answer. Skip any.' },
+{ n: '2', title: 'Mel writes the project spec', text: 'Product, architecture, look, and the features in build order.' },
+{ n: '3', title: 'One feature at a time', text: 'Each gets its own small spec, built and merged on its own.' }
+] : [
 { n: '1', title: 'Up to 3 questions', text: 'One at a time, with a likely answer. Skip any.' },
 { n: '2', title: 'Mel writes the plan', text: 'In the background. Leave; you get a notification.' },
 { n: '3', title: 'You build it', text: 'Task by task in Claude Code. Mel checks each one.' }
