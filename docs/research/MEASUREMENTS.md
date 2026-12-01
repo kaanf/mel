@@ -2,6 +2,10 @@
 
 Token and time measurements from real Claude Code runs, moved from `ROADMAP.md` › Status on 2026-11-28 (R1). Tokens are counted as output + uncached input + cache writes (OQ #26); cache reads are not counted.
 
+## New project, then the first feature (2026-12-01, 12.6, G12)
+
+- `RealRunTests.newProjectToFirstFeatureDone`, a POSIX sh notes tool (add, list, rm, find). Project spec: 11 intake questions, 7 cards, PRODUCT / ARCHITECTURE / EXPERIENCE / FEATURES (3 features, 1 → 2, 3), 50k tokens in 172 s (Questions 5.1k, PRODUCT 10k, ARCHITECTURE 15k, EXPERIENCE 8.4k, FEATURES 2.4k, card answers 9.0k). First feature (Add and list notes): 5 intake questions, 4 cards, REQUIREMENTS / ARCHITECTURE (7 patches, all placed) / TASKS (4 tasks), 96k in 279 s (Questions 12k, REQUIREMENTS 31k, ARCHITECTURE 20k, TASKS 9.8k, check 19k, card answers 3.8k). G12: 146k spec tokens for project spec + first feature, against Kingdom and Dynasty's 0.72M for one whole-product spec of 21 stories (about 34k a story; this feature is 3 to 4 of this project's stories). Building: task 1 27k, 64 tests pass; task 2's tests run wrote nothing, since every task shares `tests/test.sh` and task 1 had locked it (fixed: a tests run may add to an earlier task's test file, never change a line of it). Done ran on the unmerged branch (fixed: it needs the merge); it moved 10 decisions and 51 rules and set FEATURES.md → Done.
+
 ## One conversation per spec (2026-11-27)
 
 - Kingdom and Dynasty (Product, Turkish, 193 KB of files) used 993k tokens: 54% change runs, 34% drafts, 11% the check; about three quarters was the written files sent again uncached. After resuming `Spec.conversation`: `resumed-change` read 10.4k from the cache, 1.6k counted. Not yet measured on a whole spec.

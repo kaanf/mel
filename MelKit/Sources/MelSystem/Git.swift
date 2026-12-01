@@ -144,6 +144,17 @@ public enum Git {
         return Array(Set(committed.split(whereSeparator: \.isNewline).map(String.init) + open)).sorted()
     }
 
+    /// Of `paths`, the ones with a line changed or removed since HEAD, committed or not: an earlier task's tests
+    /// may only grow (OQ #55). Nil when git can't tell.
+    @concurrent public static func linesRemoved(in paths: [String], in repo: URL) async -> [String]? {
+        guard !paths.isEmpty else { return [] }
+        guard let stat = try? await run(["diff", "HEAD", "--numstat", "--"] + paths, in: repo) else { return nil }
+        return stat.split(whereSeparator: \.isNewline).compactMap { line in
+            let parts = line.split(separator: "\t", maxSplits: 2)
+            return parts.count == 3 && parts[1] != "0" ? String(parts[2]) : nil
+        }
+    }
+
     /// Exactly `paths` put aside as a stash the user can get back, never a delete (a tests run's other files).
     @concurrent public static func stash(paths: [String], message: String, in repo: URL) async throws {
         guard !paths.isEmpty else { return }

@@ -808,8 +808,8 @@ final class BoardSessionTests {
     private let testedTasks = "# Tasks\n\n## 1 · Booking\n\n- [ ] 1. Booking store\n  - Priority: P1\n  - Covers: 1.1\n  - Done when:\n    - 1a. WHEN a member books, THEN a spot is held. (test)\n    - 1b. The list reads at a glance. (try)\n  - Verify: `swift test`\n- [ ] 2. Gift mail\n  - Priority: P2\n  - Covers: 2.1\n"
     private let noWorks = #"{"works":[],"decisions":[],"notDone":[],"refused":[]}"#
 
-    private func testedBuild() async throws -> (SpecSession, ScriptedRunner, URL) {
-        let (session, runner) = try makeSession([[.done(result: noQuestions)], file(requirements, session: "s1"), file(architecture), file(testedTasks), [.done(result: agree)]])
+    private func testedBuild(_ tasks: String? = nil) async throws -> (SpecSession, ScriptedRunner, URL) {
+        let (session, runner) = try makeSession([[.done(result: noQuestions)], file(requirements, session: "s1"), file(architecture), file(tasks ?? testedTasks), [.done(result: agree)]])
         await session.start()
         let repo = session.spec.project
         try git(repo, "init", "--quiet")
@@ -853,6 +853,41 @@ final class BoardSessionTests {
         #expect(build.prompt.contains("Another agent wrote this task's tests from the items above: Tests/BookingTests/BookingTests.swift."))
         #expect(build.build?.locked == ["Tests/BookingTests/BookingTests.swift"])
         #expect({ if case .done = session.status(of: session.tasks[0]) { true } else { false } }())
+    }
+
+    /// One shared test file (a real run's `tests/test.sh`): a later task's tests run may add cases to it, never
+    /// change one of an earlier task's.
+    @Test func aLaterTaskAddsTestsToAnEarlierTestFile() async throws {
+        let shared = testedTasks.replacingOccurrences(of: "- [ ] 2. Gift mail\n  - Priority: P2\n  - Covers: 2.1\n",
+                                                      with: "- [ ] 2. Gift mail\n  - Priority: P2\n  - Covers: 2.1\n  - Done when:\n    - 2a. WHEN a gift is sent, THEN it is mailed. (test)\n  - Verify: `swift test`\n")
+        let (session, runner, repo) = try await testedBuild(shared)
+        app?.runCheck = { _, _ in Check.Result(passed: true, output: "ℹ tests 1") }
+        let (first, second) = (session.tasks[0].trailer(slug: session.slug), session.tasks[1].trailer(slug: session.slug))
+        let file = "tests/test.sh"
+        let attempts = Mutex(0)
+        runner.onRun { request in
+            if request.prompt.contains("Task 1 of 2") && request.prompt.contains("Write its tests first") {
+                Self.write(repo, file, "test_1a_holds_a_spot\n")
+            } else if request.prompt.contains("Write its tests first") {
+                let n = attempts.withLock { $0 += 1; return $0 }
+                Self.write(repo, file, n == 1 ? "test_1a_changed\ntest_2a_mails_a_gift\n" : "test_1a_holds_a_spot\ntest_2a_mails_a_gift\n")
+            } else {
+                Self.commit(repo, "Store.swift", request.prompt.contains("Task 1 of 2") ? "store\n" : "store and mail\n",
+                            "feat: work\n\n" + (request.prompt.contains("Task 1 of 2") ? first : second))
+            }
+        }
+        runner.add([[.done(result: file)], [.session("build-1"), .done(result: noWorks)], [.done(result: file)], [.done(result: file)], [.session("build-2"), .done(result: noWorks)]])
+        await session.run(session.tasks[0])
+        #expect(session.spec.tests?[1] == [file])
+
+        await session.run(session.tasks[1])
+        #expect(session.problems[.task(2)]?.contains("changed earlier tasks’ tests in tests/test.sh") == true)
+        #expect(try String(contentsOf: repo.appending(path: file), encoding: .utf8) == "test_1a_holds_a_spot\n")
+
+        session.problems[.task(2)] = nil
+        await session.run(session.tasks[1])
+        #expect(session.spec.tests?[2] == [file])
+        #expect({ if case .done = session.status(of: session.tasks[1]) { true } else { false } }())
     }
 
     @Test func aBuildThatChangesItsTestsFails() async throws {

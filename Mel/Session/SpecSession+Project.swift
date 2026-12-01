@@ -88,7 +88,7 @@ extension SpecSession {
     /// in `lasting` moved to the project's DECISIONS.md, and the FEATURES.md entry → Done. One commit; true when done.
     @discardableResult
     func updateProjectSpec(keeping lasting: Set<String>) async -> Bool {
-        guard let feature = projectFeature, let project = projectSession, work == .idle else { return false }
+        guard isMerged, let feature = projectFeature, let project = projectSession, work == .idle else { return false }
         guard project.spec.isReady, project.work == .idle else {
             problems[.projectSpec] = "The project spec is busy. Update it once it’s ready."
             return false

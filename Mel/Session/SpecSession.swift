@@ -345,7 +345,7 @@ import MelSystem
     /// A task's tests (OQ #55), by the agent and model Settings names; nothing is resumed.
     func testRun(_ prompt: String, task: Int, commands: [String]) async -> RunEnd {
         await agentRun(step: .tests, stepLimit: Self.buildStepLimit, runner: { $0.testRunner() }) { app in
-            var request = AgentRequest(prompt: prompt, workingDirectory: projectFolder, persistSession: false, build: BuildAccess(folders: [], commands: commands, locked: spec.lockedTests),
+            var request = AgentRequest(prompt: prompt, workingDirectory: projectFolder, persistSession: false, build: BuildAccess(folders: [], commands: commands),
                                        model: app.model(for: .tests), effort: .medium)
             request.codexModel = app.codexModel
             return request

@@ -65,8 +65,12 @@ extension SpecSession {
         switch end {
         case .done:
             let missing = Acceptance.untested(task.testItems, in: await Self.read(tests, in: projectFolder))
+            // An earlier task's test file may gain cases, never lose or change one.
+            let rewritten = await Git.linesRemoved(in: tests.filter(spec.lockedTests.contains), in: projectFolder) ?? []
             if tests.isEmpty {
                 problem = "The tests run wrote no test files. Run again to try once more."
+            } else if !rewritten.isEmpty {
+                problem = "The tests run changed earlier tasks’ tests in \(rewritten.joined(separator: ", ")). Run again to write them again."
             } else if !missing.isEmpty {
                 problem = "No test names \(missing.map(\.id).joined(separator: ", ")). Run again to write the tests again."
             }
