@@ -307,6 +307,50 @@ import MelSystem
         if let i = projects.firstIndex(where: { $0.id == project.id }) { projects[i].hasContext = context != nil }
     }
 
+    // MARK: Features (V3.md §3)
+
+    /// The project's New project spec, whose FEATURES.md the feature list edits.
+    func projectSpecSession(of project: URL) -> SpecSession? {
+        specs.first { $0.project == project && $0.size == .project }.map { session(for: $0.id) }
+    }
+
+    /// The FEATURES.md entry whose `Spec:` is this spec's folder (V3.md §4), by index; nil for any other spec.
+    func projectFeature(of spec: Spec) -> Int? {
+        guard spec.size == .feature, let features = contexts[Project(folder: spec.project).id]?.features, !features.isEmpty else { return nil }
+        return FeatureList.parse(features).features.firstIndex { $0.spec == "specs/\(spec.folder.lastPathComponent)/" }
+    }
+
+    /// V3-1 "Plan <feature>": the feature gets its own spec in `specs/<slug>/`, and its FEATURES.md entry
+    /// becomes Writing with `Spec:` pointing there. The new spec opens.
+    @discardableResult
+    func planFeature(_ i: Int, from projectSession: SpecSession) throws -> SpecSession? {
+        let list = FeatureList.parse(projectSession.documents[.features] ?? "")
+        guard projectSession.spec.isReady, !projectSession.isRunning, list.isEditable(i),
+              let project = projects.first(where: { $0.folder == projectSession.spec.project }) else { return nil }
+        let feature = list.features[i]
+        let session = try createSpec(name: feature.title, idea: feature.summary.isEmpty ? feature.title : feature.summary, size: .feature, project: project,
+                                     fillGaps: projectSession.spec.fillGaps, whenThen: projectSession.spec.whenThen ?? true)
+        projectSession.editFeatures {
+            $0.features[i].state = .writing
+            $0.features[i].spec = "specs/\(session.spec.folder.lastPathComponent)/"
+        }
+        // The new spec's intake starts at once and must find its entry; the reload after the write comes later.
+        let documents = projectSession.documents
+        contexts[project.id] = ProjectContext(product: documents[.product] ?? "", architecture: documents[.architecture] ?? "", experience: documents[.experience] ?? "",
+                                              decisions: contexts[project.id]?.decisions ?? "", features: documents[.features] ?? "")
+        if let p = projects.firstIndex(where: { $0.id == project.id }) { projects[p].hasContext = true }
+        return session
+    }
+
+    /// A feature spec's state in FEATURES.md follows the spec: Building at Start Building.
+    func setFeatureState(_ state: FeatureList.State, of spec: Spec) {
+        guard let projectSession = projectSpecSession(of: spec.project) else { return }
+        let link = "specs/\(spec.folder.lastPathComponent)/"
+        projectSession.editFeatures { list in
+            if let i = list.features.firstIndex(where: { $0.spec == link }) { list.features[i].state = state }
+        }
+    }
+
     /// Settings › Specs "Add Rule" and a rule's remove button.
     func addRule(_ rule: String, to project: Project) async throws {
         contexts[project.id] = try await ProjectStore.addRule(rule, project: project.folder)

@@ -242,7 +242,8 @@ extension SpecSession {
     /// The project spec (`specs/current/`) is read for each prompt; small files.
     func promptValues(drafting kind: DocKind) async -> [String: String] {
         let today = await ProjectStore.readProjectSpec(project: projectFolder)
-        let project = app?.contexts[Project(folder: spec.project).id]?.promptText
+        let context = app?.contexts[Project(folder: spec.project).id]
+        let project = projectFeature.flatMap { context?.promptText(feature: $0) } ?? context?.promptText
         let attachments = spec.attachments.map { "- specs/\(slug)/.mel/attachments/\($0.fileName)" }
         let held = spec.conversation == nil ? nil : "(earlier in this conversation)"
         return ["name": spec.name, "idea": held ?? spec.idea, "files": spec.size.filesText,

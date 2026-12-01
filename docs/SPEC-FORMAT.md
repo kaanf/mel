@@ -237,6 +237,31 @@ Players buy and sell goods at prices set by supply.
 Needs: 1
 ```
 
+A feature of this list gets its own spec in `specs/<slug>/` (Feature size); its entry's `Spec:` is the link both ways. That spec's ARCHITECTURE.md holds only the feature's changes (OQ #58):
+
+````markdown
+# Architecture
+
+## Changes to ARCHITECTURE
+
+### Market module
+
+```old
+- Economy — server/economy
+```
+
+```new
+- Economy — server/economy
+- Market — server/market
+```
+
+## Data
+## API
+## Decisions
+````
+
+Each `old` block and the `new` block after it are one edit to `specs/project/ARCHITECTURE.md`; `old` occurs there exactly once (`Patch.architectureChanges`). Mel applies them when the feature is done (12.4).
+
 `## <n>. <title> · <state>`, the state Planned, Writing, Building or Done (Planned when missing). One sentence: what the user gets. `Spec:` once the feature has a folder; `Needs:` the numbers of the features it builds on. MVP features first, then `<!-- MVP line -->`. The number is the feature's place in the list.
 
 ## Agent JSON replies

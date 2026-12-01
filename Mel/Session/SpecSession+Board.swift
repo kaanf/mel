@@ -171,7 +171,7 @@ extension SpecSession {
         var values = await promptValues(drafting: kind)
         if partial.isEmpty { values["approved"] = filesText(spec.size.files.prefix { $0 != kind }.filter(spec.written.contains)) }
         let prompt = partial.isEmpty
-            ? Prompt(drafting: kind, size: spec.size).build(values, fillGaps: spec.fillGaps, whenThen: spec.whenThen ?? true, language: spec.language)
+            ? Prompt(drafting: kind, size: spec.size, projectFeature: projectFeature != nil).build(values, fillGaps: spec.fillGaps, whenThen: spec.whenThen ?? true, language: spec.language)
             : Prompt.continue.build(["file": kind.fileName, "partial": partial], whenThen: spec.whenThen ?? true, language: spec.language)
         switch await stream(kind, prompt: prompt, step: TokenStep(file: kind), from: partial) {
         case .stopped(.sessionNotFound):
@@ -360,6 +360,7 @@ extension SpecSession {
         }
         spec.startBuilding()
         spec.taskCount = tasks.count
+        app?.setFeatureState(.building, of: spec)
         await pushBase()
     }
 }

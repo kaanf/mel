@@ -9,6 +9,8 @@ struct BoardView: View {
     /// The file open in the center; nil shows the plan. The sidebar's file rows set it too.
     @Binding var openFile: BoardFile?
 
+    @Environment(AppState.self) private var state
+
     @State private var showsFiles = false
     @State private var isEditing = false
     @State private var why = ""
@@ -162,6 +164,10 @@ struct BoardView: View {
         if let openFile {
             BoardFileView(session: session, file: openFile, isEditing: $isEditing) { close() }
                 .frame(maxWidth: Theme.Size.fileMaxWidth, alignment: .leading)
+        } else if isAsking, let feature = state.projectFeature(of: spec) {
+            FeatureIntro(session: session, feature: feature)
+                .frame(maxWidth: Theme.Size.projectBoardWidth, alignment: .leading)
+                .frame(maxWidth: .infinity)
         } else if isAsking {
             BoardAsking(idea: spec.idea, known: session.answeredQuestions.filter { $0.answer != .agentDecides }.compactMap(\.answerText))
                 .frame(maxWidth: Theme.Size.askingMaxWidth, alignment: .leading)

@@ -53,6 +53,30 @@ public struct Patch: Codable, Hashable, Sendable {
         return result
     }
 
+    /// A feature's ARCHITECTURE.md (OQ #58): under `## Changes to ARCHITECTURE`, each ```` ```old ```` block and the
+    /// ```` ```new ```` block after it are one edit to the project's ARCHITECTURE.md. An `old` without a `new` is dropped.
+    public static func architectureChanges(in text: String) -> Patch {
+        var edits: [Edit] = []
+        var inside = false, fence: String?, block: [Substring] = [], old: String?
+        for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            if let open = fence {
+                if line.hasPrefix("```") {
+                    let body = block.joined(separator: "\n")
+                    if open == "old" { old = body } else if open == "new", let before = old { edits.append(Edit(old: before, new: body)); old = nil }
+                    fence = nil
+                } else {
+                    block.append(line)
+                }
+            } else if line.hasPrefix("## ") {
+                inside = line.dropFirst(3).trimming(while: \.isWhitespace) == "Changes to ARCHITECTURE"
+            } else if inside, line.hasPrefix("```") {
+                fence = String(line.dropFirst(3).trimming(while: \.isWhitespace))
+                block = []
+            }
+        }
+        return Patch(edits: edits)
+    }
+
     /// Decodes the JSON object in `reply`; text around it is ignored.
     public static func decode(_ reply: String) throws -> Patch {
         try JSONDecoder().decode(Patch.self, from: jsonObject(in: reply))

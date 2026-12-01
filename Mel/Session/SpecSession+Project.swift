@@ -122,6 +122,9 @@ extension SpecSession {
 
     var slug: String { spec.folder.lastPathComponent }
 
+    /// The FEATURES.md entry whose `Spec:` is this spec's folder (V3.md §4), by index; nil for any other spec.
+    var projectFeature: Int? { app?.projectFeature(of: spec) }
+
     func showInFinder() { SystemActions.showInFinder(spec.folder) }
 
     /// The sidebar's Building and Done groups; Mel can't see the coding agent, so the user moves a spec on.

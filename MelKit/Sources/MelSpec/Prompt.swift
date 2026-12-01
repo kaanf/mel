@@ -12,15 +12,19 @@ public enum Prompt: String, CaseIterable, Sendable {
     case product, requirements, experience, architecture, tasks, spec, features
     /// A New project's ARCHITECTURE.md and EXPERIENCE.md: the whole product, before any feature or criterion.
     case projectArchitecture = "project-architecture", projectExperience = "project-experience"
+    /// A feature from FEATURES.md: its ARCHITECTURE.md holds patches to the project's (OQ #58).
+    case featureArchitecture = "feature-architecture"
     /// One patch run across the written files; replies with a `Change`.
     case change
     /// Streams a whole file again, only after a change couldn't be placed (OQ #25).
     case rewrite, analyze
     case `continue`
 
-    public init(drafting kind: DocKind, size: SpecSize) {
+    /// `projectFeature`: the spec is a feature of FEATURES.md.
+    public init(drafting kind: DocKind, size: SpecSize, projectFeature: Bool = false) {
         switch (kind, size) {
         case (.architecture, .project): self = .projectArchitecture
+        case (.architecture, _) where projectFeature: self = .featureArchitecture
         case (.experience, .project): self = .projectExperience
         default: self = Prompt(rawValue: kind.rawValue)!
         }

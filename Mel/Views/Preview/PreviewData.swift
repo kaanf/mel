@@ -277,7 +277,7 @@ enum PreviewData {
     static func projectSpec(_ statuses: DocStatus...) -> Spec {
         var docs = SpecSize.project.allLocked
         for (kind, status) in zip(SpecSize.project.files, statuses) { docs[kind] = status }
-        return Spec(name: "Kingdom and Dynasty", idea: "A seasonal medieval strategy game for phones and the web.", size: .project, folder: folder, stage: .board, docs: docs, questions: allAnswered)
+        return Spec(name: "Kingdom and Dynasty", idea: "A seasonal medieval strategy game for phones and the web.", size: .project, folder: project.folder.appending(path: "specs/project"), stage: .board, docs: docs, questions: allAnswered)
     }
 
     static let projectDocuments: [DocKind: String] = [
@@ -314,6 +314,25 @@ enum PreviewData {
 
     static let projectWritingSession = SpecSession.preview(projectSpec(.approved, .writing), documents: projectDocuments.filter { $0.key == .product }, work: .drafting(.architecture))
     static let projectSession = SpecSession.preview(projectSpec(.approved, .approved, .approved, .approved), documents: projectDocuments, decisions: boardDecisions)
+
+    /// V3-2: feature 3 of the list, planned and asking its first question.
+    static let featureSession: SpecSession = {
+        let spec = Spec(name: "Market and prices", idea: "Players buy and sell goods at prices set by supply.", size: .feature,
+                        folder: project.folder.appending(path: "specs/market-and-prices"), stage: .discovery, questions: questions)
+        return SpecSession.preview(spec)
+    }()
+
+    static let projectContext = ProjectContext(product: projectDocuments[.product]!, architecture: projectDocuments[.architecture]!,
+                                               experience: projectDocuments[.experience]!, features: projectDocuments[.features]!)
+
+    static var featureState: AppState {
+        var context = projectContext
+        var list = FeatureList.parse(context.features)
+        list.features[2].state = .writing
+        list.features[2].spec = "specs/market-and-prices/"
+        context.features = list.markdown
+        return appState([featureSession.spec, projectSession.spec], contexts: [project.id: context], sessions: [featureSession, projectSession])
+    }
 
     static let boardWaitingSession = SpecSession.preview(boardWaiting, documents: boardDocuments.filter { $0.key == .product || $0.key == .requirements }, decisions: boardDecisions)
 

@@ -191,7 +191,7 @@ Chosen 2026-12-01: a new idea writes the project spec once, then one feature spe
 | **12.0 Design** ✓ | The new screens and states on the canvas: New project, the project spec on the board, FEATURES.md as a list (reorder, add, remove), Next feature, Done updating the project spec, the sidebar with the project and its features. |
 | **12.1 Project spec on disk** ✓ | `specs/project/` (PRODUCT, ARCHITECTURE, EXPERIENCE, DECISIONS, FEATURES) in `MelStorage`; FEATURES.md parser and writer in `MelSpec` (SPEC-FORMAT.md); the scan writes `specs/project/` in place of `.mel/project/`; every prompt's `{{project}}` reads it. |
 | **12.2 New project** ✓ | The New product size becomes New project: intake, then PRODUCT → ARCHITECTURE → EXPERIENCE → FEATURES (new `features.md` prompt); the feature list on the board, edited in Swift. |
-| **12.3 Feature specs** | Next feature opens a spec from a FEATURES.md entry: short intake, REQUIREMENTS → ARCHITECTURE (patches) → TASKS → Check; prompts read the project spec, not the earlier specs. |
+| **12.3 Feature specs** ✓ | Next feature opens a spec from a FEATURES.md entry: short intake, REQUIREMENTS → ARCHITECTURE (patches) → TASKS → Check; prompts read the project spec, not the earlier specs. |
 | **12.4 Done** | On the last task merged: `specs/current/` deltas, ARCHITECTURE patches, kept decisions and the FEATURES.md state in one commit, with Undo; no run. |
 | **12.6 Ship** | Tests, a real New project run, release. |
 
@@ -203,7 +203,7 @@ Gate G12: a new product's spec tokens (project spec + first feature) no more tha
 
 **On `main`, not released:**
 
-- Wave 12 ([V3.md](V3.md), OQ #56–62, canvas V3-0 to V3-3): 12.1 and 12.2 done. The scan writes `specs/project/` and every prompt reads it; New project writes it as a spec (PRODUCT → ARCHITECTURE → EXPERIENCE → FEATURES, no check) and its list is edited on the board. Next: 12.3 (Next feature, also the V3-1 sidebar and the Next card). Not run for real yet: the scan prompt without `read` / `sources`, and the new `features.md`, `project-architecture.md`, `project-experience.md` prompts.
+- Wave 12 ([V3.md](V3.md), OQ #56–62, canvas V3-0 to V3-3): 12.1 to 12.3 done. The scan writes `specs/project/` and every prompt reads it; New project writes it as a spec (PRODUCT → ARCHITECTURE → EXPERIENCE → FEATURES, no check), its list is edited on the board, and Plan opens the next feature's own spec (its entry only in `{{project}}`, ARCHITECTURE as patches; FEATURES.md → Writing, then Building). Next: 12.4. Not run for real yet: the scan prompt without `read` / `sources`, and `features.md`, `project-architecture.md`, `project-experience.md`, `feature-architecture.md`. Not built: New feature later (a Feature on New added to FEATURES.md), a Technical change's ARCHITECTURE as patches; a FEATURES.md state change is dropped while the project spec is busy or not ready.
 
 **Open follow-ups:**
 

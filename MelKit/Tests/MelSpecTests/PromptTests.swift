@@ -23,6 +23,9 @@ struct PromptTests {
         }
         #expect(placeholders(.projectArchitecture) == Self.drafting)
         #expect(placeholders(.projectExperience) == Self.drafting)
+        #expect(placeholders(.featureArchitecture) == Self.drafting)
+        #expect(Prompt(drafting: .architecture, size: .feature, projectFeature: true) == .featureArchitecture)
+        #expect(Prompt(drafting: .requirements, size: .feature, projectFeature: true) == .requirements)
         #expect(placeholders(.project) == ["mode", "areas"])
         #expect(placeholders(.intake) == ["size", "files", "project", "name", "idea", "attachments", "topics", "count", "kinds"])
         #expect(placeholders(.rewrite) == ["file", "files", "project", "name", "idea", "instruction", "approved", "current", "steps", "rules"])

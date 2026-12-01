@@ -35,7 +35,16 @@ struct SidebarView: View {
     /// note under the name tell the state. Needs you first, then Building, then Done.
     private var listed: [Spec] {
         let order: [BuildState?] = [nil, .building, .done]
+        let linked = Set(features?.features.compactMap(\.spec) ?? [])
         return order.flatMap { build in specs.filter { $0.build == build } }
+            .filter { $0.id != projectSpec?.id && !linked.contains("specs/\($0.folder.lastPathComponent)/") }
+    }
+
+    /// V3-1: a New project's spec once its questions are answered; the sidebar then lists it and its features.
+    private var projectSpec: Spec? { specs.first { $0.size == .project && $0.stage != .discovery } }
+    private var features: FeatureList? {
+        guard projectSpec != nil, let project, let text = state.contexts[project.id]?.features, !text.isEmpty else { return nil }
+        return FeatureList.parse(text)
     }
 
     var body: some View {
@@ -44,6 +53,7 @@ struct SidebarView: View {
                 .padding(EdgeInsets(top: Theme.Size.sidebarTop, leading: Theme.Space.x8, bottom: Theme.Space.x8, trailing: Theme.Space.x8))
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.x1) {
+                    if let projectSpec { projectSection(projectSpec) }
                     if specs.isEmpty {
                         Text("No specs yet")
                             .textStyle(Theme.Text.callout)
@@ -172,8 +182,117 @@ struct SidebarView: View {
     private var projectNote: String {
         guard let project else { return "Add or locate a project" }
         if state.readingContext.contains(project.id) { return "Mel is reading this project" }
+        if let features {
+            let mvp = features.mvpCount ?? features.features.count
+            return "Project spec · \(features.features.prefix(mvp).filter { $0.state == .done }.count) of \(mvp) features"
+        }
         if project.hasContext { return "Mel knows this project" }
         return state.contextErrors[project.id] != nil ? "Couldn’t read the project" : "Not read yet"
+    }
+
+    // MARK: Project spec and features (V3-1)
+
+    private func projectSection(_ projectSpec: Spec) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.x12) {
+            VStack(alignment: .leading, spacing: Theme.Space.x1) {
+                Button { select(projectSpec.id) } label: {
+                    Text("Project spec")
+                        .textStyle(Theme.Text.captionBold)
+                        .foregroundStyle(selection == projectSpec.id && openFile == nil ? Theme.Colors.label : Theme.Colors.secondaryLabel)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(EdgeInsets(top: 0, leading: Theme.Space.x8, bottom: Theme.Space.x2, trailing: Theme.Space.x8))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .help("The project spec and its features")
+                ForEach([DocKind.product, .architecture, .experience], id: \.self) { kind in
+                    projectFileRow(kind.title, file: .doc(kind), of: projectSpec, state: projectSpec.fileState(kind))
+                }
+                projectFileRow("Decisions", file: .decisions, of: projectSpec, state: projectSpec.isReady ? .ready : nil)
+            }
+            VStack(alignment: .leading, spacing: Theme.Space.x1) {
+                Text(features.map { list in
+                    let mvp = list.mvpCount ?? list.features.count
+                    return "Features · \(list.features.prefix(mvp).filter { $0.state == .done }.count) of \(mvp) done"
+                } ?? "Features")
+                    .textStyle(Theme.Text.captionBold)
+                    .foregroundStyle(Theme.Colors.secondaryLabel)
+                    .padding(EdgeInsets(top: 0, leading: Theme.Space.x8, bottom: Theme.Space.x2, trailing: Theme.Space.x8))
+                    .accessibilityAddTraits(.isHeader)
+                if let features {
+                    ForEach(Array(features.features.enumerated()), id: \.offset) { i, feature in
+                        featureRow(feature, at: i, in: features, projectSpec: projectSpec)
+                    }
+                }
+            }
+        }
+        .padding(.bottom, Theme.Space.x12)
+    }
+
+    private func projectFileRow(_ name: String, file: BoardFile, of projectSpec: Spec, state fileState: FileState?) -> some View {
+        let isOpen = selection == projectSpec.id && openFile == file
+        return Button {
+            select(projectSpec.id)
+            // The selection change closes any open file first.
+            Task { openFile = file }
+        } label: {
+            HStack(spacing: Theme.Space.x8) {
+                DesignIcon(glyph: .file, size: Theme.Size.paperclipIcon).foregroundStyle(Theme.Colors.secondaryLabel)
+                Text(name).textStyle(Theme.Text.body).frame(maxWidth: .infinity, alignment: .leading)
+                if let fileState { FileStateDot(state: fileState) }
+            }
+            .foregroundStyle(Theme.Colors.label)
+            .padding(.vertical, Theme.Space.x4)
+            .padding(.horizontal, Theme.Space.x8)
+            .frame(minHeight: Theme.Size.sidebarProjectFileRow)
+            .background { if isOpen { RoundedRectangle(cornerRadius: Theme.Radius.row).fill(Theme.Colors.selectionFill) } }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .disabled(fileState == .waiting)
+        .accessibilityLabel(fileState.map { "\(name), \($0.word)" } ?? name)
+        .accessibilityAddTraits(isOpen ? .isSelected : [])
+    }
+
+    /// A FEATURES.md entry: its spec when it has one, else the project spec's list.
+    private func featureRow(_ feature: FeatureList.Feature, at i: Int, in list: FeatureList, projectSpec: Spec) -> some View {
+        let linked = feature.spec.flatMap { link in specs.first { "specs/\($0.folder.lastPathComponent)/" == link } }
+        let isSelected = linked.map { $0.id == selection } ?? false
+        let isLater = i >= (list.mvpCount ?? list.features.count)
+        let note: String = switch feature.state {
+        case .done: "Done"
+        case .building: linked.map { "Building · \($0.sidebarNote)" } ?? "Building"
+        case .writing: linked.map { "Planning · \($0.sidebarNote)" } ?? "Planning"
+        case .planned: i == list.next ? "Next" : isLater ? "Later" : "Planned"
+        }
+        let dot: StatusDot.Style = switch feature.state {
+        case .done: .filled(Theme.Colors.success)
+        case .building: .ring(Theme.Colors.accent)
+        case .writing: .filled(Theme.Colors.drafting)
+        case .planned: .dashed
+        }
+        return Button { select(linked?.id ?? projectSpec.id) } label: {
+            HStack(spacing: Theme.Space.x8) {
+                StatusDot(style: dot)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(feature.title).textStyle(isSelected ? Theme.Text.bodyMedium : Theme.Text.body).lineLimit(1).truncationMode(.tail)
+                    Text(note).textStyle(Theme.Text.caption).foregroundStyle(Theme.Colors.secondaryLabel).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .foregroundStyle(isLater ? Theme.Colors.secondaryLabel : Theme.Colors.label)
+            .padding(.vertical, Theme.Space.x3)
+            .padding(.horizontal, Theme.Space.x8)
+            .frame(minHeight: Theme.Size.sidebarFeatureRow)
+            .background { if isSelected { RoundedRectangle(cornerRadius: Theme.Radius.row).fill(Theme.Colors.selectionFill) } }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .accessibilityLabel("\(feature.title), \(note)")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     // MARK: Specs

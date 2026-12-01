@@ -5,7 +5,7 @@ import MelSpec
 /// Debug builds only: `-screen <name>` opens one fixture state in the main window (design size
 /// 1280 × 800), so it can be captured and compared with its `.dc.html`.
 enum DebugScreen: String, CaseIterable {
-    case start, noAgent, new, newEmpty, ready, building, buildWorking, buildChanged, buildUnplaced, buildRun, buildQuestion, buildAsk, buildReport, buildStopped, buildTaskError, buildNoCommit, buildBlocked, built, settings, specsSettings, board, boardAsking, boardWaiting, boardWriting, boardStopped, boardUnplaced, boardChanged, boardEdited, startGitHub, startSignIn, startNoGitHub, buildPR, buildPRReady, buildPRFailed, buildMerged, builtInMel, mergeConflict, conflictResolved, mergedLocally, tellCompose, tellWorking, tellReview, tellUnplaced, projectSpec, newSplit, diagram, sendTasks, buildTesting, buildTested, buildTry, settingsTests, projectWriting, projectFeatures
+    case start, noAgent, new, newEmpty, ready, building, buildWorking, buildChanged, buildUnplaced, buildRun, buildQuestion, buildAsk, buildReport, buildStopped, buildTaskError, buildNoCommit, buildBlocked, built, settings, specsSettings, board, boardAsking, boardWaiting, boardWriting, boardStopped, boardUnplaced, boardChanged, boardEdited, startGitHub, startSignIn, startNoGitHub, buildPR, buildPRReady, buildPRFailed, buildMerged, builtInMel, mergeConflict, conflictResolved, mergedLocally, tellCompose, tellWorking, tellReview, tellUnplaced, projectSpec, newSplit, diagram, sendTasks, buildTesting, buildTested, buildTry, settingsTests, projectWriting, projectFeatures, featureAsking
 
     /// The Tell Mel panel opens by itself on these (V2-24 to V2-27); `review` shows the last change.
     var opensTell: (open: Bool, review: Bool) {
@@ -61,7 +61,8 @@ enum DebugScreen: String, CaseIterable {
         case .boardAsking: PreviewData.appState([PreviewData.boardAsking], sessions: [PreviewData.boardAskingSession])
         case .boardWaiting: PreviewData.appState([PreviewData.boardWaiting], sessions: [PreviewData.boardWaitingSession])
         case .projectWriting: PreviewData.appState([PreviewData.projectWritingSession.spec], sessions: [PreviewData.projectWritingSession])
-        case .projectFeatures: PreviewData.appState([PreviewData.projectSession.spec], sessions: [PreviewData.projectSession])
+        case .projectFeatures: PreviewData.appState([PreviewData.projectSession.spec], contexts: [PreviewData.project.id: PreviewData.projectContext], sessions: [PreviewData.projectSession])
+        case .featureAsking: PreviewData.featureState
         case .boardWriting: PreviewData.appState([PreviewData.boardWritingSession.spec] + PreviewData.others, sessions: [PreviewData.boardWritingSession])
         case .boardStopped: PreviewData.appState([PreviewData.boardStopped], sessions: [PreviewData.boardStoppedSession])
         case .boardUnplaced: PreviewData.appState([PreviewData.boardUnplaced], sessions: [PreviewData.boardUnplacedSession])

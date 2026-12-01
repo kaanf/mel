@@ -125,6 +125,23 @@ struct V2FormatTests {
         #expect(FeatureList.parse(list.markdown) == list)
     }
 
+    /// OQ #58: a feature's ARCHITECTURE.md patches the project's; V3.md §5: it reads only its own entry.
+    @Test func featureArchitectureIsPatchesToTheProjects() throws {
+        let project = "# Architecture\n\n## Modules\n\n- Economy — server/economy\n\n## Rules\n\n- Small PRs\n"
+        let feature = "# Architecture\n\n## Changes to ARCHITECTURE\n\n### Market\n\n```old\n- Economy — server/economy\n```\n\n```new\n- Economy — server/economy\n- Market — server/market\n```\n\n## Data\n\n```old\nnot a patch\n```\n"
+        let patch = Patch.architectureChanges(in: feature)
+        #expect(patch.edits == [Patch.Edit(old: "- Economy — server/economy", new: "- Economy — server/economy\n- Market — server/market")])
+        #expect(ProjectContext(architecture: try #require(patch.apply(to: project))).modules.map(\.name) == ["Economy", "Market"])
+
+        let features = "# Features\n\n## 1. Accounts · Done\nSign in.\n\n## 2. Market · Writing\nTrade goods.\nNeeds: 1\n\n## 3. Heirs · Planned\nInherit.\n"
+        let text = ProjectContext(product: "# Product\n", architecture: project, features: features).promptText(feature: 1)
+        #expect(text.contains("### This feature (from specs/project/FEATURES.md, feature 2 of 3)\n\n## 2. Market\nTrade goods."))
+        #expect(text.contains("- 1. Accounts: Sign in."))
+        #expect(!text.contains("Heirs"))
+        #expect(!text.contains("### specs/project/FEATURES.md"))
+        #expect(FeatureList.parse(features).next == 2)
+    }
+
     @Test func decisionsRoundTripNewestFirst() throws {
         let date = try Date("2026-11-23T12:00:00Z", strategy: .iso8601)
         let decisions = [

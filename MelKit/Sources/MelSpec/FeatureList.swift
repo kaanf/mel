@@ -78,6 +78,12 @@ public struct FeatureList: Hashable, Sendable {
         return list
     }
 
+    /// The feature Plan starts next (V3-1): the first Planned one in the first version, then the first Later one.
+    public var next: Int? {
+        let mvp = mvpCount ?? features.count
+        return features.prefix(mvp).firstIndex { $0.state == .planned } ?? features.indices.dropFirst(mvp).first { features[$0].state == .planned }
+    }
+
     // MARK: Edits on the board
 
     /// Only a feature nobody has started moves or goes.

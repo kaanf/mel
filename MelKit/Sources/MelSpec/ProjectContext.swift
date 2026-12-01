@@ -74,6 +74,22 @@ public struct ProjectContext: Hashable, Sendable {
         return lines.joined(separator: "\n")
     }
 
+    /// A feature spec's `{{project}}` (V3.md §5): the project spec with only this feature's FEATURES.md entry and
+    /// the features it needs, not the whole list.
+    public func promptText(feature i: Int) -> String {
+        let list = FeatureList.parse(features)
+        guard list.features.indices.contains(i) else { return promptText }
+        let feature = list.features[i]
+        var entry = "## \(i + 1). \(feature.title)\n\(feature.summary)"
+        let needs = feature.needs.filter { list.features.indices.contains($0 - 1) }
+        if !needs.isEmpty {
+            entry += "\n\nIt builds on these features, already built: their code is in the repo.\n"
+                + needs.map { "- \($0). \(list.features[$0 - 1].title): \(list.features[$0 - 1].summary)" }.joined(separator: "\n")
+        }
+        let files = ProjectContext(product: product, architecture: architecture, experience: experience, decisions: decisions).promptText
+        return files + "\n\n### This feature (from specs/project/FEATURES.md, feature \(i + 1) of \(list.features.count))\n\n" + entry
+    }
+
     /// Every later prompt's `{{project}}`: the files that aren't empty.
     public var promptText: String {
         zip(Self.fileNames, texts)

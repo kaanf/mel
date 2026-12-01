@@ -1140,6 +1140,12 @@ extension Theme.Size {
     static let featureNumber: CGFloat = 22
     static let featurePill: CGFloat = 18
     static let featureIcon: CGFloat = 12
+    /// The sidebar's project file rows (30 pt) under "Project spec".
+    static let sidebarProjectFileRow: CGFloat = 30
+    /// A feature's row under "Features" (36 pt).
+    static let sidebarFeatureRow: CGFloat = 36
+    /// V3-2's file cards.
+    static let featureFileCardMin: CGFloat = 160
     /// The Writing pill's spinner: 8 pt, a 1.5 pt ring with a gap.
     static let pillSpinner: CGFloat = 8
 }
@@ -1147,6 +1153,8 @@ extension Theme.Size {
 extension Theme.Elevation {
     /// File cards and the feature list: 0 0 0 0.5px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.04).
     static let projectCard = Theme.Elevation(ring: .ink(0.1), drop: Theme.Drop(y: 1, blur: 2, color: .black.opacity(0.04)))
+    /// The Next card: the file card's ring and drop plus 0 8px 24px rgba(0,0,0,0.06). One drop only: the larger one.
+    static let nextCard = Theme.Elevation(ring: .ink(0.1), drop: Theme.Drop(y: 8, blur: 24, color: .black.opacity(0.06)))
 }
 
 // MARK: - Motion

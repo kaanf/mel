@@ -8,7 +8,9 @@ struct ProjectBoard: View {
     let session: SpecSession
     let open: (BoardFile) -> Void
 
+    @Environment(AppState.self) private var state
     @State private var draft = ""
+    @State private var error: String?
 
     private var spec: Spec { session.spec }
     private var list: FeatureList? { spec.written.contains(.features) ? FeatureList.parse(session.documents[.features] ?? "") : nil }
@@ -43,36 +45,19 @@ struct ProjectBoard: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: Theme.Size.projectFileCardMin), spacing: Theme.Space.x8)], spacing: Theme.Space.x8) {
                 ForEach(list == nil ? spec.size.files : [.product, .architecture, .experience], id: \.self) { kind in
                     let state = spec.fileState(kind)
-                    card(kind.fileName, pill: state.word, style: state.pill, spins: state == .writing, text: text(of: kind, state)) { open(.doc(kind)) }
+                    Button { open(.doc(kind)) } label: {
+                        SpecFileCard(file: kind.fileName, pill: state.word, style: state.pill, spins: state == .writing, text: text(of: kind, state))
+                    }
+                    .buttonStyle(.plain)
                 }
                 if list != nil {
-                    card("DECISIONS.md", pill: "\(session.decisions.count)", style: .ready, spins: false, text: "Lasting decisions every feature follows.") { open(.decisions) }
+                    Button { open(.decisions) } label: {
+                        SpecFileCard(file: "DECISIONS.md", pill: "\(session.decisions.count)", style: .ready, spins: false, text: "Lasting decisions every feature follows.")
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
-    }
-
-    private func card(_ file: String, pill: String, style: FeaturePill, spins: Bool, text: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: Theme.Space.x6) {
-                HStack(spacing: Theme.Space.x6) {
-                    // The inbox column leaves the cards narrower than drawn: the name shrinks a little rather than wrap.
-                    Text(file).textStyle(Theme.Text.codeBold).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .leading)
-                    PillLabel(text: pill, style: style, spins: spins)
-                }
-                Text(text)
-                    .textStyle(Theme.Text.calloutLoose)
-                    .foregroundStyle(Theme.Colors.bodyLabel)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .foregroundStyle(Theme.Colors.label)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(Theme.Space.x12)
-            .surface(Theme.Colors.background, .projectCard, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
-            .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.card))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(file), \(pill)")
     }
 
     /// What a card says: a count once the file is written, what it will hold until then.
@@ -116,7 +101,7 @@ struct ProjectBoard: View {
     private func features(_ list: FeatureList) -> some View {
         let mvp = list.mvpCount ?? list.features.count
         let done = list.features.prefix(mvp).filter { $0.state == .done }.count
-        let next = list.features.prefix(mvp).firstIndex { $0.state == .planned }
+        let next = list.next
         return VStack(alignment: .leading, spacing: Theme.Space.x10) {
             HStack(alignment: .firstTextBaseline, spacing: Theme.Space.x8) {
                 Text("Features").textStyle(Theme.Text.sectionTitle).accessibilityAddTraits(.isHeader)
@@ -143,6 +128,46 @@ struct ProjectBoard: View {
                 .textStyle(Theme.Text.captionLoose)
                 .foregroundStyle(Theme.Colors.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
+            nextCard(list)
+        }
+    }
+
+    /// "Next: 5 · Market and prices" and Plan, which opens the feature's own spec (V3-2).
+    private func nextCard(_ list: FeatureList) -> some View {
+        let next = list.next.map { ($0, list.features[$0]) }
+        return VStack(alignment: .leading, spacing: Theme.Space.x8) {
+            HStack(spacing: Theme.Space.x12) {
+                VStack(alignment: .leading, spacing: Theme.Space.x2) {
+                    Text(next.map { "Next: \($0.0 + 1) · \($0.1.title)" } ?? "Every planned feature is done").textStyle(Theme.Text.bodyBold)
+                    Text(next == nil ? "Add a feature to keep going." : "Mel writes its spec now: a few questions, then REQUIREMENTS, the ARCHITECTURE changes and TASKS. It reads the project spec and the code of the features before it.")
+                        .textStyle(Theme.Text.calloutLoose)
+                        .foregroundStyle(Theme.Colors.secondaryLabel)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let next {
+                    Button("Plan \(next.1.title)") { plan(next.0) }
+                        .buttonStyle(AccentPillStyle(height: Theme.Size.buttonToolbar, padding: Theme.Space.x16, hint: "⌘↩", elevation: .primary))
+                        .keyboardShortcut(.return, modifiers: .command)
+                        .disabled(!canEdit)
+                        .layoutPriority(1)
+                }
+            }
+            if let error {
+                Text(error).textStyle(Theme.Text.callout).foregroundStyle(Theme.Colors.failure)
+            }
+        }
+        .padding(.vertical, Theme.Space.x14)
+        .padding(.horizontal, Theme.Space.x16)
+        .surface(Theme.Colors.background, .nextCard, in: RoundedRectangle(cornerRadius: Theme.Radius.panel))
+    }
+
+    private func plan(_ i: Int) {
+        do {
+            error = nil
+            try state.planFeature(i, from: session)
+        } catch {
+            self.error = "Couldn’t start the feature’s spec: \(error.localizedDescription)"
         }
     }
 
@@ -257,6 +282,42 @@ struct ProjectBoard: View {
     }
 }
 
+/// A file card of V3-1 and V3-2: its name, a state pill and one line about it.
+struct SpecFileCard: View {
+    let file: String
+    let pill: String
+    let style: FeaturePill
+    var spins = false
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.x6) {
+            // The inbox column leaves the cards narrower than drawn: the pill goes under the name rather than cut either.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.Space.x6) {
+                    Text(file).textStyle(Theme.Text.codeBold).fixedSize().frame(maxWidth: .infinity, alignment: .leading)
+                    PillLabel(text: pill, style: style, spins: spins).fixedSize()
+                }
+                VStack(alignment: .leading, spacing: Theme.Space.x6) {
+                    Text(file).textStyle(Theme.Text.codeBold).lineLimit(1).minimumScaleFactor(0.8)
+                    PillLabel(text: pill, style: style, spins: spins).fixedSize()
+                }
+            }
+            Text(text)
+                .textStyle(Theme.Text.calloutLoose)
+                .foregroundStyle(Theme.Colors.bodyLabel)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(Theme.Colors.label)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(Theme.Space.x12)
+        .surface(Theme.Colors.background, .projectCard, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
+        .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.card))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(file), \(pill)")
+    }
+}
+
 /// A horizontal line across its frame, for dashes.
 nonisolated private struct Line: Shape {
     func path(in rect: CGRect) -> Path {
@@ -280,7 +341,7 @@ enum FeaturePill {
     }
 }
 
-private struct PillLabel: View {
+struct PillLabel: View {
     let text: String
     let style: FeaturePill
     let spins: Bool
@@ -329,9 +390,11 @@ extension FileState {
 #Preview("Writing the project spec (V3-0)") {
     ScrollView { ProjectBoard(session: PreviewData.projectWritingSession) { _ in }.frame(width: 760).padding() }
         .frame(width: 900, height: 700)
+        .environment(PreviewData.appState([PreviewData.projectWritingSession.spec], sessions: [PreviewData.projectWritingSession]))
 }
 
 #Preview("Features (V3-1)") {
     ScrollView { ProjectBoard(session: PreviewData.projectSession) { _ in }.frame(width: 760).padding() }
-        .frame(width: 900, height: 900)
+        .frame(width: 900, height: 1000)
+        .environment(PreviewData.appState([PreviewData.projectSession.spec], sessions: [PreviewData.projectSession]))
 }

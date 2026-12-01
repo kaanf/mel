@@ -257,6 +257,37 @@ final class BoardSessionTests {
         #expect(runner.requests.count == 5)
     }
 
+    /// V3-1 Plan → V3-2: the next feature gets its own spec, reads only its entry, writes its ARCHITECTURE as
+    /// patches, and FEATURES.md follows it: Writing, then Building.
+    @Test func plannedFeatureGetsItsOwnSpec() async throws {
+        let features = "# Features\n\n## 1. Book a class · Planned\nMembers book.\n\n## 2. Waitlist · Planned\nMembers wait.\nNeeds: 1\n"
+        let (projectSession, runner) = try makeSession([
+            [.done(result: noQuestions)], file("# Product\n", session: "s1"), file("# Architecture\n\n## Modules\n\n- Booking — Sources/Booking\n"),
+            file("# Experience\n"), file(features),
+        ], size: .project)
+        await projectSession.start()
+        try await wait { projectSession.spec.isReady }
+        let app = try #require(self.app)
+
+        runner.add([[.done(result: noQuestions)], file(requirements, session: "s2"), file("# Architecture\n\n## Changes to ARCHITECTURE\n\nNone.\n"), file(tasks), [.done(result: agree)]])
+        let session = try #require(try app.planFeature(0, from: projectSession))
+        #expect(session.spec.folder.lastPathComponent == "book-a-class")
+        #expect(app.selection == session.spec.id)
+        let entry = FeatureList.parse(projectSession.documents[.features] ?? "").features[0]
+        #expect(entry.state == .writing && entry.spec == "specs/book-a-class/")
+        #expect(session.projectFeature == 0)
+        #expect(try app.planFeature(0, from: projectSession) == nil)   // already started
+
+        await session.start()
+        try await wait { session.spec.isReady }
+        #expect(runner.requests[5].prompt.contains("### This feature (from specs/project/FEATURES.md, feature 1 of 2)"))
+        #expect(!runner.requests[5].prompt.contains("Members wait."))
+        #expect(runner.requests[7].prompt.contains("You are writing ARCHITECTURE.md for one feature of a project"))
+
+        try await session.startBuilding(commitToGit: false, writeAgentsFile: false)
+        #expect(FeatureList.parse(projectSession.documents[.features] ?? "").features[0].state == .building)
+    }
+
     @Test func skipAndWriteItNowCostNoExtraRun() async throws {
         let (session, runner) = try makeSession([
             [.done(result: intake)],
