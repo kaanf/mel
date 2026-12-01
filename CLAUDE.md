@@ -28,6 +28,7 @@ Mel: native macOS app (macOS 26+, shipped as a notarized DMG) that turns an idea
 - The flow and its two product rules (say anything, token budget): `docs/V2.md` §0, `docs/design/v2/FLOW.md` › V2 sections
 - Undecided points: `docs/OPEN-QUESTIONS.md` (don't silently decide them; ask)
 - Plan and status: `docs/ROADMAP.md`
+- Next target (Wave 12): `docs/V3.md`, a project spec written once and one spec per feature
 
 ## Priority
 

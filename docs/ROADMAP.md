@@ -182,6 +182,22 @@ Gate G11: building costs no more than 3% over Wave 9's measured runs; nothing re
 
 Later (OQ #52): a macOS notification when a part is ready or Mel needs you.
 
+## Wave 12 · Project spec and feature specs (target: [V3.md](V3.md), OQ #56–62)
+
+Chosen 2026-12-01: a new idea writes the project spec once, then one feature spec at a time. Starts once OQ #57–62 are answered. Each step ships on its own.
+
+| Step | Work |
+|---|---|
+| **12.0 Design** | The new screens and states on the canvas: New project, the project spec on the board, FEATURES.md as a list (reorder, add, remove), Next feature, Done updating the project spec, the sidebar with the project and its features. |
+| **12.1 Project spec on disk** | `specs/project/` (PRODUCT, ARCHITECTURE, EXPERIENCE, DECISIONS, FEATURES) in `MelStorage`; FEATURES.md parser and writer in `MelSpec` (SPEC-FORMAT.md); the scan writes `specs/project/` in place of `.mel/project/`; every prompt's `{{project}}` reads it. |
+| **12.2 New project** | The New product size becomes New project: intake, then PRODUCT → ARCHITECTURE → EXPERIENCE → FEATURES (new `features.md` prompt); the feature list on the board, edited in Swift. |
+| **12.3 Feature specs** | Next feature opens a spec from a FEATURES.md entry: short intake, REQUIREMENTS → ARCHITECTURE (patches) → TASKS → Check; prompts read the project spec, not the earlier specs. |
+| **12.4 Done** | On the last task merged: `specs/current/` deltas, ARCHITECTURE patches, kept decisions and the FEATURES.md state in one commit, with Undo; no run. |
+| **12.5 Kingdom and Dynasty** | The one-off move (V3.md §7). |
+| **12.6 Ship** | Tests, a real New project run, release. |
+
+Gate G12: a new product's spec tokens (project spec + first feature) no more than Kingdom and Dynasty's per feature; nothing written to `specs/project/` without a user action or a Done.
+
 ## Status (2026-11-30)
 
 **Latest release:** v0.22 · 2026-11-30 · build 589 · https://github.com/kaanf/mel/releases/tag/v0.22
