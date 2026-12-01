@@ -6,6 +6,8 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+## [0.23] · 2026-12-01
+
 ### Changed
 - **New product is now New project.** Mel writes the project spec first: what the product is, how it is built, how it looks, and its features in build order. You can reorder, remove and add features on the board without an agent run.
 - **One feature at a time.** Plan the next feature and it gets a small spec of its own, with a few questions about what's new. Mel shows what it reads for it, and its architecture lists only what the feature changes. The sidebar shows the project spec and the features with their state.
@@ -316,7 +318,8 @@ The first build: turn an idea into a four-file Markdown spec (PRODUCT, REQUIREME
 - Library of specs in the sidebar; missing folders can be located again.
 - Signed with Developer ID and notarized by Apple.
 
-[Unreleased]: https://github.com/kaanf/mel/compare/v0.22...HEAD
+[Unreleased]: https://github.com/kaanf/mel/compare/v0.23...HEAD
+[0.23]: https://github.com/kaanf/mel/compare/v0.22...v0.23
 [0.22]: https://github.com/kaanf/mel/compare/v0.21...v0.22
 [0.21]: https://github.com/kaanf/mel/compare/v0.20...v0.21
 [0.20]: https://github.com/kaanf/mel/compare/v0.19...v0.20

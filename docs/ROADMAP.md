@@ -193,20 +193,19 @@ Chosen 2026-12-01: a new idea writes the project spec once, then one feature spe
 | **12.2 New project** ✓ | The New product size becomes New project: intake, then PRODUCT → ARCHITECTURE → EXPERIENCE → FEATURES (new `features.md` prompt); the feature list on the board, edited in Swift. |
 | **12.3 Feature specs** ✓ | Next feature opens a spec from a FEATURES.md entry: short intake, REQUIREMENTS → ARCHITECTURE (patches) → TASKS → Check; prompts read the project spec, not the earlier specs. |
 | **12.4 Done** ✓ | On the last task merged: `specs/current/` deltas, ARCHITECTURE patches, kept decisions and the FEATURES.md state in one commit, with Undo; no run. |
-| **12.6 Ship** | Tests, a real New project run, release. |
+| **12.6 Ship** ✓ | Tests, a real New project run, release. |
 
 Gate G12: a new product's spec tokens (project spec + first feature) no more than Kingdom and Dynasty's per feature; nothing written to `specs/project/` without a user action or a Done.
 
 ## Status (2026-12-01)
 
-**Latest release:** v0.22 · 2026-11-30 · build 589 · https://github.com/kaanf/mel/releases/tag/v0.22
+**Latest release:** v0.23 · 2026-12-01 · build 602 · https://github.com/kaanf/mel/releases/tag/v0.23
 
 **On `main`, not released:**
 
-- Wave 12 ([V3.md](V3.md), OQ #56–62, canvas V3-0 to V3-3): 12.1 to 12.4 done. The scan writes `specs/project/` and every prompt reads it; New project writes it as a spec (PRODUCT → ARCHITECTURE → EXPERIENCE → FEATURES, no check), its list is edited on the board, Plan opens the next feature's own spec (its entry only in `{{project}}`, ARCHITECTURE as patches; FEATURES.md → Writing, then Building), and a merged feature updates the project spec in Swift (V3-3: `specs/current/`, ARCHITECTURE patches, ticked decisions, FEATURES.md → Done; one commit, Undo). 12.6: a real run (MEASUREMENTS.md, 2026-12-01) wrote the project spec and the first feature's spec (146k), then stopped at task 2 (one shared test file, locked; fixed) and showed Done running before the merge (fixed). Next: the real run again to the merge and Done, then release. Not run for real yet: the scan prompt without `read` / `sources`, and `features.md`, `project-architecture.md`, `project-experience.md`, `feature-architecture.md`. Not built: New feature later (a Feature on New added to FEATURES.md), a Technical change's ARCHITECTURE as patches; a FEATURES.md state change is dropped while the project spec is busy or not ready; the V3-3 ticks start all on (Swift can't tell a lasting decision).
-
 **Open follow-ups:**
 
+- Wave 12 shipped in v0.23 without a second real run (user, 2026-12-01). Not yet seen in a real run: a later task adding to an earlier task's test file, and V3-3 Done after a real merge (MEASUREMENTS.md, 2026-12-01). Not run for real: the scan prompt without `read` / `sources`. Not built: New feature later (a Feature on New added to FEATURES.md), a Technical change's ARCHITECTURE as patches; a FEATURES.md state change is dropped while the project spec is busy or not ready; the V3-3 ticks start all on (Swift can't tell a lasting decision).
 - v0.17 not yet seen in a real run: Ask Mel (OQ #54); tests written before each task by Claude Code or Codex, Your turn (OQ #55), and Codex's real token use; Mel's own edits told as edits (OQ #36). Kingdom and Dynasty's task 2 (Godot client) is ready to run again: GUT is set up.
 - Deeper Discovery (OQ #53, v0.16) not yet seen in a real run: re-create Kingdom and Dynasty and check the questions.
 - `AppState.swift` is 614 lines, over the 400 the refactor set for `Mel/Session`; the plan (R10) split only `SpecSession`. Splitting it too is undecided.
