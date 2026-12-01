@@ -58,14 +58,47 @@ struct V2FormatTests {
     }
 
     @Test func moduleNotesInParenthesesAreDropped() {
-        let context = ProjectContext(product: "", tech: "", structure: "## Modules\n\n- FocusTimer (executable CLI) — Sources/FocusTimer\n- Core — Sources/Core", principles: "")
+        let context = ProjectContext(architecture: "## Modules\n\n- FocusTimer (executable CLI) — Sources/FocusTimer\n- Core — Sources/Core")
         #expect(context.modules.map(\.name) == ["FocusTimer", "Core"])
     }
 
-    @Test func projectContextDecodes() throws {
-        let context = try ProjectContext.decode(##"Here: {"product":"P","tech":"T","structure":"# Structure\n\n## Modules\n\n- Booking — `Sources/Booking`\n- Payments — Sources/Payments\n\n## Tests\n\n- Unit — Tests","principles":"R"}"##)
+    @Test func projectScanBecomesTheProjectSpec() throws {
+        let scan = try ProjectScan.decode(##"Here: {"product":"P","tech":"# Tech\n\nSwift.\n\n## Build\n\n```sh\n# all\nswift build\n```","structure":"# Structure\n\nOne package.\n\n## Modules\n\n- Booking — `Sources/Booking`\n- Payments — Sources/Payments\n\n## Tests\n\n- Unit — Tests","principles":"# Principles\n\n- Small PRs"}"##)
+        let context = scan.context
+        #expect(context.architecture == "# Architecture\n\n## Stack\n\nSwift.\n\n### Build\n\n```sh\n# all\nswift build\n```\n\n## Structure\n\nOne package.\n\n## Modules\n\n- Booking — `Sources/Booking`\n- Payments — Sources/Payments\n\n## Tests\n\n- Unit — Tests\n\n## Rules\n\n- Small PRs\n")
         #expect(context.modules == [Module(name: "Booking", path: "Sources/Booking"), Module(name: "Payments", path: "Sources/Payments")])
-        #expect(context.promptText.hasPrefix("### .mel/project/product.md\n\nP\n\n### .mel/project/tech.md"))
+        #expect(context.rules == ["Small PRs"])
+        #expect(context.promptText.hasPrefix("### specs/project/PRODUCT.md\n\nP\n\n### specs/project/ARCHITECTURE.md\n\n# Architecture"))
+        #expect(!context.promptText.contains("EXPERIENCE.md"))
+    }
+
+    @Test func featureListRoundTrips() {
+        let text = """
+            # Features
+
+            ## 1. Account and sign-in · Done
+            Players create an account and sign in with email.
+            Spec: specs/account-and-sign-in/
+
+            ## 2. Dynasty creation · Building
+            A player founds a dynasty and picks a starting fief.
+            Spec: specs/dynasty-creation/
+
+            <!-- MVP line -->
+
+            ## 3. Market and prices · Planned
+            Players buy and sell goods at prices set by supply.
+            Needs: 1, 2
+
+            """
+        let list = FeatureList.parse(text)
+        #expect(list.features.map(\.state) == [.done, .building, .planned])
+        #expect(list.features[2] == FeatureList.Feature(title: "Market and prices", summary: "Players buy and sell goods at prices set by supply.", needs: [1, 2]))
+        #expect(list.features[0].spec == "specs/account-and-sign-in/")
+        #expect(list.mvpCount == 2)
+        #expect(list.markdown == text)
+        // A title with a middle dot and no known state.
+        #expect(FeatureList.parse("## 1. Maps · tiles").features.first?.title == "Maps · tiles")
     }
 
     @Test func decisionsRoundTripNewestFirst() throws {

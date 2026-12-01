@@ -8,12 +8,10 @@ struct V2DecodeTests {
     let fixtures = V2FixtureTests()
 
     @Test func projectContextDecodes() throws {
-        let context = try ProjectContext.decode(fixtures.result("project-context"))
+        let context = try ProjectScan.decode(fixtures.result("project-context")).context
         #expect(context.modules.map(\.path).prefix(2) == ["Sources/FocusTimer", "Sources/TimerCore"])
         #expect(context.modules.map(\.name).prefix(2) == ["FocusTimer", "TimerCore"])
-        #expect(context.read.first?.label == "README.md")
-        #expect(context.read.count == 6)
-        #expect(Set(context.sources.keys) == ["product.md", "tech.md", "structure.md", "principles.md"])
+        #expect(!context.rules.isEmpty)
     }
 
     @Test func intakeDecodes() throws {

@@ -2,7 +2,7 @@ You are writing EXPERIENCE.md, the user flows, the screens with every state they
 
 You may read files in the current folder (Read, Glob, Grep), including the attachments listed below. Never write files; your reply is the file.
 
-## Project context
+## Project spec
 
 {{project}}
 

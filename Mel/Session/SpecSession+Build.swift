@@ -154,8 +154,8 @@ extension SpecSession {
     // MARK: - Run in Mel (V2-17, OQ #39–42)
 
     static let buildStepLimit = 200
-    /// `specs/<slug>` and the project context: Mel writes them, so they never block Run or go into a task's stash.
-    var melPaths: [String] { [String(spec.folder.path(percentEncoded: false).dropFirst(projectFolder.path(percentEncoded: false).count)).trimmingCharacters(in: ["/"]), ".mel"] }
+    /// `specs/<slug>`, the project spec and Mel's state: Mel writes them, so they never block Run or go into a task's stash.
+    var melPaths: [String] { [String(spec.folder.path(percentEncoded: false).dropFirst(projectFolder.path(percentEncoded: false).count)).trimmingCharacters(in: ["/"]), "specs/project", ".mel"] }
     /// The spec's branch; every task commits to it (OQ #41).
     var branch: String { "mel/\(slug)" }
 

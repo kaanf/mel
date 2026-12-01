@@ -6,6 +6,9 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 
 ## [Unreleased]
 
+### Changed
+- **What Mel knows about a project is in `specs/project/`.** It used to be four files in the hidden `.mel/project/`; now it is PRODUCT.md and ARCHITECTURE.md next to your specs, with the rules every agent follows under ARCHITECTURE.md › Rules. A project Mel read before shows as not read yet: Read Again in its settings reads it into the new place.
+
 ### Fixed
 - **A pull request with a failed GitHub check can be merged.** When a check failed in one run but passed in another, or a review bot reported a failure, the build had no Merge button. Now it has Merge anyway.
 - **A merge GitHub refuses says why.** The error used to be lost, so Merge seemed to do nothing. For example, Merge when checks pass needs auto-merge turned on for the repo.

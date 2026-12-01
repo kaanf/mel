@@ -58,7 +58,7 @@ struct ProjectSettingsSheet: View {
     private func rules(of project: Project) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.x8) {
             Text("Rules every agent follows").textStyle(Theme.Text.body)
-            Text("Saved in principles.md. Every spec and every task reads them first.")
+            Text("Saved in ARCHITECTURE.md › Rules. Every spec and every task reads them first.")
                 .textStyle(Theme.Text.captionLoose)
                 .foregroundStyle(Theme.Colors.secondaryLabel)
             ForEach(state.contexts[project.id]?.rules ?? [], id: \.self) { rule in
@@ -148,7 +148,7 @@ struct ProjectSettingsSheet: View {
     private func knows(_ project: Project, isReading: Bool) -> String {
         if isReading { return "Reading the project now, about a minute. Nothing waits for it." }
         if let error = state.contextErrors[project.id] { return error }
-        return project.hasContext ? "product, tech, structure · in .mel/project/" : "Not read yet. Mel reads it once, in the background."
+        return project.hasContext ? "product, architecture · in specs/project/" : "Not read yet. Mel reads it once, in the background."
     }
 
     private func addRule(to project: Project) {

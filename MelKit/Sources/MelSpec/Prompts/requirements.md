@@ -2,7 +2,7 @@ You are writing REQUIREMENTS.md, the user stories with WHEN … THEN … accepta
 
 You may read files in the current folder (Read, Glob, Grep), including the attachments listed below. Never write files; your reply is the file.
 
-## Project context
+## Project spec
 
 {{project}}
 
@@ -75,7 +75,7 @@ Source: Intake (privacy, speed, offline) and project principles
 ```
 
 - One `## <n>. <title>` section per story, numbered from 1, most important first.
-- Under each heading: a tag line `P1 · MVP`, `P1`, `P2` or `P3`, then `Source:` naming where the story comes from (the idea, an intake question, the project context).
+- Under each heading: a tag line `P1 · MVP`, `P1`, `P2` or `P3`, then `Source:` naming where the story comes from (the idea, an intake question, the project spec).
 - Then one paragraph: "As a <role>, I want <goal>, so that <benefit>."
 - Then its criteria as a list. IDs are `<story>.<criterion>`. Each is one sentence: `WHEN <the situation>, THEN <what must be true>.` The situation is something a user or a test can set up; the outcome is something a test can check. Task checks and tests are written from them. A criterion may wrap onto indented lines.
 - End every criterion with its tag against how the app works today, in backticks: `Adds <area>.md` for new behavior (an area file listed above, or a short new name), `Changes B-2.1` when it changes that rule, `Removes B-2.1` when it ends it, `Keeps B-2.1` when it restates it. With no rules above, every criterion is `Adds <area>.md`. Example: `- 1.1 WHEN a member picks a teacher, THEN the schedule shows only that teacher’s classes. \`Adds schedule.md\``

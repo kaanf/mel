@@ -140,7 +140,7 @@ extension SpecSession {
     private func writeAgentsMD() async throws {
         let files = spec.size.files.map(\.fileName).joined(separator: ", ")
         let context = FileManager.default.fileExists(atPath: ProjectStore.contextFolder(project: projectFolder).path)
-            ? "Read the project context in `.mel/project/` (product, tech, structure, principles) first. " : ""
+            ? "Read the project spec in `specs/project/` (PRODUCT.md, ARCHITECTURE.md and the others there) first. " : ""
         let block = """
         ## Spec: \(spec.name)
 
@@ -150,7 +150,7 @@ extension SpecSession {
     }
 
     /// Writes the task prompts and, if asked, AGENTS.md; then commits `specs/<slug>/` (minus `.mel/`),
-    /// `.mel/project/` and AGENTS.md.
+    /// `specs/project/` and AGENTS.md.
     func finish(commitToGit: Bool, writeAgentsFile: Bool) async throws {
         _ = try await writeTaskPrompts()
         if writeAgentsFile { try await writeAgentsMD() }

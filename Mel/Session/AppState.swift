@@ -223,7 +223,7 @@ import MelSystem
         saveLibrary()
     }
 
-    /// One read-only run over the repo; Mel writes the four files in `.mel/project/`. Runs next to
+    /// One read-only run over the repo; Mel writes PRODUCT.md and ARCHITECTURE.md in `specs/project/`. Runs next to
     /// a spec's own runs: after Start on V2-0, and from Settings › Specs › Read Again.
     func readContext(of project: Project) async {
         guard !readingContext.contains(project.id) else { return }
@@ -249,21 +249,20 @@ import MelSystem
                 }
             }
         } catch {}
-        guard let result, let context = try? ProjectContext.decode(result) else {
+        guard let result, let scan = try? ProjectScan.decode(result) else {
             contextErrors[project.id] = "Claude Code's reply couldn't be read."
             return
         }
         do {
-            try await ProjectStore.writeContext(context, project: folder)
-            if needsAreas, !context.areas.isEmpty {
-                try await ProjectStore.writeProjectSpec(ProjectSpec.numbered(context.areas.map { ($0.file, $0.title, $0.rules) }), project: folder)
+            contexts[project.id] = try await ProjectStore.writeContext(scan.context, project: folder)
+            if needsAreas, !scan.areas.isEmpty {
+                try await ProjectStore.writeProjectSpec(ProjectSpec.numbered(scan.areas.map { ($0.file, $0.title, $0.rules) }), project: folder)
                 await readProjectSpecAreas(of: project)
             }
         } catch {
             contextErrors[project.id] = error.localizedDescription
             return
         }
-        contexts[project.id] = context
         if let i = projects.firstIndex(where: { $0.id == project.id }) { projects[i].hasContext = true }
     }
 
@@ -322,7 +321,7 @@ import MelSystem
         SystemActions.showInFinder(ProjectStore.projectSpecFolder(project: project.folder))
     }
 
-    /// Settings › Specs "Show Files": opens `.mel/project/` in Finder.
+    /// Settings › Specs "Show Files": opens `specs/project/` in Finder.
     func showContext(of project: Project) {
         SystemActions.showInFinder(ProjectStore.contextFolder(project: project.folder))
     }

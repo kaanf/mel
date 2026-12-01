@@ -1,18 +1,97 @@
 import Foundation
 
-/// `.mel/project/`: written once by A3, included in every later prompt (V2.md §5).
-public struct ProjectContext: Codable, Hashable, Sendable {
+/// The project spec in `specs/project/` (V3.md §2, OQ #57): written by the scan or a New project, included in
+/// every later prompt. A missing file reads as empty.
+public struct ProjectContext: Hashable, Sendable {
+    public var product: String
+    public var architecture: String
+    public var experience: String
+    public var decisions: String
+    public var features: String
+
+    public init(product: String = "", architecture: String = "", experience: String = "", decisions: String = "", features: String = "") {
+        self.product = product
+        self.architecture = architecture
+        self.experience = experience
+        self.decisions = decisions
+        self.features = features
+    }
+
+    public static let fileNames = ["PRODUCT.md", "ARCHITECTURE.md", "EXPERIENCE.md", "DECISIONS.md", "FEATURES.md"]
+
+    /// The files' texts in `fileNames` order.
+    public var texts: [String] { [product, architecture, experience, decisions, features] }
+
+    /// ARCHITECTURE.md's `## Modules` list (`- Name — path`): B1's "Builds on" chips.
+    public var modules: [Module] {
+        Self.section("Modules", of: architecture).compactMap { line in
+            guard line.hasPrefix("- "), let dash = line.range(of: " — ") else { return nil }
+            var name = line[line.index(line.startIndex, offsetBy: 2)..<dash.lowerBound].trimming(while: \.isWhitespace)
+            // "FocusTimer (executable CLI)" → "FocusTimer".
+            if name.hasSuffix(")"), let open = name.lastIndex(of: "(") { name = name[..<open].trimming(while: \.isWhitespace) }
+            return Module(name: String(name), path: String(line[dash.upperBound...].trimming(while: { $0.isWhitespace || $0 == "`" })))
+        }
+    }
+
+    /// The `- rule` lines of ARCHITECTURE.md's `## Rules`: Settings › Specs "Rules every agent follows".
+    public var rules: [String] {
+        Self.section("Rules", of: architecture).filter { $0.hasPrefix("- ") }.map { String($0.dropFirst(2)) }
+    }
+
+    /// The lines under `## title`, up to the next `## `.
+    private static func section(_ title: String, of text: String) -> [Substring] {
+        var inside = false
+        var lines: [Substring] = []
+        for line in text.split(whereSeparator: \.isNewline) {
+            if line.hasPrefix("## ") { inside = line.dropFirst(3).trimming(while: \.isWhitespace) == title } else if inside { lines.append(line) }
+        }
+        return lines
+    }
+
+    /// Settings › Specs "Add Rule": ARCHITECTURE.md with `- rule` after the last line of `## Rules`, which is
+    /// added at the end when missing.
+    public static func addingRule(_ rule: String, to architecture: String) -> String {
+        var lines = architecture.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
+        while lines.last?.isEmpty == true { lines.removeLast() }
+        let new = "- " + rule.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let heading = lines.firstIndex(of: "## Rules") {
+            let end = lines[(heading + 1)...].firstIndex { $0.hasPrefix("## ") } ?? lines.endIndex
+            let last = lines[heading..<end].lastIndex { !$0.isEmpty } ?? heading
+            lines.insert(contentsOf: last == heading ? ["", new] : [new], at: last + 1)
+        } else {
+            if lines.isEmpty { lines = ["# Architecture"] }
+            lines += ["", "## Rules", "", new]
+        }
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// Settings › Specs: ARCHITECTURE.md without the first `- rule` line of `## Rules` with this text.
+    public static func removingRule(_ rule: String, from architecture: String) -> String {
+        var lines = architecture.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
+        guard let heading = lines.firstIndex(of: "## Rules") else { return architecture }
+        let end = lines[(heading + 1)...].firstIndex { $0.hasPrefix("## ") } ?? lines.endIndex
+        if let i = lines[heading..<end].firstIndex(of: "- \(rule)") { lines.remove(at: i) }
+        return lines.joined(separator: "\n")
+    }
+
+    /// Every later prompt's `{{project}}`: the files that aren't empty.
+    public var promptText: String {
+        zip(Self.fileNames, texts)
+            .map { ($0, $1.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            .filter { !$1.isEmpty }
+            .map { "### specs/project/\($0)\n\n\($1)" }
+            .joined(separator: "\n\n")
+    }
+}
+
+/// The scan's JSON reply (A3): four Markdown parts, kept as PRODUCT.md and ARCHITECTURE.md (OQ #57), and the
+/// first `specs/current/` areas when they were asked for (OQ #45).
+public struct ProjectScan: Decodable, Sendable {
     public var product: String
     public var tech: String
     public var structure: String
     public var principles: String
-    /// A3 "What Mel read": the run's reading list, kept in `.mel/project/context.json`.
-    public var read: [ReadItem]
-    /// A3 card state words per file ("product.md": "From README"), kept in `.mel/project/context.json`.
-    public var sources: [String: String]
-    /// The first project spec, when the scan was asked for it (OQ #45): areas of user-visible behavior.
-    /// Written to `specs/current/`, not kept here.
-    public var areas: [ScannedArea] = []
+    public var areas: [ScannedArea]
 
     public struct ScannedArea: Codable, Hashable, Sendable {
         public var file: String
@@ -20,73 +99,45 @@ public struct ProjectContext: Codable, Hashable, Sendable {
         public var rules: [String]
     }
 
-    public init(product: String, tech: String, structure: String, principles: String, read: [ReadItem] = [], sources: [String: String] = [:]) {
-        self.product = product
-        self.tech = tech
-        self.structure = structure
-        self.principles = principles
-        self.read = read
-        self.sources = sources
-    }
-
-    /// `read` and `sources` may be missing from a reply.
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         product = try c.decode(String.self, forKey: .product)
         tech = try c.decode(String.self, forKey: .tech)
         structure = try c.decode(String.self, forKey: .structure)
         principles = try c.decode(String.self, forKey: .principles)
-        read = try c.decodeIfPresent([ReadItem].self, forKey: .read) ?? []
-        sources = try c.decodeIfPresent([String: String].self, forKey: .sources) ?? [:]
         areas = try c.decodeIfPresent([ScannedArea].self, forKey: .areas) ?? []
     }
 
-    public static let fileNames = ["product.md", "tech.md", "structure.md", "principles.md"]
+    private enum CodingKeys: String, CodingKey { case product, tech, structure, principles, areas }
 
-    /// `structure.md`'s `## Modules` list (`- Name — path`): B1's "Builds on" chips.
-    public var modules: [Module] {
-        var inModules = false
-        var modules: [Module] = []
-        for line in structure.split(whereSeparator: \.isNewline) {
-            if line.hasPrefix("## ") {
-                inModules = line.dropFirst(3).trimming(while: \.isWhitespace) == "Modules"
-            } else if inModules, line.hasPrefix("- "), let dash = line.range(of: " — ") {
-                var name = line[line.index(line.startIndex, offsetBy: 2)..<dash.lowerBound].trimming(while: \.isWhitespace)
-                // "FocusTimer (executable CLI)" → "FocusTimer".
-                if name.hasSuffix(")"), let open = name.lastIndex(of: "(") { name = name[..<open].trimming(while: \.isWhitespace) }
-                modules.append(Module(name: String(name),
-                                      path: String(line[dash.upperBound...].trimming(while: { $0.isWhitespace || $0 == "`" }))))
-            }
-        }
-        return modules
+    /// Decodes `{"product": …, "tech": …, "structure": …, "principles": …}`.
+    public static func decode(_ reply: String) throws -> ProjectScan {
+        try JSONDecoder().decode(ProjectScan.self, from: jsonObject(in: reply))
     }
 
-    /// The `- rule` lines of `principles.md`: Settings › Specs "Rules every agent follows".
-    public var rules: [String] {
-        principles.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("- ") }.map { String($0.dropFirst(2)) }
+    /// PRODUCT.md and ARCHITECTURE.md: tech → `## Stack`, structure's own sections (`## Modules` …), principles → `## Rules`.
+    public var context: ProjectContext {
+        var structure = Self.body(self.structure)
+        if !structure.isEmpty, !structure.hasPrefix("## ") { structure = "## Structure\n\n" + structure }
+        let parts = ["# Architecture", "## Stack\n\n" + Self.demoted(Self.body(tech)), structure, "## Rules\n\n" + Self.demoted(Self.body(principles))]
+        return ProjectContext(product: product.trimmingCharacters(in: .whitespacesAndNewlines) + "\n",
+                              architecture: parts.filter { !$0.isEmpty }.joined(separator: "\n\n") + "\n")
     }
 
-    /// Decodes the project run's JSON reply: `{"product": …, "tech": …, "structure": …, "principles": …}`.
-    public static func decode(_ reply: String) throws -> ProjectContext {
-        try JSONDecoder().decode(ProjectContext.self, from: jsonObject(in: reply))
+    /// The text without its `# Title` line.
+    private static func body(_ text: String) -> String {
+        var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix("# ") { text = String(text.drop { !$0.isNewline }) }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Every later prompt's `{{project}}`.
-    public var promptText: String {
-        zip(Self.fileNames, [product, tech, structure, principles])
-            .map { "### .mel/project/\($0)\n\n\($1.trimmingCharacters(in: .whitespacesAndNewlines))" }
-            .joined(separator: "\n\n")
-    }
-}
-
-/// One "What Mel read" row: "README.md" · "Product summary".
-public struct ReadItem: Codable, Hashable, Sendable {
-    public var label: String
-    public var source: String
-
-    public init(label: String, source: String) {
-        self.label = label
-        self.source = source
+    /// Every heading one level down, so it sits under the section it joins. Code blocks stay as they are.
+    private static func demoted(_ text: String) -> String {
+        var inCode = false
+        return text.split(separator: "\n", omittingEmptySubsequences: false).map { line in
+            if line.hasPrefix("```") { inCode.toggle() }
+            return !inCode && line.hasPrefix("#") ? "#" + line : String(line)
+        }.joined(separator: "\n")
     }
 }
 
@@ -104,7 +155,7 @@ public struct Module: Codable, Hashable, Sendable {
 public struct Project: Identifiable, Hashable, Sendable {
     public var folder: URL        // last known location when missing
     public var isMissing: Bool
-    /// `.mel/project/` exists (A3 has run).
+    /// `specs/project/` exists (the scan or a New project wrote it).
     public var hasContext: Bool
     public var id: URL { folder }
     public var name: String { folder.lastPathComponent }

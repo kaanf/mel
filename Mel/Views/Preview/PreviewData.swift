@@ -171,16 +171,7 @@ enum PreviewData {
 
     static let context = ProjectContext(
         product: "# Product\n\nMembers book yoga classes. Sign-in and schedule are live; do not change their behavior.",
-        tech: "# Tech\n\nKotlin Multiplatform, Compose Multiplatform, Ktor, SQLDelight, Koin.",
-        structure: "# Structure\n\nFeature-first packages under shared/feature/<name>. One ViewModel per screen.\n\n## Modules\n\n- Sign-in — feature/auth\n- Schedule — feature/schedule\n- Class detail — feature/schedule/detail",
-        principles: "# Principles\n\n- Reuse existing modules before adding new ones. Name the module you extend.\n- No new dependency without a short reason in ARCHITECTURE.md.\n- Every check in the plan gets a test before a task counts as done.",
-        read: [
-            ReadItem(label: "README and docs folder", source: "README.md, docs/"),
-            ReadItem(label: "Build files and dependencies", source: "build.gradle.kts"),
-            ReadItem(label: "3 modules: shared, androidApp, iosApp", source: "settings.gradle.kts"),
-            ReadItem(label: "2 features already built: sign-in, schedule", source: "shared/feature/"),
-        ],
-        sources: ["product.md": "From README", "tech.md": "Detected", "structure.md": "Detected"]
+        architecture: "# Architecture\n\n## Stack\n\nKotlin Multiplatform, Compose Multiplatform, Ktor, SQLDelight, Koin.\n\n## Modules\n\n- Sign-in — feature/auth\n- Schedule — feature/schedule\n- Class detail — feature/schedule/detail\n\n## Rules\n\n- Reuse existing modules before adding new ones. Name the module you extend.\n- No new dependency without a short reason in ARCHITECTURE.md.\n- Every check in the plan gets a test before a task counts as done."
     )
 
     static func appState(_ specs: [Spec] = [discovery], agent: AgentStatus = ready, projects: [Project] = [project], contexts: [Project.ID: ProjectContext] = [:], foundRepositories: [FoundRepository] = [], readingContext: Set<Project.ID> = [], branches: [Project.ID: String] = [:], sessions: [SpecSession] = [], missing: [URL] = [], github: GitHubAccount = .signedOut, githubRepos: [GitHubRepo] = [], remotes: [Project.ID: String] = [:]) -> AppState {

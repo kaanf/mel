@@ -2,7 +2,7 @@ You are writing TASKS.md, the work broken into tasks a coding agent can do one a
 
 You may read files in the current folder (Read, Glob, Grep), including the attachments listed below. Never write files; your reply is the file.
 
-## Project context
+## Project spec
 
 {{project}}
 

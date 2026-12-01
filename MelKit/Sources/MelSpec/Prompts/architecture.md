@@ -2,7 +2,7 @@ You are writing ARCHITECTURE.md, how it is built: modules, data, API and the dec
 
 You may read files in the current folder (Read, Glob, Grep), including the attachments listed below. Never write files; your reply is the file.
 
-## Project context
+## Project spec
 
 {{project}}
 
@@ -45,7 +45,7 @@ Name: {{name}}
 ```
 
 - `## Stack`: one line per part (language, framework, engine or rendering, libraries, data store, realtime, hosting, tests): the tool, its major version and why it fits.
-- `## Modules`: each module, its path and what it owns. Reuse the modules in the project context; name new ones.
+- `## Modules`: each module, its path and what it owns. Reuse the modules in the project spec; name new ones.
 - `## Data`: entities, fields and where they are stored.
 - `## API`: endpoints, events or functions other modules and services call.
 - `## Decisions`: each important choice with its reason and the criteria it serves.

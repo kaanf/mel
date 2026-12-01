@@ -1,6 +1,6 @@
 ## Rules
 
-- Do not make assumptions. Write only what the idea, the answers, the approved files and the project context say. Each gap becomes a `> [!OPEN QUESTION]` callout where it applies, including the topics under "Decide and mark as assumption":
+- Do not make assumptions. Write only what the idea, the answers, the approved files and the project spec say. Each gap becomes a `> [!OPEN QUESTION]` callout where it applies, including the topics under "Decide and mark as assumption":
 
 > [!OPEN QUESTION]
 > What happens to unused credits when a pack expires?

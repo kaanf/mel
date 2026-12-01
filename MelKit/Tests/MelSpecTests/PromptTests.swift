@@ -94,10 +94,8 @@ struct PromptTests {
         let analyze = try AnalyzeResult.contradictions(in: sample(Prompt.analyze.build([:]), startingWith: #"{"issues":[{"#))
         #expect(analyze.first?.actions.count == 2)
         #expect(analyze.first?.ids == ["1.3"])
-        let context = try ProjectContext.decode(sample(Prompt.project.build([:]), startingWith: #"{"product""#))
+        let context = try ProjectScan.decode(sample(Prompt.project.build([:]), startingWith: #"{"product""#)).context
         #expect(context.modules == [Module(name: "Booking", path: "Sources/Booking")])
-        #expect(context.read.first == ReadItem(label: "README.md", source: "Product summary"))
-        #expect(context.sources["product.md"] == "From README")
     }
 
     @Test func stepsAndFilesText() {

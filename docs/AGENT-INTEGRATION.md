@@ -73,7 +73,7 @@ The agent returns one JSON object as the final `result` text; Mel decodes it. No
 
 | Run | When | Prompt gets | Returns | Decoder | Fixture | Time |
 |---|---|---|---|---|---|---|
-| Project context | after Start, in the background; Settings › Specs › Read Again | repo (agent reads it), `mode` | `{"product", "tech", "structure", "principles", "read", "sources"}`: Markdown of the four `.mel/project/` files | `ProjectContext.decode` | `project-context` | ~22 s, 9 turns |
+| Project scan | after Start, in the background; Settings › Specs › Read Again | repo (agent reads it), `mode` | `{"product", "tech", "structure", "principles"}`: Markdown that Mel writes as `specs/project/` PRODUCT.md and ARCHITECTURE.md (the fixture also has the `read` and `sources` keys asked for until 12.1, now ignored) | `ProjectScan.decode` | `project-context` | ~22 s, 9 turns |
 | Intake | a new spec's board opens | context, idea, size and its files, attachment paths, topics, question count, kinds | `{"name", "coverage": [CoverageItem], "questions": [question]}`, every intake question at once | `Intake.decode` | `intake` | ~16 s |
 | Ask Mel | the user asks about the intake question on screen (V2-42, OQ #54) | context, idea, answers, the question and its options, the talk so far, the new question; no tools, not in the conversation | plain text, at most 120 words; optional `Good:`, `Watch out:` and `Use: 2` lines | `AskReply.parse` | none (plain text; `AskTests`) | a few s |
 | Check | after the last file; "Check again" | every written file inline, the contradictions still open | `{"issues": […]}`, contradictions only | `AnalyzeResult.contradictions(in:)` | `analyze` | ~28 s, 1 turn, no tools |

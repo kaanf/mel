@@ -197,9 +197,9 @@ Tell Mel, card answers, Update after an edit, Remove and Restore all run `Prompt
 - The file editor saves on change (debounced, atomic). `FileWatcher` sees edits made elsewhere: no unsaved text in Mel → reload; otherwise ask "Keep Mine / Use File". No merge.
 - An edit to a written file marks it `edited` and the files after it `stale`; the banner settles it: Update (one change run with the diff against the snapshot), Keep, or Undo (the snapshot goes back).
 
-### Project context
+### Project spec
 
-`AppState.readContext(of:)`: one read-only run over the repo returns four Markdown files as JSON (`ProjectContext`), written to `.mel/project/`. It starts in the background after Start and from Settings › Specs › Read Again. Every spec prompt includes the files when they exist; a spec started before they do says "(no project context yet)" and the agent reads the repo itself.
+`specs/project/` (V3.md §2, OQ #57) holds PRODUCT, ARCHITECTURE, EXPERIENCE, DECISIONS and FEATURES; `ProjectContext` is its five texts, a missing file empty. `AppState.readContext(of:)`: one read-only run over the repo returns four Markdown parts as JSON (`ProjectScan`); Mel writes them as PRODUCT.md and ARCHITECTURE.md (tech → `## Stack`, structure's own sections such as `## Modules`, principles → `## Rules`) and leaves the other files as they are. It starts in the background after Start and from Settings › Specs › Read Again. Every spec prompt includes the files that aren't empty; a spec started before they exist says "(no project spec yet)" and the agent reads the repo itself. FEATURES.md is parsed and written by `FeatureList` in `MelSpec`. A project read before 12.1 has `.mel/project/`, which Mel no longer reads: Start or Read Again scans it once more.
 
 ### Detection
 

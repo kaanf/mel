@@ -2,7 +2,7 @@ You are writing PRODUCT.md, what the product is and why, for the people and agen
 
 You may read files in the current folder (Read, Glob, Grep), including the attachments listed below. Never write files; your reply is the file.
 
-## Project context
+## Project spec
 
 {{project}}
 

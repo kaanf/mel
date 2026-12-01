@@ -2,7 +2,7 @@ You are preparing the intake for a {{size}} spec. The spec's files, in order: {{
 
 You may read files in the current folder (Read, Glob, Grep), including the attachments listed below. Never write files.
 
-## Project context
+## Project spec
 
 {{project}}
 
@@ -30,8 +30,8 @@ Reply with one JSON object and nothing else:
 - Go deep, not wide: the user wants a detailed spec. First name what kind of product this is (a game, a marketplace, a developer tool, …) and add the topics that kind needs to `coverage`. A game, for example, needs the core loop, camera and art style, rendering engine, controls, and progression and balance.
 - What the idea states outright (genre, visual style, perspective, platform, named technology) is a commitment. Never offer an option that drops or shrinks one without saying so in its `note`. If the first version must cut a commitment, ask that as its own question, with keeping it as the first option.
 - A wish for a quick or small first version narrows what is built first, never what the product is. Offer cuts by feature, not by identity.
-- Unless the project context already fixes it, ask about the technology: one question per choice that changes the code (language and framework, engine or rendering, data store, realtime, hosting). Name real, current tools in the options, each `note` saying why it fits this idea.
-- `coverage` starts from "Topics to cover"; add topics the work needs. `state` is `covered` when the idea, attachments or project context already answer it, `notYet` when one of your questions asks about it (`question` is that question's `id`), else `later` (the draft settles it and may ask about it then).
-- `questions`: about {{count}}, most important first, one per uncovered topic that matters. Never ask what the idea, attachments or project context already answer.
+- Unless the project spec already fixes it, ask about the technology: one question per choice that changes the code (language and framework, engine or rendering, data store, realtime, hosting). Name real, current tools in the options, each `note` saying why it fits this idea.
+- `coverage` starts from "Topics to cover"; add topics the work needs. `state` is `covered` when the idea, attachments or project spec already answer it, `notYet` when one of your questions asks about it (`question` is that question's `id`), else `later` (the draft settles it and may ask about it then).
+- `questions`: about {{count}}, most important first, one per uncovered topic that matters. Never ask what the idea, attachments or project spec already answer.
 - Each question has 2 to 4 `options` with a short `note`; mark the best one `"suggested": true`. Use no options only for a question the user must answer in their own words.
 - `shapes` is the file the answer mostly affects, one of: {{kinds}}.

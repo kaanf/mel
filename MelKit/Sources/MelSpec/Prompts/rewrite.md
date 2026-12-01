@@ -2,7 +2,7 @@ You are revising {{file}} for the spec below. The spec's files, in order: {{file
 
 You may read files in the current folder (Read, Glob, Grep). Never write files; your reply is the whole new file.
 
-## Project context
+## Project spec
 
 {{project}}
 

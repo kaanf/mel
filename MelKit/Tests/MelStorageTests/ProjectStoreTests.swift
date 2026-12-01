@@ -13,15 +13,24 @@ final class ProjectStoreTests {
         #expect(project.lastPathComponent == "yoga-studio")
         #expect(ProjectStore.readContext(project: project) == nil)
 
-        let context = ProjectContext(product: "# Product\n", tech: "# Tech\n", structure: "# Structure\n", principles: "# Principles\n\n- Small PRs\n",
-                                     read: [ReadItem(label: "README.md", source: "Product summary")], sources: ["product.md": "From README"])
-        try await ProjectStore.writeContext(context, project: project)
-        #expect(ProjectStore.readContext(project: project) == context)
+        let context = ProjectContext(product: "# Product\n", architecture: "# Architecture\n\n## Rules\n\n- Small PRs\n\n## Data\n\nSQLite.\n")
+        #expect(try await ProjectStore.writeContext(context, project: project) == context)
+        #expect(FileManager.default.fileExists(atPath: project.appending(path: "specs/project/PRODUCT.md").path))
+        #expect(!FileManager.default.fileExists(atPath: project.appending(path: "specs/project/FEATURES.md").path))
 
         let added = try await ProjectStore.addRule("No new dependencies ", project: project)
-        #expect(added?.principles == "# Principles\n\n- Small PRs\n- No new dependencies\n")
+        #expect(added?.architecture == "# Architecture\n\n## Rules\n\n- Small PRs\n- No new dependencies\n\n## Data\n\nSQLite.\n")
+        #expect(added?.rules == ["Small PRs", "No new dependencies"])
         #expect(ProjectStore.readContext(project: project) == added)
-        #expect(try await ProjectStore.removeRule("Small PRs", project: project)?.principles == "# Principles\n\n- No new dependencies\n")
+        #expect(try await ProjectStore.removeRule("Small PRs", project: project)?.rules == ["No new dependencies"])
+        // A file the scan didn't write stays as it is.
+        try await ProjectStore.writeContext(ProjectContext(features: "# Features\n"), project: project)
+        #expect(ProjectStore.readContext(project: project)?.product == "# Product\n")
+    }
+
+    @Test func ruleGoesToANewRulesSection() {
+        #expect(ProjectContext.addingRule("Small PRs", to: "") == "# Architecture\n\n## Rules\n\n- Small PRs\n")
+        #expect(ProjectContext.addingRule("B", to: "# Architecture\n\n## Stack\n\nSwift\n\n## Rules\n") == "# Architecture\n\n## Stack\n\nSwift\n\n## Rules\n\n- B\n")
     }
 
     /// OQ #40: lines left by 0.13's multi-line commands aren't read back as rules.

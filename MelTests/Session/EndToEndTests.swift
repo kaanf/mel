@@ -136,7 +136,7 @@ final class EndToEndTests {
         ])
         let project = try project(app, "focus-timer")
 
-        // The project is read once; Mel writes `.mel/project/`.
+        // The project is read once; Mel writes `specs/project/`.
         await app.readContext(of: project)
         #expect(app.contextErrors.isEmpty)
         #expect(app.readingContext.isEmpty)
@@ -178,7 +178,7 @@ final class EndToEndTests {
         #expect(try text(session, "prompts/task-01.md").contains("Waitlist store"))
         let agentsText = try String(contentsOf: agents, encoding: .utf8)
         #expect(agentsText.contains("## Spec: Waitlist"))
-        #expect(agentsText.contains("`.mel/project/`"))
+        #expect(agentsText.contains("`specs/project/`"))
         #expect(session.decisions.map(\.title) == ["Should the schedule work offline?"])
         try await expectOnDisk(session)
         #expect(script.requests.count == 6)

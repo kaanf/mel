@@ -2,7 +2,7 @@ You are writing SPEC.md, a short spec for one fix. The spec's files, in order: {
 
 You may read files in the current folder (Read, Glob, Grep), including the attachments listed below. Never write files; your reply is the file.
 
-## Project context
+## Project spec
 
 {{project}}
 

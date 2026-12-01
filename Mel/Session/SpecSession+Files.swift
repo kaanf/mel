@@ -240,7 +240,7 @@ extension SpecSession {
         let attachments = spec.attachments.map { "- specs/\(slug)/.mel/attachments/\($0.fileName)" }
         let held = spec.conversation == nil ? nil : "(earlier in this conversation)"
         return ["name": spec.name, "idea": held ?? spec.idea, "files": spec.size.filesText,
-                "project": held ?? project ?? "(no project context yet)",
+                "project": held ?? project ?? "(no project spec yet)",
                 "attachments": attachments.isEmpty ? "(none)" : attachments.joined(separator: "\n"),
                 "answers": spec.answersText, "decide": spec.decideText, "steps": kind.stepsText,
                 "today": today.flatMap { $0.areas.isEmpty ? nil : $0.promptText(about: spec.idea + "\n" + spec.answersText) }

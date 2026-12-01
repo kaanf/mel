@@ -7,9 +7,10 @@ The Markdown contract for the files Mel generates (V2.md §3, §4, §6). Agents 
 ```
 <project>/
 ├── AGENTS.md                         optional; Mel owns only its <!-- mel:begin --> … <!-- mel:end --> block
-├── .mel/project/                     project context, read once in the background, committed
-│   ├── product.md  tech.md  structure.md  principles.md
 └── specs/
+    ├── project/                      the project spec, committed (below)
+    │   ├── PRODUCT.md  ARCHITECTURE.md  EXPERIENCE.md  DECISIONS.md  FEATURES.md
+    ├── current/<area>.md             how the app behaves today
     └── <spec-slug>/
         ├── PRODUCT.md …              the size's files, below
         ├── DECISIONS.md
@@ -214,15 +215,34 @@ Studio policy changed. Teachers need a full day to offer freed spots to the wait
 - Affects: 1.3
 ```
 
-## Project context (`.mel/project/`)
+## Project spec (`specs/project/`)
 
-`product.md`, `tech.md`, `structure.md`, `principles.md`. `structure.md` has a `## Modules` list of `- Name — path` lines. `principles.md` holds the rules every agent follows as `- <rule>` lines: Settings › Specs lists them, "Add Rule" appends one and the remove button takes one out.
+The current truth of the whole product (V3.md §2, OQ #57), included in every spec prompt. Each file is optional; the scan of an existing repo writes PRODUCT.md and ARCHITECTURE.md.
+
+- **ARCHITECTURE.md** has `## Stack`, `## Modules` (one `- Name — path` line per module) and `## Rules`: the rules every agent follows as `- <rule>` lines. Settings › Specs lists them, "Add Rule" appends one and the remove button takes one out.
+- **FEATURES.md** is the feature list in build order:
+
+```markdown
+# Features
+
+## 1. Account and sign-in · Done
+Players create an account and sign in with email.
+Spec: specs/account-and-sign-in/
+
+<!-- MVP line -->
+
+## 2. Market and prices · Planned
+Players buy and sell goods at prices set by supply.
+Needs: 1
+```
+
+`## <n>. <title> · <state>`, the state Planned, Writing, Building or Done (Planned when missing). One sentence: what the user gets. `Spec:` once the feature has a folder; `Needs:` the numbers of the features it builds on. MVP features first, then `<!-- MVP line -->`. The number is the feature's place in the list.
 
 ## Agent JSON replies
 
 | Run | Shape |
 |---|---|
-| Project context | `{"product","tech","structure","principles","read","sources"}`: four Markdown files, what was read, and where each file's content came from |
+| Project scan | `{"product","tech","structure","principles"}`: Markdown parts Mel writes as PRODUCT.md and ARCHITECTURE.md in `specs/project/` |
 | Intake | `{"name","coverage":[{"label","state"}],"questions":[{"id","title","about","why","shapes","options":[{"label","note","suggested"}]}]}`; `name` names an untitled spec |
 | Check | `{"issues":[{"id","location","text","ids","actions":[{"label","fix","files"}]}]}`: contradictions only, two actions each. Coverage, stats and missing-task issues are Mel's own checks by ID |
 | Change | `{"edits":[{"file","old","new"}]}`: each `old` must occur exactly once in its file; all edits are placed or none |

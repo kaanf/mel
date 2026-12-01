@@ -31,12 +31,12 @@ public enum Git {
         try await run(["init", "--quiet"], in: url)
     }
 
-    /// What the v2 handoff commits: `specs/<slug>/` without its `.mel/` state, plus `.mel/project/`
+    /// What the v2 handoff commits: `specs/<slug>/` without its `.mel/` state, plus `specs/project/`
     /// when it exists (git fails the whole add on a pathspec that matches nothing).
     public static func specPaths(slug: String, project: URL) -> [String] {
         let paths = ["specs/\(slug)", ":(exclude)specs/\(slug)/.mel"]
-        let context = project.appending(path: ".mel/project")
-        return FileManager.default.fileExists(atPath: context.path) ? paths + [".mel/project"] : paths
+        let context = project.appending(path: "specs/project")
+        return FileManager.default.fileExists(atPath: context.path) ? paths + ["specs/project"] : paths
     }
 
     /// An A2 row: the repo, its language from root build files, and when git last touched it.

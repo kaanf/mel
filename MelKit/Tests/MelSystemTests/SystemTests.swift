@@ -150,14 +150,14 @@ struct GitTests {
         try write("{}", "specs/breaks/.mel/state.json")
         try write("# Spec\n", "specs/other/SPEC.md")
 
-        // No .mel/project yet (A3 skipped): the commit still works.
+        // No specs/project yet (A3 skipped): the commit still works.
         try await Git.commit(paths: Git.specPaths(slug: "breaks", project: folder), message: "Add spec", in: folder)
         #expect(try await Git.run(["ls-files"], in: folder) == "specs/breaks/REQUIREMENTS.md\n")
 
-        try write("# Tech\n", ".mel/project/tech.md")
-        #expect(Git.specPaths(slug: "breaks", project: folder).last == ".mel/project")
+        try write("# Architecture\n", "specs/project/ARCHITECTURE.md")
+        #expect(Git.specPaths(slug: "breaks", project: folder).last == "specs/project")
         try await Git.commit(paths: Git.specPaths(slug: "breaks", project: folder), message: "Context", in: folder)
-        #expect(try await Git.run(["ls-files"], in: folder) == ".mel/project/tech.md\nspecs/breaks/REQUIREMENTS.md\n")
+        #expect(try await Git.run(["ls-files"], in: folder) == "specs/breaks/REQUIREMENTS.md\nspecs/project/ARCHITECTURE.md\n")
     }
 
     @Test func repositoriesOneLevelDeep() async throws {

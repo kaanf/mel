@@ -4,7 +4,7 @@ import Testing
 import MelSpec
 
 /// v2 runs of core's prompts, recorded with docs/research/v2-prompts/. Checks the stream and the
-/// JSON keys only; core's decoders (`ProjectContext.decode`, `AnalyzeResult.decode`, …) get their own tests.
+/// JSON keys only; core's decoders (`ProjectScan.decode`, `AnalyzeResult.decode`, …) get their own tests.
 struct V2FixtureTests {
     let claude = ClaudeCode()
 
