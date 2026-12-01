@@ -322,7 +322,7 @@ extension BuildView {
     @ViewBuilder
     var beforeMerge: some View {
         let changes = session.projectSpecChanges
-        if !merged, spec.projectSpec != .updated, !changes.isEmpty {
+        if !merged, session.projectFeature == nil, spec.projectSpec != .updated, !changes.isEmpty {
             let added = changes.count { $0.kind == .added }, changed = changes.count - added
             VStack(alignment: .leading, spacing: Theme.Space.x12) {
                 Text("Before you merge").textStyle(Theme.Text.sectionTitle)

@@ -66,6 +66,115 @@ extension SpecSession {
         spec.projectSpec = later ? .later : nil
     }
 
+    // MARK: - Feature done (V3-3, V3.md §3)
+
+    /// A feature spec's work is in its base branch (merged here or on GitHub).
+    var isMerged: Bool { spec.mergedInto != nil || spec.pullRequest?.merged == true }
+
+    /// The project's New project spec (`specs/project/`).
+    var projectSession: SpecSession? { app?.projectSpecSession(of: projectFolder) }
+
+    /// V3-3's Features link: the project spec and its list.
+    func showProjectSpec() {
+        guard let project = projectSession else { return }
+        app?.selection = project.spec.id
+    }
+
+    /// This feature's ARCHITECTURE.md patches to the project's (OQ #58).
+    var architectureChanges: Patch { Patch.architectureChanges(in: documents[.architecture] ?? "") }
+
+    /// Update the project spec on a merged feature, in Swift with no run: the deltas into `specs/current/`, the
+    /// ARCHITECTURE patches into the project's (V2-7 on the project spec when one no longer places), the decisions
+    /// in `lasting` moved to the project's DECISIONS.md, and the FEATURES.md entry → Done. One commit; true when done.
+    @discardableResult
+    func updateProjectSpec(keeping lasting: Set<String>) async -> Bool {
+        guard let feature = projectFeature, let project = projectSession, work == .idle else { return false }
+        guard project.spec.isReady, project.work == .idle else {
+            problems[.projectSpec] = "The project spec is busy. Update it once it’s ready."
+            return false
+        }
+        problems[.projectSpec] = nil
+        let folder = projectFolder
+        let current = await ProjectStore.readProjectSpec(project: folder) ?? ProjectSpec(areas: [])
+        let (merged, changes) = current.merging(ProjectSpec.deltas(in: specCriteria))
+        let files = Set(changes.map(\.file))
+        let before = await ProjectStore.readProjectSpecFiles(files, project: folder)
+        let patch = architectureChanges
+        let architecture = project.documents[.architecture] ?? ""
+        let placed = patch.apply(to: architecture)
+        let done = FeatureDone(architecture: architecture, decisions: decisions, projectDecisions: project.decisions,
+                               architectureChanges: patch.edits.count, kept: decisions.count { lasting.contains($0.id) }, unplaced: placed == nil && !patch.edits.isEmpty)
+        do {
+            if !changes.isEmpty { try await ProjectStore.writeProjectSpec(merged, files: files, project: folder) }
+            if let placed { project.replaceProjectFile(.architecture, with: placed) }
+            if done.kept > 0 {
+                (decisions, project.decisions) = Decision.moving(lasting, from: decisions, to: project.decisions, featureName: spec.name)
+                saveDecisions()
+                project.saveDecisions()
+            }
+            project.editFeatures { $0.features[feature].state = .done }
+            await project.flush()
+            await flush()
+            await app?.readProjectSpecAreas(of: Project(folder: folder))
+            if await Git.isRepository(folder) {
+                let paths = ["specs/project"] + (changes.isEmpty ? [] : ["specs/current"]) + (done.kept > 0 ? ["specs/\(slug)/DECISIONS.md"] : [])
+                try await Git.commit(paths: paths, message: "docs: \(spec.name) is built, project spec updated (\(slug))", in: folder)
+            }
+        } catch {
+            problems[.projectSpec] = "Couldn’t update the project spec: \(error.localizedDescription)"
+            return false
+        }
+        if done.unplaced {
+            project.spec.unplacedChange = UnplacedChange(request: "Apply \(spec.name)’s changes to ARCHITECTURE.md (specs/\(slug)/ARCHITECTURE.md, ## Changes to ARCHITECTURE).",
+                                                         change: Change(edits: patch.edits.map { Change.Edit(file: .architecture, old: $0.old, new: $0.new) }), files: [.architecture])
+        }
+        projectSpecBefore = before
+        projectSpecChanges = changes
+        featureDone = done
+        spec.projectSpec = .updated
+        return true
+    }
+
+    /// "Update and plan <next>": the update, then the next Planned feature's spec opens (V3-2).
+    func updateAndPlanNext(keeping lasting: Set<String>) async {
+        guard await updateProjectSpec(keeping: lasting), let app, let project = projectSession,
+              let next = FeatureList.parse(project.documents[.features] ?? "").next else { return }
+        do { try app.planFeature(next, from: project) } catch { problems[.projectSpec] = "Couldn’t start the next feature’s spec: \(error.localizedDescription)" }
+    }
+
+    /// Undo on V3-3's result line: every file back as it was, the entry back to Building, as one more commit.
+    func undoFeatureDone() async {
+        guard let done = featureDone, let before = projectSpecBefore, let project = projectSession, project.work == .idle else { return }
+        let folder = projectFolder
+        do {
+            try await ProjectStore.restoreProjectSpec(before, project: folder)
+            if done.unplaced, project.spec.unplacedChange?.files == [.architecture] { project.spec.unplacedChange = nil }
+            if let architecture = done.architecture { project.replaceProjectFile(.architecture, with: architecture) }
+            if done.kept > 0 {
+                (decisions, project.decisions) = (done.decisions, done.projectDecisions)
+                saveDecisions()
+                project.saveDecisions()
+            }
+            let link = "specs/\(slug)/"
+            project.editFeatures { list in
+                if let i = list.features.firstIndex(where: { $0.spec == link }) { list.features[i].state = .building }
+            }
+            await project.flush()
+            await flush()
+            await app?.readProjectSpecAreas(of: Project(folder: folder))
+            if await Git.isRepository(folder) {
+                let paths = ["specs/project"] + (before.isEmpty ? [] : ["specs/current"]) + (done.kept > 0 ? ["specs/\(slug)/DECISIONS.md"] : [])
+                try await Git.commit(paths: paths, message: "docs: undo the project spec update (\(slug))", in: folder)
+            }
+        } catch {
+            problems[.projectSpec] = error.localizedDescription
+            return
+        }
+        projectSpecBefore = nil
+        featureDone = nil
+        spec.projectSpec = nil
+    }
+
     // MARK: - Send tasks (V2-35, OQ #47)
 
     enum SendTarget: Hashable { case github, linear }

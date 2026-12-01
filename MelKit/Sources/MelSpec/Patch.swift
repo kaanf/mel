@@ -15,6 +15,15 @@ public struct Patch: Codable, Hashable, Sendable {
         }
     }
 
+    /// V3-3: what an edit does, line by line: `+` added, `-` removed, nil for a `##` heading kept for context.
+    /// Other unchanged lines are left out.
+    public static func lines(of edit: Edit) -> [(sign: Character?, text: String)] {
+        let old = edit.old.split(separator: "\n").map(String.init), new = edit.new.split(separator: "\n").map(String.init)
+        let kept = Set(old).intersection(new)
+        return old.filter { !kept.contains($0) }.map { ("-", $0) }
+            + new.compactMap { line in kept.contains(line) ? (line.hasPrefix("## ") ? (nil, line) : nil) : ("+", line) }
+    }
+
     public init(edits: [Edit]) {
         self.edits = edits
     }

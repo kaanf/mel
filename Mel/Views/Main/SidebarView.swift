@@ -261,14 +261,18 @@ struct SidebarView: View {
         let linked = feature.spec.flatMap { link in specs.first { "specs/\($0.folder.lastPathComponent)/" == link } }
         let isSelected = linked.map { $0.id == selection } ?? false
         let isLater = i >= (list.mvpCount ?? list.features.count)
+        // V3-3: merged, the project spec not updated yet.
+        let isBuilt = feature.state == .building && linked.map { $0.mergedInto != nil || $0.pullRequest?.merged == true } == true
         let note: String = switch feature.state {
         case .done: "Done"
+        case .building where isBuilt: "Built · update the project spec"
         case .building: linked.map { "Building · \($0.sidebarNote)" } ?? "Building"
         case .writing: linked.map { "Planning · \($0.sidebarNote)" } ?? "Planning"
         case .planned: i == list.next ? "Next" : isLater ? "Later" : "Planned"
         }
         let dot: StatusDot.Style = switch feature.state {
         case .done: .filled(Theme.Colors.success)
+        case .building where isBuilt: .filled(Theme.Colors.success)
         case .building: .ring(Theme.Colors.accent)
         case .writing: .filled(Theme.Colors.drafting)
         case .planned: .dashed

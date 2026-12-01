@@ -140,6 +140,24 @@ struct V2FormatTests {
         #expect(!text.contains("Heirs"))
         #expect(!text.contains("### specs/project/FEATURES.md"))
         #expect(FeatureList.parse(features).next == 2)
+
+        let lines = Patch.lines(of: Patch.Edit(old: "## Modules\n\n- Economy — server/economy", new: "## Modules\n\n- Economy — server/economy\n- Market — server/market"))
+        #expect(lines.map(\.sign) == [nil, "+"])
+        #expect(lines.map(\.text) == ["## Modules", "- Market — server/market"])
+    }
+
+    @Test func featureDoneMovesTheTickedDecisions() throws {
+        let date = try Date("2026-11-23T12:00:00Z", strategy: .iso8601)
+        let feature = [
+            Decision(id: "D-03", title: "Button reads Collect", reason: "", source: "You", date: date),
+            Decision(id: "D-02", title: "Recipes offline", reason: "", source: "You", date: date, replaces: "D-01", affects: ["1.2"]),
+            Decision(id: "D-01", title: "Recipes are server data", reason: "", source: "You", date: date),
+        ]
+        let project = [Decision(id: "D-04", title: "Godot client", reason: "", source: "You", date: date)]
+        let (rest, merged) = Decision.moving(["D-01", "D-02"], from: feature, to: project, featureName: "Production")
+        #expect(rest.map(\.id) == ["D-03"])
+        #expect(merged.map(\.id) == ["D-06", "D-05", "D-04"])
+        #expect(merged[0].replaces == "D-05" && merged[0].affects.isEmpty && merged[0].source == "Production, D-02")
     }
 
     @Test func decisionsRoundTripNewestFirst() throws {

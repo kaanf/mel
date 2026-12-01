@@ -35,6 +35,8 @@ struct BuildView: View {
     /// V2-38: the parts under the showcase, and the project spec's changes (V2-34) in its place.
     @State var showsParts = false
     @State var reviewsProjectSpec = false
+    /// V3-3: decisions unticked, staying with the feature.
+    @State var featureOnly: Set<String> = []
     /// The running card's width, for its two columns.
     @State var runningWidth: CGFloat = 0
 
@@ -55,7 +57,16 @@ struct BuildView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.x20) {
                     if let error = session.problems[.push] { pushBanner(error).transition(.drop) }
-                    if allDone {
+                    if allDone, session.projectFeature != nil, session.isMerged {
+                        // V3-3: a merged feature updates the project spec, then the showcase stays below.
+                        if spec.projectSpec == nil {
+                            featureDoneTitle
+                            featureDoneCard.transition(.drop)
+                        } else {
+                            featureDoneLine.transition(.drop)
+                            showcase
+                        }
+                    } else if allDone {
                         if reviewsProjectSpec, spec.projectSpec == nil, !session.projectSpecChanges.isEmpty {
                             projectSpecCard.transition(.drop)
                         } else {
@@ -577,6 +588,27 @@ struct BuildView: View {
 
 #Preview("V2-34 Update how the app works today") {
     NavigationStack { BuildView(session: PreviewData.projectSpecSession) }
+        .frame(width: 1100, height: 900)
+}
+
+#Preview("V3-3 Feature built, update the project spec") {
+    let state = PreviewData.featureDoneState(nil)
+    NavigationStack { BuildView(session: state.session(for: state.specs[0].id)) }
+        .environment(state)
+        .frame(width: 1100, height: 900)
+}
+
+#Preview("V3-3 Project spec updated") {
+    let state = PreviewData.featureDoneState(.updated)
+    NavigationStack { BuildView(session: state.session(for: state.specs[0].id)) }
+        .environment(state)
+        .frame(width: 1100, height: 900)
+}
+
+#Preview("V3-3 Not now") {
+    let state = PreviewData.featureDoneState(.later)
+    NavigationStack { BuildView(session: state.session(for: state.specs[0].id)) }
+        .environment(state)
         .frame(width: 1100, height: 900)
 }
 

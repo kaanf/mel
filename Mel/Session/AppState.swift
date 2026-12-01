@@ -314,9 +314,19 @@ import MelSystem
         specs.first { $0.project == project && $0.size == .project }.map { session(for: $0.id) }
     }
 
+    /// The project spec as its session holds it now, else as last read from disk: a reload still under way may
+    /// predate the session's last writes (FEATURES.md's `Spec:` link, decisions moved on Done).
+    func liveContext(of project: URL) -> ProjectContext? {
+        let context = contexts[Project(folder: project).id]
+        guard let session = projectSpecSession(of: project) else { return context }
+        let d = session.documents
+        return ProjectContext(product: d[.product] ?? "", architecture: d[.architecture] ?? "", experience: d[.experience] ?? "",
+                              decisions: session.decisions.isEmpty ? context?.decisions ?? "" : Decision.markdown(session.decisions), features: d[.features] ?? "")
+    }
+
     /// The FEATURES.md entry whose `Spec:` is this spec's folder (V3.md §4), by index; nil for any other spec.
     func projectFeature(of spec: Spec) -> Int? {
-        guard spec.size == .feature, let features = contexts[Project(folder: spec.project).id]?.features, !features.isEmpty else { return nil }
+        guard spec.size == .feature, let features = liveContext(of: spec.project)?.features, !features.isEmpty else { return nil }
         return FeatureList.parse(features).features.firstIndex { $0.spec == "specs/\(spec.folder.lastPathComponent)/" }
     }
 

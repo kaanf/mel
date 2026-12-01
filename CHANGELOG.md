@@ -9,6 +9,7 @@ Downloads: [GitHub Releases](https://github.com/kaanf/mel/releases). From v0.2 o
 ### Changed
 - **New product is now New project.** Mel writes the project spec first: what the product is, how it is built, how it looks, and its features in build order. You can reorder, remove and add features on the board without an agent run.
 - **One feature at a time.** Plan the next feature and it gets a small spec of its own, with a few questions about what's new. Mel shows what it reads for it, and its architecture lists only what the feature changes. The sidebar shows the project spec and the features with their state.
+- **A built feature updates the project spec.** Once a feature is merged, one card shows what changes: how the app works today, the architecture changes, the decisions to keep for the whole project (untick the ones that were only for this feature) and the feature marked Done. Mel does it without an agent run, in one commit, with Undo, and can plan the next feature right after.
 - **What Mel knows about a project is in `specs/project/`.** It used to be four files in the hidden `.mel/project/`; now it is PRODUCT.md and ARCHITECTURE.md next to your specs, with the rules every agent follows under ARCHITECTURE.md › Rules. A project Mel read before shows as not read yet: Read Again in its settings reads it into the new place.
 
 ### Fixed

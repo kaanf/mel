@@ -115,6 +115,17 @@ import MelSystem
     var projectSpecBefore: [String: String?]?
     /// What this spec's criteria do to `specs/current/` (V2-34), merged by id on a copy: nothing is written.
     var projectSpecChanges: [ProjectSpec.Change] = []
+    /// V3-3: what a feature's Done changed in the project spec, for its result line and Undo.
+    var featureDone: FeatureDone?
+    struct FeatureDone: Hashable {
+        var architecture: String?
+        var decisions: [Decision]
+        var projectDecisions: [Decision]
+        var architectureChanges: Int
+        var kept: Int
+        /// The ARCHITECTURE patches no longer placed: V2-7 was raised on the project spec instead.
+        var unplaced: Bool
+    }
     /// `specs/current/` as last read, for the built showcase's areas (V2-38).
     var projectSpecNow = ProjectSpec(areas: [])
     /// Send tasks (V2-35): a send is going, and what the last one created ("Created 3 GitHub issues (#42 to #44)").

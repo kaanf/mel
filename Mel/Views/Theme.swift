@@ -1150,6 +1150,21 @@ extension Theme.Size {
     static let pillSpinner: CGFloat = 8
 }
 
+extension Theme.Colors {
+    /// V3-3's "1 change" in How it works today: #8a5300.
+    static let featureDoneChange = Color(hex: 0x8A5300, dark: 0xFFB340)
+}
+
+extension Theme.Radius {
+    /// V3-3's grey boxes (How it works today, ARCHITECTURE.md).
+    static let featureDoneBox: CGFloat = 10
+}
+
+extension Theme.Size {
+    /// V3-3's decision rows (36 pt).
+    static let decisionRow: CGFloat = 36
+}
+
 extension Theme.Elevation {
     /// File cards and the feature list: 0 0 0 0.5px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.04).
     static let projectCard = Theme.Elevation(ring: .ink(0.1), drop: Theme.Drop(y: 1, blur: 2, color: .black.opacity(0.04)))

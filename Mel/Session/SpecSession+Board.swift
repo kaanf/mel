@@ -219,12 +219,18 @@ extension SpecSession {
         guard spec.size == .project, spec.isReady, work == .idle, let text = documents[.features] else { return }
         var list = FeatureList.parse(text)
         edit(&list)
-        let edited = list.markdown
-        guard edited != text else { return }
-        documents[.features] = edited
-        write(edited, for: .features)
-        spec.conversation?.edited(.features, from: text, to: edited)
-        saveSnapshot(.features)
+        replaceProjectFile(.features, with: list.markdown)
+    }
+
+    /// A project spec file changed by Swift on a user action (V3-1 edits, a feature's Done): written, told to the
+    /// conversation and taken as the reviewed text.
+    func replaceProjectFile(_ kind: DocKind, with text: String) {
+        let before = documents[kind] ?? ""
+        guard text != before else { return }
+        documents[kind] = text
+        write(text, for: kind)
+        spec.conversation?.edited(kind, from: before, to: text)
+        saveSnapshot(kind)
     }
 
     /// What Remove… on a story card would take with it.

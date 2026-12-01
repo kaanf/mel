@@ -334,6 +334,40 @@ enum PreviewData {
         return appState([featureSession.spec, projectSession.spec], contexts: [project.id: context], sessions: [featureSession, projectSession])
     }
 
+    /// V3-3: feature 2 built and merged into main; `step` is the project spec update's state.
+    static func featureDoneState(_ step: ProjectSpecStep?) -> AppState {
+        var spec = builtInMel { $0.mergedInto = "main" }
+        spec.name = "Dynasty creation"
+        spec.size = .feature
+        spec.folder = project.folder.appending(path: "specs/dynasty-creation")
+        spec.projectSpec = step
+        let architecture = """
+            # Architecture
+
+            ## Changes to ARCHITECTURE
+
+            ```old
+            - Economy — server/economy
+            ```
+
+            ```new
+            - Economy — server/economy
+            - Dynasty — server/dynasty (founding, starting fief)
+            ```
+            """
+        let session = SpecSession.preview(spec, documents: projectSpecSession.documents.merging([.architecture: architecture]) { $1 }, decisions: [
+            Decision(id: "D-03", title: "The Found button reads Found your house.", reason: "", source: "You", date: .now),
+            Decision(id: "D-02", title: "A dynasty keeps its starting fief for the whole season.", reason: "", source: "Intake Q2", date: .now),
+            Decision(id: "D-01", title: "Dynasty names are unique per realm.", reason: "", source: "Intake Q1", date: .now),
+        ])
+        if step == .updated {
+            session.featureDone = .init(architecture: nil, decisions: [], projectDecisions: [], architectureChanges: 1, kept: 2, unplaced: false)
+            session.projectSpecBefore = [:]
+        }
+        let projectSession = SpecSession.preview(projectSession.spec, documents: projectDocuments)
+        return appState([spec, projectSession.spec], contexts: [project.id: projectContext], sessions: [session, projectSession])
+    }
+
     static let boardWaitingSession = SpecSession.preview(boardWaiting, documents: boardDocuments.filter { $0.key == .product || $0.key == .requirements }, decisions: boardDecisions)
 
     /// EXPERIENCE.md being written: the working line under the toolbar, the pulsing file dot.

@@ -35,6 +35,21 @@ public struct Decision: Codable, Identifiable, Hashable, Sendable {
         return String(format: "D-%02d", last + 1)
     }
 
+    /// Feature done (OQ #59): the feature's decisions `ids` move to the project's DECISIONS.md under the project's
+    /// next ids, oldest first; the rest stay with the feature. A moved one keeps what it replaces only when that one
+    /// moved too, and drops `affects` (the feature's criteria ids mean nothing in the project).
+    public static func moving(_ ids: Set<String>, from feature: [Decision], to project: [Decision], featureName: String) -> (feature: [Decision], project: [Decision]) {
+        let moved = feature.filter { ids.contains($0.id) }.sorted { (Int($0.id.dropFirst(2)) ?? 0) < (Int($1.id.dropFirst(2)) ?? 0) }
+        var project = project
+        var renamed: [String: String] = [:]
+        for d in moved {
+            let id = nextID(after: project)
+            renamed[d.id] = id
+            project.insert(Decision(id: id, title: d.title, reason: d.reason, source: "\(featureName), \(d.id)", date: d.date, replaces: d.replaces.flatMap { renamed[$0] }), at: 0)
+        }
+        return (feature.filter { !ids.contains($0.id) }, project)
+    }
+
     /// DECISIONS.md, newest first.
     public static func markdown(_ decisions: [Decision]) -> String {
         let entries = decisions.sorted { (Int($0.id.dropFirst(2)) ?? 0) > (Int($1.id.dropFirst(2)) ?? 0) }.map { d in

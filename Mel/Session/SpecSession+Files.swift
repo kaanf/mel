@@ -143,7 +143,7 @@ extension SpecSession {
         saveDecisions()
     }
 
-    private func saveDecisions() {
+    func saveDecisions() {
         guard let store else { return }
         let (decisions, place) = (decisions, place)
         io = Task { [io] in
@@ -242,8 +242,7 @@ extension SpecSession {
     /// The project spec (`specs/current/`) is read for each prompt; small files.
     func promptValues(drafting kind: DocKind) async -> [String: String] {
         let today = await ProjectStore.readProjectSpec(project: projectFolder)
-        let context = app?.contexts[Project(folder: spec.project).id]
-        let project = projectFeature.flatMap { context?.promptText(feature: $0) } ?? context?.promptText
+        let project = projectFeature.flatMap { app?.liveContext(of: spec.project)?.promptText(feature: $0) } ?? app?.contexts[Project(folder: spec.project).id]?.promptText
         let attachments = spec.attachments.map { "- specs/\(slug)/.mel/attachments/\($0.fileName)" }
         let held = spec.conversation == nil ? nil : "(earlier in this conversation)"
         return ["name": spec.name, "idea": held ?? spec.idea, "files": spec.size.filesText,

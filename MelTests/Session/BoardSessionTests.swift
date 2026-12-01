@@ -261,6 +261,7 @@ final class BoardSessionTests {
     /// patches, and FEATURES.md follows it: Writing, then Building.
     @Test func plannedFeatureGetsItsOwnSpec() async throws {
         let features = "# Features\n\n## 1. Book a class · Planned\nMembers book.\n\n## 2. Waitlist · Planned\nMembers wait.\nNeeds: 1\n"
+        let featureArchitecture = "# Architecture\n\n## Changes to ARCHITECTURE\n\n```old\n- Booking — Sources/Booking\n```\n\n```new\n- Booking — Sources/Booking\n- Waitlist — Sources/Waitlist\n```\n"
         let (projectSession, runner) = try makeSession([
             [.done(result: noQuestions)], file("# Product\n", session: "s1"), file("# Architecture\n\n## Modules\n\n- Booking — Sources/Booking\n"),
             file("# Experience\n"), file(features),
@@ -269,7 +270,7 @@ final class BoardSessionTests {
         try await wait { projectSession.spec.isReady }
         let app = try #require(self.app)
 
-        runner.add([[.done(result: noQuestions)], file(requirements, session: "s2"), file("# Architecture\n\n## Changes to ARCHITECTURE\n\nNone.\n"), file(tasks), [.done(result: agree)]])
+        runner.add([[.done(result: noQuestions)], file(requirements, session: "s2"), file(featureArchitecture), file(tasks), [.done(result: agree)]])
         let session = try #require(try app.planFeature(0, from: projectSession))
         #expect(session.spec.folder.lastPathComponent == "book-a-class")
         #expect(app.selection == session.spec.id)
@@ -286,6 +287,29 @@ final class BoardSessionTests {
 
         try await session.startBuilding(commitToGit: false, writeAgentsFile: false)
         #expect(FeatureList.parse(projectSession.documents[.features] ?? "").features[0].state == .building)
+
+        // V3-3: merged, Done folds the feature into the project spec in Swift; Undo takes it back.
+        session.spec.mergedInto = "main"
+        let lasting = session.addDecision(title: "Bookings are per class", reason: "Members book one class.", source: "You")
+        session.addDecision(title: "The button reads Book", reason: "Short.", source: "You")
+        let runs = runner.requests.count
+        #expect(await session.updateProjectSpec(keeping: [lasting]))
+        #expect(runner.requests.count == runs)
+        #expect(projectSession.documents[.architecture]?.contains("- Booking — Sources/Booking\n- Waitlist — Sources/Waitlist") == true)
+        #expect(projectSession.decisions.first?.title == "Bookings are per class")
+        #expect(!session.decisions.contains { $0.title == "Bookings are per class" })
+        #expect(session.decisions.contains { $0.title == "The button reads Book" })
+        #expect(FeatureList.parse(projectSession.documents[.features] ?? "").features[0].state == .done)
+        #expect(session.spec.projectSpec == .updated && session.featureDone?.kept == 1)
+        let written = try String(contentsOf: projectSession.spec.folder.appending(path: "DECISIONS.md"), encoding: .utf8)
+        #expect(written.contains("Bookings are per class"))
+
+        await session.undoFeatureDone()
+        #expect(projectSession.documents[.architecture]?.contains("Waitlist") == false)
+        #expect(!projectSession.decisions.contains { $0.title == "Bookings are per class" })
+        #expect(session.decisions.contains { $0.title == "Bookings are per class" })
+        #expect(FeatureList.parse(projectSession.documents[.features] ?? "").features[0].state == .building)
+        #expect(session.spec.projectSpec == nil)
     }
 
     @Test func skipAndWriteItNowCostNoExtraRun() async throws {
