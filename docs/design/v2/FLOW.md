@@ -11,9 +11,9 @@ Read this file first. It maps every screen file in this folder to its place in t
 - Sample content (Yoga Studio Booking, yoga-studio-booking repo) is placeholder data.
 - `Mel-Logo.dc.html` is the app icon and its usage, not a screen.
 
-## V3 · Project spec, then one feature at a time (proposal)
+## V3 · Project spec, then one feature at a time (chosen)
 
-Status: **proposal** (2026-12-01), drawn in the top row of the canvas. Model and open points: `docs/V3.md`, OQ #56 to #62. Where it differs from V2 (New product, V2-34, the sidebar of a project with a project spec), V3 wins once built.
+Status: **chosen** (2026-12-01), drawn in the top row of the canvas. Model and open points: `docs/V3.md`, OQ #56 to #62. Where it differs from V2 (New product, V2-34, the sidebar of a project with a project spec), V3 wins once built.
 
 A new idea no longer becomes one spec holding every feature. Mel writes the project spec once (`specs/project/`: PRODUCT, ARCHITECTURE, EXPERIENCE, DECISIONS, FEATURES in build order), then one feature spec at a time, each written just before it is built and reading the project spec. When a feature is built, Swift folds its changes into the project spec (no run) and the next feature is planned.
 
